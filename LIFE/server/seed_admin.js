@@ -11,8 +11,8 @@ import { initializeDatabase, prepare, closeDatabase } from './db.js';
 import { isCloudSyncConfigured } from './lib/cloudSync.js';
 
 export const INITIAL_ADMIN = { username: 'admin', password: 'admin123' };
-/** Built-in admin for the online demo (used when LIFE_ADMIN_PASSWORD is not set). */
-export const ONLINE_ADMIN = { username: 'admin', password: 'LifeCPR@2026' };
+/** Username of the online admin. Online there is no built-in password (see initialAdminPassword). */
+export const ONLINE_ADMIN = { username: 'admin' };
 
 const isCloud = () => Boolean(process.env.RENDER) || process.env.LIFE_CLOUD === '1';
 
@@ -31,8 +31,9 @@ export function isEphemeralCloud() {
 
 /**
  * Password for a newly created first admin.
- *  - LIFE_ADMIN_PASSWORD when set (at least 12 characters).
- *  - Online without it: a random password, printed once to the server log.
+ *  - LIFE_ADMIN_PASSWORD when set (at least 12 characters). render.yaml generates one.
+ *  - Online without it: a random password, printed once to the server log. There is never a
+ *    built-in online password, because the repository (and its documented defaults) is public.
  *  - Locally: the documented initial password (the server only accepts local connections).
  */
 function initialAdminPassword() {
@@ -42,8 +43,7 @@ function initialAdminPassword() {
     if (configured) {
         console.error('LIFE_ADMIN_PASSWORD is shorter than 12 characters, so it was not used.');
     }
-    if (isCloud()) return { password: ONLINE_ADMIN.password, source: 'online-default' };
-    if (configured) return { password: crypto.randomBytes(12).toString('base64url'), source: 'random' };
+    if (isCloud() || configured) return { password: crypto.randomBytes(12).toString('base64url'), source: 'random' };
     return { password: INITIAL_ADMIN.password, source: 'default' };
 }
 
@@ -52,10 +52,12 @@ const mustChangeAfterSeed = () => (isEphemeralCloud() ? 0 : 1);
 
 function announce(source, password) {
     if (source === 'env') console.log('  Username: admin   Password: the value of LIFE_ADMIN_PASSWORD.');
-    else if (source === 'online-default') console.log(`  Username: admin   Password: ${ONLINE_ADMIN.password}  (built-in; set LIFE_ADMIN_PASSWORD to use your own)`);
-    else if (source === 'random') console.log(`  One-time password: ${password}`);
-    else console.log('  Sign in with the initial password from the README.');
+    else if (source === 'random') {
+        console.log(`  Username: admin   One-time password: ${password}`);
+        console.log('  (Set LIFE_ADMIN_PASSWORD, 12+ characters, to choose a fixed admin password instead.)');
+    } else console.log('  Sign in with the initial password from the README.');
     if (mustChangeAfterSeed()) console.log('  You will be asked to choose a new password at first sign-in.');
+    else if (source === 'random') console.log('  No persistent disk: a new one-time password is generated at every start (data is not kept).');
     else console.log('  No persistent disk: this admin password is restored at every start (data is not kept).');
 }
 
@@ -128,7 +130,8 @@ export function seedAdmin() {
         .get(INITIAL_ADMIN.username);
     if (defaultAccount && bcrypt.compareSync(INITIAL_ADMIN.password, defaultAccount.password_hash)) {
         if (isCloud()) {
-            // Online, anyone could sign in with it: replace it before the server accepts requests.
+            // Online, anyone could sign in with it: replace it (with LIFE_ADMIN_PASSWORD or a random
+            // one-time password) before the server accepts requests.
             const { password, source } = initialAdminPassword();
             prepare('UPDATE users SET password_hash = ?, must_change_password = 1, token_version = token_version + 1 WHERE user_id = ?')
                 .run(bcrypt.hashSync(password, 10), defaultAccount.user_id);

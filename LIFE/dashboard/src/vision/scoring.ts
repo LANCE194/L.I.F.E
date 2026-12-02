@@ -54,6 +54,10 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 export class SessionScorer {
   private config: ScoringConfig;
   private scored: ScoredCompression[] = [];
+  /** Scorable compressions only (kept alongside so coaching need not filter every frame). */
+  private scorable: ScoredCompression[] = [];
+  /** Summary cache: the UI asks ~10 times per second, but it only changes when a compression is added. */
+  private cachedSummary: ScoreSummary | null = null;
   private pending: { peak: CompressionPeak; elbow: ElbowState | null } | null = null;
 
   constructor(config: Partial<ScoringConfig> = {}) {
@@ -75,6 +79,8 @@ export class SessionScorer {
       correct: scorable && scoreCycle(elbowLocked, bpm, this.config.bpmMin, this.config.bpmMax),
     };
     this.scored.push(compression);
+    if (scorable) this.scorable.push(compression);
+    this.cachedSummary = null;
     return compression;
   }
 
@@ -89,6 +95,7 @@ export class SessionScorer {
       // First compression of a run: wait for the next one to know its cadence.
       if (this.pending) out.push(this.score(this.pending.peak.timestamp, null, this.pending.elbow));
       this.pending = { peak, elbow };
+      this.cachedSummary = null;
       return out;
     }
 
@@ -105,19 +112,21 @@ export class SessionScorer {
     if (!this.pending) return [];
     const result = this.score(this.pending.peak.timestamp, null, this.pending.elbow);
     this.pending = null;
+    this.cachedSummary = null;
     return [result];
   }
 
   summary(): ScoreSummary {
+    if (this.cachedSummary) return { ...this.cachedSummary };
     const all = this.scored;
-    const scorable = all.filter(item => item.scorable);
+    const scorable = this.scorable;
     const correct = scorable.filter(item => item.correct).length;
     const withBpm = all.filter(item => item.bpm !== null);
     const elbowVisible = all.filter(item => item.elbowVisible);
     const locked = elbowVisible.filter(item => item.elbowLocked).length;
     const pendingCount = this.pending ? 1 : 0;
 
-    return {
+    this.cachedSummary = {
       totalCompressions: all.length + pendingCount,
       scorableCompressions: scorable.length,
       correctCompressions: correct,
@@ -129,6 +138,7 @@ export class SessionScorer {
       fastCount: scorable.filter(item => item.cadence === 'Fast').length,
       unlockedCount: scorable.filter(item => !item.elbowLocked).length,
     };
+    return { ...this.cachedSummary };
   }
 
   compressions(): ScoredCompression[] {
@@ -137,7 +147,7 @@ export class SessionScorer {
 
   /** The last `count` scorable compressions (newest last), for coaching. */
   recentScorable(count: number): ScoredCompression[] {
-    return this.scored.filter(item => item.scorable).slice(-count);
+    return this.scorable.slice(-count);
   }
 
   setConfig(config: Partial<ScoringConfig>): void {
@@ -146,6 +156,8 @@ export class SessionScorer {
 
   reset(): void {
     this.scored = [];
+    this.scorable = [];
+    this.cachedSummary = null;
     this.pending = null;
   }
 }

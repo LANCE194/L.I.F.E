@@ -1,4 +1,6 @@
-const MAX_INFERENCE_WIDTH = 800;
+// The pose model works on 256x256 images internally, so a 640 px wide frame loses nothing while
+// the per-frame downscale and GPU upload are about 35% smaller than at 800 px.
+const MAX_INFERENCE_WIDTH = 640;
 
 let inferenceCanvas: HTMLCanvasElement | null = null;
 

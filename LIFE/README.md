@@ -146,7 +146,7 @@ prints the frequencies, weighted mean, SD and interpretation (paper Table 5) per
 
 ## Online copy on Render (optional)
 
-The repository includes a Render Blueprint (`render.yaml`). See [docs/deploy-render.md](docs/deploy-render.md) for the steps. On Render's free plan the disk is wiped at every restart, redeploy or sleep; to keep trainees, accounts and sessions until you delete them, add a free [Turso](https://turso.tech) database by setting `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (the server saves a copy after every change and restores it at start). A paid plan with a disk also works. Online admin sign-in: **admin** / **LifeCPR@2026** (built in; restored at every start on the free plan), or your own `LIFE_ADMIN_PASSWORD`. The local default `admin123` is never used online.
+The repository includes a Render Blueprint (`render.yaml`). See [docs/deploy-render.md](docs/deploy-render.md) for the steps. On Render's free plan the disk is wiped at every restart, redeploy or sleep; to keep trainees, accounts and sessions until you delete them, add a free [Turso](https://turso.tech) database by setting `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (the server saves a copy after every change and restores it at start). A paid plan with a disk also works. Online admin sign-in: **admin** with the `LIFE_ADMIN_PASSWORD` value (the Blueprint generates one; see it under the service's **Environment** in Render). There is no built-in online password because the repository is public; without the variable a one-time password is printed in the logs. The local default `admin123` is never used online.
 
 ## Development
 

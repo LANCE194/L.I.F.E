@@ -1,11 +1,15 @@
 /**
  * Session outbox provider: saves sessions write-ahead and keeps retrying from every page.
+ * Each queued session belongs to the account that recorded it: only that account sees and uploads
+ * it, so on a shared computer a trainee's queued practice is never uploaded under a trainer's
+ * sign-in (which would turn it into a supervised session) or shown to another trainee.
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, ApiError, type Session } from '../api/client';
 import {
+  belongsTo,
   enqueueSession,
   getEntries,
   isOutboxAvailable,
@@ -70,8 +74,10 @@ async function send(session: QueuedSession): Promise<SendResult> {
 }
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
-  const [entries, setEntries] = useState<OutboxEntry[]>([]);
+  const { isAuthenticated, user } = useAuth();
+  const userRef = useRef(user);
+  userRef.current = user;
+  const [allEntries, setAllEntries] = useState<OutboxEntry[]>([]);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
@@ -79,19 +85,19 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!isOutboxAvailable()) return;
     try {
-      setEntries(await getEntries());
+      setAllEntries(await getEntries());
     } catch (error) {
       console.error('Failed to read offline sessions:', error);
     }
   }, []);
 
   const syncNow = useCallback(async () => {
-    if (!isOutboxAvailable() || syncingRef.current || !api.isAuthenticated()) return;
+    if (!isOutboxAvailable() || syncingRef.current || !api.isAuthenticated() || !userRef.current) return;
     syncingRef.current = true;
     setSyncing(true);
     let syncedAny = false;
     try {
-      const queue = await getEntries();
+      const queue = (await getEntries()).filter(entry => belongsTo(entry, userRef.current));
       for (const entry of queue) {
         if (entry.rejection) continue;
         const result = await send(entry.session);
@@ -130,8 +136,9 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
 
     // Write-ahead: the session is safe on this computer before we touch the network.
     // If the browser refuses (private window, storage full), still try the server.
+    const ownerUserId = userRef.current?.user_id ?? null;
     try {
-      await enqueueSession(session);
+      await enqueueSession(session, ownerUserId);
     } catch (error) {
       console.error('Could not store the session locally; uploading directly:', error);
       const direct = await send(session);
@@ -155,6 +162,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       queuedAt: new Date().toISOString(),
       attempts: 1,
       rejection: result.kind === 'rejected' ? result.reason : null,
+      ownerUserId,
     };
     await putEntry(entry);
     if (result.kind === 'retry' && result.auth) setNeedsSignIn(true);
@@ -165,12 +173,15 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const discard = useCallback(async (clientSessionId: string) => {
-    await removeQueuedSession(clientSessionId);
+    const entry = (await getEntries())
+      .find(item => item.session.client_session_id === clientSessionId && belongsTo(item, userRef.current));
+    if (entry) await removeQueuedSession(clientSessionId);
     await refresh();
   }, [refresh]);
 
   const retry = useCallback(async (clientSessionId: string) => {
-    const entry = (await getEntries()).find(item => item.session.client_session_id === clientSessionId);
+    const entry = (await getEntries())
+      .find(item => item.session.client_session_id === clientSessionId && belongsTo(item, userRef.current));
     if (!entry) return;
     await putEntry({ ...entry, rejection: null });
     await syncNow();
@@ -179,6 +190,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // A different account signed in: its own queue starts fresh.
+  const userId = user?.user_id ?? null;
+  useEffect(() => {
+    setNeedsSignIn(false);
+  }, [userId]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -190,8 +207,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', onOnline);
       window.clearInterval(interval);
     };
-  }, [isAuthenticated, syncNow]);
+  }, [isAuthenticated, userId, syncNow]);
 
+  // Only the signed-in account's sessions are shown (and counted in the "unsynced" badge).
+  const entries = allEntries.filter(entry => belongsTo(entry, user));
   const value: OutboxContextValue = {
     entries,
     pendingCount: entries.filter(entry => !entry.rejection).length,

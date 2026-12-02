@@ -3,6 +3,8 @@ node_modules/
 
 # Build outputs
 dashboard/dist/
+# Temporary files Vite writes while loading its config (left behind if it is interrupted)
+dashboard/vite.config.ts.timestamp-*
 dashboard/build/
 
 # Database (local data, never commit trainee records)

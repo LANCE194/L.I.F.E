@@ -112,6 +112,23 @@ interface RequestOptions extends RequestInit {
 /** Fired on window when the server says the user must change their password. */
 export const PASSWORD_CHANGE_EVENT = 'life:password-change-required';
 
+const FALLBACK_TOKEN_LIFETIME_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Expiry time (ms) written in a sign-in token by the server (JWT "exp"), so the dashboard follows
+ * the server's JWT_EXPIRES_IN setting. null if the token cannot be read.
+ */
+export function tokenExpiryMs(token: string): number | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof json.exp === 'number' && Number.isFinite(json.exp) ? json.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 class ApiClient {
   private token: string | null = null;
   private tokenExpiry: number | null = null;
@@ -127,9 +144,9 @@ class ApiClient {
     }
   }
 
-  setToken(token: string, expiresInMs: number = 8 * 60 * 60 * 1000) {
+  setToken(token: string) {
     this.token = token;
-    this.tokenExpiry = Date.now() + expiresInMs;
+    this.tokenExpiry = tokenExpiryMs(token) ?? Date.now() + FALLBACK_TOKEN_LIFETIME_MS;
     if (typeof window !== 'undefined') {
       localStorage.setItem('life_token', token);
       localStorage.setItem('life_token_expiry', this.tokenExpiry.toString());
@@ -355,8 +372,13 @@ class ApiClient {
     return this.request('/live');
   }
 
-  async resetLiveStatus(): Promise<{ success: boolean }> {
-    return this.request('/live/reset', { method: 'POST', redirectOn401: false });
+  /** Clears the live monitor; with traineeId only if it still shows that trainee's session. */
+  async resetLiveStatus(traineeId?: number | null): Promise<{ success: boolean }> {
+    return this.request('/live/reset', {
+      method: 'POST',
+      body: JSON.stringify(traineeId ? { trainee_id: traineeId } : {}),
+      redirectOn401: false,
+    });
   }
 
   // Leaderboard
@@ -424,7 +446,8 @@ class ApiClient {
   }
 
   async getCertificate(sessionId: number): Promise<string> {
-    const response = await this.send(`/export/certificate/${sessionId}`);
+    // The viewer's time-zone offset, so the certificate shows the local date of the session.
+    const response = await this.send(`/export/certificate/${sessionId}?tz_offset_min=${new Date().getTimezoneOffset()}`);
     return response.text();
   }
 
@@ -504,5 +527,6 @@ export async function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Revoking immediately can cancel the download in some browsers (e.g. Safari); wait a moment.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

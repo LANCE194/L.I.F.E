@@ -68,6 +68,21 @@ export interface PipelineSnapshot {
   hands: HandsSnapshot;
 }
 
+/**
+ * Everything a snapshot shows on screen, as one string. The UI re-renders only when this changes,
+ * instead of 10 times per second even when nothing visible changed (e.g. nobody in front of the
+ * camera).
+ */
+export function snapshotKey(s: PipelineSnapshot): string {
+  const m = s.summary;
+  return [
+    s.scoring, s.personVisible, s.side, s.armVisible, s.elbowAngle, s.elbowLocked,
+    s.currentBpm === null ? null : Math.round(s.currentBpm), s.fps, s.latencyMs, s.cue.kind, s.cue.text, s.readyToStart,
+    m.totalCompressions, m.scorableCompressions, m.correctCompressions, m.unscorableCompressions, m.accuracyPct,
+    m.avgBpm, m.elbowLockPct, s.hands.handCount, s.hands.stacked, s.hands.source, s.hands.stackedPct,
+  ].join('|');
+}
+
 export interface SessionQuality {
   avgFps: number;
   avgLatencyMs: number;
@@ -104,6 +119,9 @@ export class SessionPipeline {
   private cue: CoachCue = CUES.begin;
   private hands: HandsAnalysis = NO_HANDS;
   private handsHistory: { t: number; stacked: boolean | null }[] = [];
+  /** Compressions with a hand reading, and how many of them had the hands stacked. */
+  private handsJudged = 0;
+  private handsStacked = 0;
 
   constructor(config: Partial<PipelineConfig> = {}) {
     this.config = { ...DEFAULT_PIPELINE_CONFIG, ...config };
@@ -139,6 +157,8 @@ export class SessionPipeline {
   /** Begin scoring: locks the arm side that has been most visible during the preview. */
   startScoring(): void {
     this.handsHistory = [];
+    this.handsJudged = 0;
+    this.handsStacked = 0;
     this.scorer.reset();
     this.cadence.reset();
     this.elbow.reset();
@@ -173,6 +193,8 @@ export class SessionPipeline {
     this.cue = CUES.begin;
     this.hands = NO_HANDS;
     this.handsHistory = [];
+    this.handsJudged = 0;
+    this.handsStacked = 0;
   }
 
   processFrame(input: FrameInput): ScoredCompression[] {
@@ -211,7 +233,13 @@ export class SessionPipeline {
         }
         for (const peak of this.cadence.addSample(signal.y, timestamp)) {
           const scored = this.scorer.add(peak, this.elbow.stateAt(peak.timestamp));
-          for (const compression of scored) compression.handsStacked = this.handsAt(compression.timestamp);
+          for (const compression of scored) {
+            compression.handsStacked = this.handsAt(compression.timestamp);
+            if (compression.handsStacked !== null) {
+              this.handsJudged += 1;
+              if (compression.handsStacked) this.handsStacked += 1;
+            }
+          }
           newlyScored = newlyScored.concat(scored);
         }
       }
@@ -250,9 +278,8 @@ export class SessionPipeline {
 
   /** Share of compressions with a hand reading where the hands were stacked. */
   handsStackedPct(): number | null {
-    const judged = this.scorer.compressions().filter(c => c.handsStacked === true || c.handsStacked === false);
-    if (judged.length === 0) return null;
-    return Math.round((judged.filter(c => c.handsStacked).length / judged.length) * 1000) / 10;
+    if (this.handsJudged === 0) return null;
+    return Math.round((this.handsStacked / this.handsJudged) * 1000) / 10;
   }
 
   private updateSide(landmarks: Landmark[] | null, timestamp: number): void {

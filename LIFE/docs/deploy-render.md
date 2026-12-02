@@ -41,8 +41,8 @@ anything; data goes away only when someone deletes it in the app.
    `Cloud storage: Turso has no saved data yet; starting a new database.` on the first start,
    then `Cloud storage: data saved to Turso`. After later restarts the log says
    `Cloud storage: saved data restored from Turso`.
-7. Sign in with **admin** / **LifeCPR@2026** (or your `LIFE_ADMIN_PASSWORD`). Because data is
-   now kept, you are asked to choose a new admin password, and it stays.
+7. Sign in with **admin** and the `LIFE_ADMIN_PASSWORD` value (Render → service → **Environment**).
+   Because data is now kept, you are asked to choose a new admin password, and it stays.
 
 Check it at any time: open `https://<your-site>/api/health`. `"storage": {"mode": "turso", ...}`
 shows when the data was last saved and whether any change is still waiting to be uploaded.
@@ -64,15 +64,16 @@ Notes:
 
 | | Username | Password |
 |---|---|---|
-| Online (built in) | `admin` | `LifeCPR@2026` |
-| Your own (optional) | `admin` | the value of the `LIFE_ADMIN_PASSWORD` environment variable (12+ characters) |
+| Online | `admin` | the value of the `LIFE_ADMIN_PASSWORD` environment variable (Render → service → **Environment**; the Blueprint generates a random one, or set your own of 12+ characters) |
+| Online, `LIFE_ADMIN_PASSWORD` not set | `admin` | a random one-time password printed in **Logs** (line `Username: admin   One-time password: ...`) |
 
-On the free plan without Turso (no disk) the admin password is restored at every start, so the built-in
-password always works and no password change is forced. With Turso, or a paid plan and a disk, the admin
-must choose a new password at first sign-in, and it is kept.
+There is no built-in online password: this repository is public, so any password written in it
+would let anyone sign in as admin and read trainee records.
 
-Because this repository is public, anyone who reads it can see the built-in password. Use the
-free plan only with test data, or set your own `LIFE_ADMIN_PASSWORD`.
+On the free plan without Turso (no disk) the admin password is restored from `LIFE_ADMIN_PASSWORD` at
+every start and no password change is forced (without the variable, a new one-time password is printed
+at every start). With Turso, or a paid plan and a disk, the admin must choose a new password at first
+sign-in, and it is kept.
 
 ## Steps
 
@@ -84,10 +85,11 @@ free plan only with test data, or set your own `LIFE_ADMIN_PASSWORD`.
 4. Settings: Language **Node**, Branch `main`, Region **Singapore**, Root Directory `LIFE`,
    Build Command `npm ci --prefix server && npm ci --include=dev --prefix dashboard && npm run build --prefix dashboard`,
    Start Command `node server/index.js`, Instance Type **Free**, Health Check Path `/api/health`.
-5. Environment variables: `NODE_VERSION` = `22`, and `JWT_SECRET` = any random 40+ characters
+5. Environment variables: `NODE_VERSION` = `22`, `JWT_SECRET` = any random 40+ characters
+   (or **Generate**), and `LIFE_ADMIN_PASSWORD` = a password of 12+ characters that only you know
    (or **Generate**).
 6. Click **Deploy Web Service** and wait for `Listening on 0.0.0.0` in **Logs**.
-7. Open the address Render shows and sign in with **admin** / **LifeCPR@2026**.
+7. Open the address Render shows and sign in with **admin** and your `LIFE_ADMIN_PASSWORD`.
 
 To get a newer version later: **Manual Deploy → Deploy latest commit** (services created from a
 public repository URL do not redeploy automatically).
@@ -95,18 +97,18 @@ public repository URL do not redeploy automatically).
 ## Notes
 
 - The site uses HTTPS, which browsers require for camera access.
-- The admin password in use is printed in **Logs** at every start (the built-in one, or a note
-  that `LIFE_ADMIN_PASSWORD` is used).
+- **Logs** say at every start which admin password applies (a note that `LIFE_ADMIN_PASSWORD` is
+  used, or the one-time password when it is not set).
 - Sign-in tokens use `JWT_SECRET`, which Render generates once; changing it signs everyone out.
 - Online, trainee data is subject to the Data Privacy Act of 2012 (RA 10173). Use the free plan
   only with test data, and obtain consent before storing real trainee records online.
 
 ## Can't sign in as admin?
 
-1. Use username `admin` and password `LifeCPR@2026` (or your `LIFE_ADMIN_PASSWORD` if you set
-   one; it replaces the built-in password). Check **Logs** for the line starting `Username: admin`.
-2. If you set `LIFE_ADMIN_PASSWORD` earlier and don't remember it, delete it under
-   **Environment** and redeploy; the built-in password then applies.
+1. Use username `admin` and the `LIFE_ADMIN_PASSWORD` value shown under **Environment** (or the
+   one-time password in **Logs**, line starting `Username: admin`, if the variable is not set).
+2. Forgot a password you changed (Turso or disk)? Set `LIFE_RESET_ADMIN` = `1`, redeploy, sign in
+   with `LIFE_ADMIN_PASSWORD`, then delete `LIFE_RESET_ADMIN`.
 3. **"Too many failed attempts"**: wait 5 minutes, or restart the service.
 4. Make sure you are on the latest version: **Manual Deploy → Deploy latest commit**.
 5. With a paid plan and a disk, if the admin password is lost: set `LIFE_ADMIN_PASSWORD` and

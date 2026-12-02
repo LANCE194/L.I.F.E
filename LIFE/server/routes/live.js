@@ -1,15 +1,18 @@
 /**
  * L.I.F.E. Live Status Routes
- * Real-time session metrics
+ * Real-time session metrics for the dashboard's Live session monitor.
+ * The status is kept in memory (see lib/liveStatus.js for why, and for the rules that stop two
+ * simultaneous sessions from overwriting each other).
  */
 
 import express from 'express';
 import { prepare } from '../db.js';
 import { optionalNumber, requiredId } from '../lib/validate.js';
-
-const LIVE_STATUSES = new Set(['Waiting', 'Ready', 'In Progress', 'Completed']);
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, practiceAccess } from '../middleware/roles.js';
+import { getLiveStatus, resetLiveStatus, runningSession, setLiveStatus } from '../lib/liveStatus.js';
+
+const LIVE_STATUSES = new Set(['Waiting', 'Ready', 'In Progress', 'Completed']);
 
 const router = express.Router();
 
@@ -21,54 +24,46 @@ router.use(authenticate);
  * Update live status from browser client (called every ~2 seconds during session)
  */
 router.post('/', practiceAccess, (req, res) => {
-    const {
-        trainee_id,
-        status,
-        accuracy_pct,
-        bpm,
-        elbow_lock_pct,
-        compressions,
-        elapsed_sec
-    } = req.body || {};
+    const body = req.body || {};
+    const { trainee_id, status } = body;
 
     if (status !== undefined && !LIVE_STATUSES.has(status)) {
         return res.status(400).json({ error: 'Invalid status' });
     }
 
+    const isTrainee = req.user.role === 'trainee';
     // Trainee accounts may only report their own practice session.
-    if (req.user.role === 'trainee' && Number(trainee_id) !== req.user.traineeId) {
+    if (isTrainee && Number(trainee_id) !== req.user.traineeId) {
         return res.status(403).json({ error: 'You can only report your own practice session' });
     }
 
-    // Verify trainee if provided
-    if (trainee_id) {
-        const trainee = prepare('SELECT * FROM trainees WHERE trainee_id = ? AND is_active = 1').get(requiredId(trainee_id, 'trainee_id'));
+    const traineeId = trainee_id ? requiredId(trainee_id, 'trainee_id') : null;
+    const values = {
+        trainee_id: traineeId,
+        status: status || 'In Progress',
+        accuracy_pct: optionalNumber(body.accuracy_pct, 'accuracy_pct', { min: 0, max: 100 }),
+        bpm: optionalNumber(body.bpm, 'bpm', { min: 0, max: 400 }),
+        elbow_lock_pct: optionalNumber(body.elbow_lock_pct, 'elbow_lock_pct', { min: 0, max: 100 }),
+        compressions: optionalNumber(body.compressions, 'compressions', { min: 0, max: 5000, integer: true }),
+        elapsed_sec: optionalNumber(body.elapsed_sec, 'elapsed_sec', { min: 0, max: 3600, integer: true }),
+        source: isTrainee ? 'self' : 'supervised',
+    };
+
+    // Self-practice waits while another session is running (the monitor keeps showing that one).
+    const running = runningSession();
+    if (isTrainee && running && running.trainee_id !== traineeId) {
+        return res.json({ success: true, unchanged: true });
+    }
+
+    // The trainee check is only needed when the shown trainee changes (not on every 2 s update).
+    if (traineeId && getLiveStatus().trainee_id !== traineeId) {
+        const trainee = prepare('SELECT 1 FROM trainees WHERE trainee_id = ? AND is_active = 1').get(traineeId);
         if (!trainee) {
             return res.status(404).json({ error: 'Trainee not found or inactive' });
         }
     }
 
-    prepare(`
-        UPDATE live_status SET
-            trainee_id = ?,
-            status = ?,
-            accuracy_pct = ?,
-            bpm = ?,
-            elbow_lock_pct = ?,
-            compressions = ?,
-            elapsed_sec = ?,
-            updated_at = datetime('now')
-        WHERE id = 1
-    `).run(
-        trainee_id ? Number(trainee_id) : null,
-        status || 'In Progress',
-        optionalNumber(accuracy_pct, 'accuracy_pct', { min: 0, max: 100 }),
-        optionalNumber(bpm, 'bpm', { min: 0, max: 400 }),
-        optionalNumber(elbow_lock_pct, 'elbow_lock_pct', { min: 0, max: 100 }),
-        optionalNumber(compressions, 'compressions', { min: 0, max: 5000, integer: true }),
-        optionalNumber(elapsed_sec, 'elapsed_sec', { min: 0, max: 3600, integer: true })
-    );
-
+    setLiveStatus(values);
     res.json({ success: true });
 });
 
@@ -77,41 +72,28 @@ router.post('/', practiceAccess, (req, res) => {
  * Get current live status
  */
 router.get('/', trainerOrAdmin, (req, res) => {
-    const live = prepare(`
-        SELECT ls.*, t.full_name as trainee_name
-        FROM live_status ls
-        LEFT JOIN trainees t ON ls.trainee_id = t.trainee_id
-        WHERE ls.id = 1
-    `).get();
-
-    res.json({ live });
+    const live = getLiveStatus();
+    const name = live.trainee_id
+        ? prepare('SELECT full_name FROM trainees WHERE trainee_id = ?').get(live.trainee_id)?.full_name ?? null
+        : null;
+    res.json({ live: { ...live, trainee_name: name } });
 });
 
 /**
- * POST /api/live/reset
- * Reset live status to waiting
+ * POST /api/live/reset  body: { trainee_id? }
+ * Reset live status to waiting. With trainee_id (sent by the Live Session page), the status is
+ * only cleared when it still shows that trainee, so ending one session never clears another one.
  */
 router.post('/reset', practiceAccess, (req, res) => {
+    const current = getLiveStatus();
     // A trainee may clear the live status only when it shows their own session.
-    if (req.user.role === 'trainee') {
-        const current = prepare('SELECT trainee_id FROM live_status WHERE id = 1').get();
-        if (current?.trainee_id && current.trainee_id !== req.user.traineeId) {
-            return res.json({ success: true, unchanged: true });
-        }
+    const ownerId = req.user.role === 'trainee'
+        ? req.user.traineeId
+        : (req.body?.trainee_id ? requiredId(req.body.trainee_id, 'trainee_id') : null);
+    if (ownerId !== null && current.trainee_id && current.trainee_id !== ownerId) {
+        return res.json({ success: true, unchanged: true });
     }
-    prepare(`
-        UPDATE live_status SET
-            trainee_id = NULL,
-            status = 'Waiting',
-            accuracy_pct = 0,
-            bpm = 0,
-            elbow_lock_pct = 0,
-            compressions = 0,
-            elapsed_sec = 0,
-            updated_at = datetime('now')
-        WHERE id = 1
-    `).run();
-
+    resetLiveStatus();
     res.json({ success: true });
 });
 

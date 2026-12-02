@@ -15,6 +15,11 @@ export interface OutboxEntry {
   attempts: number;
   /** Set when the server rejected the session (e.g. missing consent); needs a person to decide. */
   rejection: string | null;
+  /**
+   * Account that recorded the session. Only that account uploads it, so a session queued on a
+   * shared computer is never sent with someone else's sign-in. null = queued by an older version.
+   */
+  ownerUserId: number | null;
 }
 
 const DATABASE_NAME = 'life-offline';
@@ -46,7 +51,7 @@ function openDatabase(): Promise<IDBDatabase> {
 
 // Stored records are the session fields plus an "_outbox" metadata object.
 type StoredRecord = QueuedSession & {
-  _outbox?: { queuedAt: string; attempts: number; rejection: string | null };
+  _outbox?: { queuedAt: string; attempts: number; rejection: string | null; ownerUserId?: number | null };
 };
 
 function toEntry(record: StoredRecord): OutboxEntry {
@@ -56,13 +61,14 @@ function toEntry(record: StoredRecord): OutboxEntry {
     queuedAt: _outbox?.queuedAt ?? new Date(0).toISOString(),
     attempts: _outbox?.attempts ?? 0,
     rejection: _outbox?.rejection ?? null,
+    ownerUserId: _outbox?.ownerUserId ?? null,
   };
 }
 
 function toRecord(entry: OutboxEntry): StoredRecord {
   return {
     ...entry.session,
-    _outbox: { queuedAt: entry.queuedAt, attempts: entry.attempts, rejection: entry.rejection },
+    _outbox: { queuedAt: entry.queuedAt, attempts: entry.attempts, rejection: entry.rejection, ownerUserId: entry.ownerUserId },
   };
 }
 
@@ -90,8 +96,19 @@ export async function putEntry(entry: OutboxEntry): Promise<void> {
   await withStore('readwrite', store => store.put(toRecord(entry)));
 }
 
-export async function enqueueSession(session: QueuedSession): Promise<void> {
-  await putEntry({ session, queuedAt: new Date().toISOString(), attempts: 0, rejection: null });
+export async function enqueueSession(session: QueuedSession, ownerUserId: number | null): Promise<void> {
+  await putEntry({ session, queuedAt: new Date().toISOString(), attempts: 0, rejection: null, ownerUserId });
+}
+
+/**
+ * Whether the signed-in user may see and upload a queued session: only the account that recorded
+ * it. Sessions queued by an older version (no owner) go to staff accounts only, because a trainee
+ * account can never upload another trainee's session.
+ */
+export function belongsTo(entry: OutboxEntry, user: { user_id: number; role: string } | null): boolean {
+  if (!user) return false;
+  if (entry.ownerUserId === null) return user.role !== 'trainee';
+  return entry.ownerUserId === user.user_id;
 }
 
 export async function getEntries(): Promise<OutboxEntry[]> {

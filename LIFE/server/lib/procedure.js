@@ -50,7 +50,7 @@ export function procedureItems(session) {
     result.response_checked = steps.response_checked === true;
     result.breathing_checked = steps.breathing_checked === true;
     result.called_911 = steps.emergency_services_called === true;
-    result.compressions_started = (steps.cpr_started === true || total > 0) && total > 0;
+    result.compressions_started = total > 0; // counted from the camera, whatever was ticked
     if (counts.hands_stacked_pct !== undefined) result.hands_stacked = num(counts.hands_stacked_pct) >= HANDS_STACKED_TARGET_PCT;
     if (!handsOnly) {
         const expected = cyclesPerTwoMinutes(perCycle) * Math.min(1, elapsed / 120);

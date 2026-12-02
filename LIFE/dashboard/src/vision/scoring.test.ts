@@ -85,3 +85,34 @@ describe('SessionScorer', () => {
     expect(scorer.summary().accuracyPct).toBe(100);
   });
 });
+
+describe('cached summary', () => {
+  it('stays correct as compressions are added, flushed and reset, and cannot be changed by callers', () => {
+    const scorer = new SessionScorer();
+    const run = peaks(5, 545); // ~110 BPM
+    scorer.add(run[0], locked);
+    expect(scorer.summary().totalCompressions).toBe(1); // pending first compression counts
+    const before = scorer.summary();
+    before.totalCompressions = 999; // a caller changing its copy
+    expect(scorer.summary().totalCompressions).toBe(1);
+
+    for (const peak of run.slice(1, 4)) scorer.add(peak, locked);
+    scorer.add(run[4], bent);
+    const summary = scorer.summary();
+    expect(summary.totalCompressions).toBe(5);
+    expect(summary.correctCompressions).toBe(4);
+    expect(summary.unlockedCount).toBe(1);
+    expect(scorer.recentScorable(2).map(item => item.elbowLocked)).toEqual([true, false]);
+
+    // A lone compression after a pause is pending, then flushed as unscorable.
+    scorer.add({ timestamp: 10_000, intervalMs: null, bpm: null }, hidden);
+    expect(scorer.summary().totalCompressions).toBe(6);
+    scorer.flush();
+    expect(scorer.summary().unscorableCompressions).toBe(1);
+    expect(scorer.summary().totalCompressions).toBe(6);
+
+    scorer.reset();
+    expect(scorer.summary().totalCompressions).toBe(0);
+    expect(scorer.recentScorable(3)).toEqual([]);
+  });
+});

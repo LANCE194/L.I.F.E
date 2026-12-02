@@ -336,7 +336,7 @@ router.get('/test-data', adminOnly, (req, res) => {
             heading(doc, `Session #${id} · ${rows[0].trainee_name} · ${formatDateTime(rows[0].date_time, tz)} · ${rows.length} compressions`);
             const start = rows[0].ts;
             table(doc, [
-                { label: '#', width: 0.5, align: 'right', value: r => String(rows.indexOf(r) + 1) },
+                { label: '#', width: 0.5, align: 'right', value: (r, index) => String(index + 1) },
                 { label: 'Time (s)', width: 0.8, align: 'right', value: r => ((r.ts - start) / 1000).toFixed(1) },
                 { label: 'BPM', width: 0.8, align: 'right', value: r => fixed1(r.bpm) },
                 { label: 'Elbow angle', width: 0.9, align: 'right', value: r => (r.elbow_angle === null ? 'not visible' : `${fixed1(r.elbow_angle)}°`) },
@@ -383,11 +383,9 @@ router.get('/certificate/:sessionId', trainerOrAdmin, (req, res) => {
 
     if (wantsPdf(req)) return sendCertificatePdf(req, res, session);
 
-    const date = escapeHtml(new Date(session.date_time).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-    }));
+    // The viewer's local date (?tz_offset_min=), not the server's: online the server runs in UTC,
+    // which would show the previous day for morning sessions in the Philippines.
+    const date = escapeHtml(formatDate(session.date_time, tzOffsetFrom(req.query), true));
     const fixed = value => escapeHtml(Number(value || 0).toFixed(1));
     const name = escapeHtml(session.full_name);
     const organization = session.organization ? escapeHtml(session.organization) : '';

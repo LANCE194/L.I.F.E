@@ -28,9 +28,11 @@ services:
       # Signs sign-in tokens; Render generates a random value once.
       - key: JWT_SECRET
         generateValue: true
-      # Admin sign-in works out of the box: username "admin", password "LifeCPR@2026".
-      # Optional: to use your own admin password instead (at least 12 characters), add an
-      # environment variable LIFE_ADMIN_PASSWORD in the Render dashboard.
+      # Admin password (username "admin"). Render generates a random value once; read it in the
+      # Render dashboard under the service's Environment tab. There is no built-in password,
+      # because this repository is public. To choose your own, replace the value (12+ characters).
+      - key: LIFE_ADMIN_PASSWORD
+        generateValue: true
       # Free permanent storage (Turso). Render asks for these values when the Blueprint is
       # created; otherwise add them under Environment. Leave both empty to keep data only
       # until the next restart.

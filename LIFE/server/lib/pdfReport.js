@@ -142,7 +142,7 @@ export function heading(doc, text) {
 }
 
 /**
- * Paginated table. columns: [{ label, width (relative), align, value(row) => string, color(row) }].
+ * Paginated table. columns: [{ label, width (relative), align, value(row, index) => string, color(row) }].
  * The header row repeats on each new page.
  */
 export function table(doc, columns, rows, { fontSize = 8, emptyText = 'No records match the selected filters.' } = {}) {
@@ -175,7 +175,7 @@ export function table(doc, columns, rows, { fontSize = 8, emptyText = 'No record
     drawHeader();
     rows.forEach((row, index) => {
         doc.font('Helvetica').fontSize(fontSize);
-        const texts = columns.map(c => safeText(c.value(row)));
+        const texts = columns.map(c => safeText(c.value(row, index)));
         const heights = texts.map((t, i) => doc.heightOfString(t || ' ', { width: widths[i] - pad * 2 }));
         const rowHeight = Math.max(...heights) + pad * 2;
         if (doc.y + rowHeight > bottom()) {

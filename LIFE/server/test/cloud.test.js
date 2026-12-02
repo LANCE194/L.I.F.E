@@ -53,7 +53,9 @@ test('online, the first admin uses LIFE_ADMIN_PASSWORD, never admin123', async (
 
 test('behind the proxy, one visitor\'s failed sign-ins do not lock out others', async () => {
     resetLoginLockouts();
-    for (let i = 0; i < 6; i += 1) await login(`nobody${i}`, 'wrong', '198.51.100.7');
+    // Guessing across many usernames from one address: locked after 20 failures.
+    for (let i = 0; i < 19; i += 1) assert.equal((await login(`nobody${i}`, 'wrong', '198.51.100.7')).status, 401);
+    assert.equal((await login('nobody19', 'wrong', '198.51.100.7')).status, 401);
     // The attacker's address is locked...
     assert.equal((await login('someone', 'wrong', '198.51.100.7')).status, 429);
     // ...but the admin signing in from another address is not.

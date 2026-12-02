@@ -5,6 +5,7 @@
 
 import express from 'express';
 import { prepare, transaction } from '../db.js';
+import { completeLiveSession } from '../lib/liveStatus.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, adminOnly, practiceAccess } from '../middleware/roles.js';
 import {
@@ -172,9 +173,11 @@ router.post('/', practiceAccess, (req, res) => {
         for (const detail of details) {
             insertDetail.run(lastInsertRowid, detail.ts, detail.bpm, detail.angle, detail.locked);
         }
-        prepare("UPDATE live_status SET status = 'Completed', updated_at = datetime('now') WHERE id = 1").run();
         return lastInsertRowid;
     });
+    // Only when the monitor still shows this trainee, so another running session is not marked
+    // "Completed" (e.g. a self-practice upload during a class session).
+    completeLiveSession(traineeId);
 
     const session = prepare('SELECT * FROM sessions WHERE session_id = ?').get(sessionId);
     res.status(201).json({ session: parseSessionRow(session) });

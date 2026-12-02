@@ -20,6 +20,10 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import zlib from 'zlib';
+import { promisify } from 'util';
+
+// Compression runs in the background thread pool; gzipSync blocked every request while it ran.
+const gzip = promisify(zlib.gzip);
 
 const DEFAULT_CHUNK_BYTES = 512 * 1024; // keeps every HTTP request well under Turso's size limit
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -143,7 +147,7 @@ export function createSnapshotStore(execute, { chunkBytes = DEFAULT_CHUNK_BYTES 
         /** Upload a database image. The new copy replaces the old one only once it is complete. */
         async save(databaseBuffer) {
             await ensureTables();
-            const compressed = zlib.gzipSync(databaseBuffer);
+            const compressed = await gzip(databaseBuffer);
             const digest = sha256(compressed);
             const generation = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
             const chunks = Math.max(1, Math.ceil(compressed.length / chunkBytes));

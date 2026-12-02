@@ -96,6 +96,32 @@ test('server-side lockout after repeated failed logins', async () => {
     resetLoginLockouts();
 });
 
+test('guesses sent all at the same moment still hit the lockout', async () => {
+    resetLoginLockouts();
+    const attempts = await Promise.all(Array.from({ length: 12 }, () =>
+        api('POST', '/api/auth/login', { body: { username: 'admin', password: 'parallel-guess' } })));
+    const statuses = attempts.map(attempt => attempt.status);
+    assert.equal(statuses.filter(status => status === 401).length, 5);
+    assert.equal(statuses.filter(status => status === 429).length, 7);
+    resetLoginLockouts();
+});
+
+test('on this computer, one person\'s wrong passwords do not lock out other accounts', async () => {
+    resetLoginLockouts();
+    // Every local request comes from 127.0.0.1: a trainee mistyping must not lock the admin.
+    for (const username of ['typo.one', 'typo.two', 'typo.three', 'typo.four', 'typo.five']) {
+        for (let i = 0; i < 5; i += 1) {
+            assert.equal((await api('POST', '/api/auth/login', { body: { username, password: 'wrong' } })).status, 401);
+        }
+        // That account is now locked...
+        assert.equal((await api('POST', '/api/auth/login', { body: { username, password: 'wrong' } })).status, 429);
+    }
+    // ...but 30 failures from this computer did not lock anyone else.
+    const admin = await api('POST', '/api/auth/login', { body: { username: 'admin', password: 'Admin-pass-2026' } });
+    assert.equal(admin.status, 200);
+    resetLoginLockouts();
+});
+
 test('forged or tampered tokens are rejected', async () => {
     const [header, payload, signature] = adminToken.split('.');
     const tampered = `${header}.${payload}.${signature.slice(0, -2)}xx`;
@@ -478,6 +504,28 @@ test('trainee self-practice: own sessions only, flagged by the server, live stat
     assert.equal(live.json.live.status, 'In Progress');
     assert.equal(live.json.live.trainee_id, traineeId);
     assert.equal((await api('GET', '/api/live', { token })).status, 403); // the monitor stays staff-only
+
+    // Two sessions at once: self-practice never replaces the running supervised session...
+    const liveNow = async () => (await api('GET', '/api/live', { token: trainerToken })).json.live;
+    const ignored = await api('POST', '/api/live', { token, body: { trainee_id: ownId, status: 'In Progress', compressions: 50 } });
+    assert.equal(ignored.json.unchanged, true);
+    assert.equal((await liveNow()).trainee_id, traineeId);
+    // ...saving the self-practice session does not mark the class session "Completed"...
+    assert.equal((await api('POST', '/api/sessions', { token, body: session(ownId) })).status, 201);
+    assert.equal((await liveNow()).status, 'In Progress');
+    // ...and ending one session only clears the monitor when it shows that trainee.
+    await api('POST', '/api/live/reset', { token: trainerToken, body: { trainee_id: ownId } });
+    assert.equal((await liveNow()).trainee_id, traineeId);
+    await api('POST', '/api/live/reset', { token: trainerToken, body: { trainee_id: traineeId } });
+    assert.equal((await liveNow()).status, 'Waiting');
+    // With nothing running, self-practice shows; a supervised session then takes over.
+    await api('POST', '/api/live', { token, body: { trainee_id: ownId, status: 'In Progress', compressions: 3 } });
+    assert.equal((await liveNow()).source, 'self');
+    await api('POST', '/api/live', { token: trainerToken, body: { trainee_id: traineeId, status: 'In Progress', compressions: 4 } });
+    const takenOver = await liveNow();
+    assert.equal(takenOver.trainee_id, traineeId);
+    assert.equal(takenOver.source, 'supervised');
+    await api('POST', '/api/live/reset', { token: trainerToken });
 
     // Without consent the trainee gets a clear message.
     await api('PUT', `/api/trainees/${ownId}`, { token: adminToken, body: { consent_given: false } });

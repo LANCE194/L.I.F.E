@@ -223,6 +223,8 @@ export interface LiveStatus {
   elapsed_sec: number;
   updated_at: string;
   trainee_name?: string | null;
+  /** 'supervised' = staff Live Session, 'self' = trainee practice on their own account. */
+  source?: 'supervised' | 'self';
 }
 
 export interface LiveStatusUpdateRequest {

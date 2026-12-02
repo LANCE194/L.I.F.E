@@ -81,7 +81,8 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
     ('bpm_window_intervals', '4'),
     ('metronome_bpm', '110');
 
--- Live status table (single row, id=1)
+-- Live status table (single row, id=1). No longer written: the server keeps the live status in
+-- memory (server/lib/liveStatus.js). Kept so older databases and tools still match.
 CREATE TABLE IF NOT EXISTS live_status (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     trainee_id INTEGER,

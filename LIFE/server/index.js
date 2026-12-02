@@ -36,6 +36,10 @@ export const CLOUD = Boolean(process.env.RENDER) || process.env.LIFE_CLOUD === '
 // on shared school Wi-Fi, because trainee records would be reachable).
 const HOST = process.env.HOST || (CLOUD ? '0.0.0.0' : '127.0.0.1');
 const DEV_ORIGINS = new Set(['http://localhost:5173', 'http://127.0.0.1:5173']);
+const QUIET_PATHS = new Set(['/api/live', '/api/health']);
+// Body-tracking models/runtime (~25 MB) and brand images: cached for a day instead of being
+// re-checked on every page load. (Built JS/CSS in /assets has hashed names: cached for a year.)
+const DAY_CACHED = [`${path.sep}mediapipe${path.sep}`, `${path.sep}brand${path.sep}`];
 
 export function createApp() {
     const app = express();
@@ -75,9 +79,11 @@ export function createApp() {
     app.use((req, res, next) => {
         const start = Date.now();
         res.on('finish', () => {
-            if (process.env.NODE_ENV !== 'test') {
-                console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`);
-            }
+            if (process.env.NODE_ENV === 'test') return;
+            // The live status (every 2-2.5 s per open session/monitor) and health checks would flood
+            // the log; console output is synchronous on Windows, so they are only logged on errors.
+            if (res.statusCode < 400 && QUIET_PATHS.has(req.originalUrl.split('?')[0])) return;
+            console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`);
         });
         next();
     });
@@ -113,6 +119,8 @@ export function createApp() {
         setHeaders: (res, filePath) => {
             if (filePath.includes(`${path.sep}assets${path.sep}`)) {
                 res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else if (DAY_CACHED.some(part => filePath.includes(part))) {
+                res.setHeader('Cache-Control', 'public, max-age=86400');
             }
         },
     }));

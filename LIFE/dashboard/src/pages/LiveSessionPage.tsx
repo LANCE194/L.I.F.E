@@ -17,7 +17,7 @@ import { FeedbackOverlay, type SessionPhase } from '../components/FeedbackOverla
 import { SessionSummary, type SummaryData } from '../components/SessionSummary';
 import { Banner, Modal } from '../components/ui';
 import { CheckCircleIcon, CloseIcon, HistoryIcon, PlayIcon, RefreshIcon, StopIcon, TrophyIcon, VolumeIcon, VolumeOffIcon } from '../components/icons';
-import { SessionPipeline, type PipelineSnapshot } from '../vision/pipeline';
+import { SessionPipeline, snapshotKey, type PipelineSnapshot } from '../vision/pipeline';
 import { Metronome } from '../utils/metronome';
 import { errorMessage, formatDuration } from '../utils/format';
 import type { SessionMetrics } from '../api/types';
@@ -97,6 +97,7 @@ export function LiveSessionPage() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const snapshotRef = useRef<PipelineSnapshot | null>(null);
+  const snapshotKeyRef = useRef('');
   const startTimeRef = useRef(0);
   const countdownTimerRef = useRef<number | null>(null);
   const clientSessionIdRef = useRef<string | null>(null);
@@ -170,21 +171,31 @@ export function LiveSessionPage() {
 
   // ---- Trainee selection ----
   useEffect(() => {
-    previousSessionRef.current = null;
     if (!selectedTraineeId) {
+      previousSessionRef.current = null;
       setPhase('Setup');
       return;
     }
     setPhase(current => (current === 'Setup' ? 'Ready' : current));
-    if (isTrainee) return; // the previous session came with the trainee's own progress
+    // Trainee accounts: the previous session already came with their own progress (set while
+    // loading), so it must not be cleared here.
+    if (isTrainee) return;
+    previousSessionRef.current = null;
+    let cancelled = false; // a slower answer for a previously chosen trainee is ignored
     api.getSessions({ trainee_id: selectedTraineeId, limit: 1 })
-      .then(res => { previousSessionRef.current = res.sessions[0] ?? null; })
+      .then(res => { if (!cancelled) previousSessionRef.current = res.sessions[0] ?? null; })
       .catch(() => undefined);
+    return () => { cancelled = true; };
   }, [selectedTraineeId, isTrainee]);
 
   const handleSnapshot = useCallback((next: PipelineSnapshot) => {
     snapshotRef.current = next;
-    setSnapshot(next);
+    // The page re-renders only when something shown changed (not 10 times per second regardless).
+    const key = snapshotKey(next);
+    if (key !== snapshotKeyRef.current) {
+      snapshotKeyRef.current = key;
+      setSnapshot(next);
+    }
     if (phaseRef.current !== 'In Progress') return;
     const total = next.summary.totalCompressions;
     if (total > 0 && !procedureRef.current.cpr_started) {
@@ -376,7 +387,7 @@ export function LiveSessionPage() {
 
     if (invalidReason) {
       setSaveState({ kind: 'invalid', message: `${invalidReason} This session was not saved, so it will not affect history or the leaderboard.` });
-      void api.resetLiveStatus().catch(() => undefined);
+      void api.resetLiveStatus(traineeId).catch(() => undefined);
       return;
     }
 
@@ -418,6 +429,8 @@ export function LiveSessionPage() {
     });
 
     if (outcome.status === 'saved') {
+      // The next session of this trainee is compared with this one.
+      if (selectedTraineeRef.current === traineeId) previousSessionRef.current = outcome.session;
       setSummaryData(current => current && { ...current, result: outcome.session.result, resultIsProvisional: false });
       setSaveState({ kind: 'saved' });
     } else if (outcome.status === 'queued') {
@@ -453,7 +466,7 @@ export function LiveSessionPage() {
     setElapsedSec(0);
     resetFlow();
     setPhase(selectedTraineeRef.current ? 'Ready' : 'Setup');
-    void api.resetLiveStatus().catch(() => undefined);
+    void api.resetLiveStatus(selectedTraineeRef.current).catch(() => undefined);
   }, [pipeline]);
 
   const newSession = () => {
@@ -517,7 +530,7 @@ export function LiveSessionPage() {
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
-      if (phaseRef.current === 'In Progress') void api.resetLiveStatus().catch(() => undefined);
+      if (phaseRef.current === 'In Progress') void api.resetLiveStatus(selectedTraineeRef.current).catch(() => undefined);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     };
   }, []);

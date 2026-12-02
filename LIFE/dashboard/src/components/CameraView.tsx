@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { camera, useCamera } from '../vision/camera';
 import { pose } from '../vision/pose';
-import type { SessionPipeline, PipelineSnapshot } from '../vision/pipeline';
+import { snapshotKey, type SessionPipeline, type PipelineSnapshot } from '../vision/pipeline';
 import type { CameraConfig } from '../api/types';
 import { CameraIcon, RefreshIcon } from './icons';
 import './CameraView.css';
@@ -94,9 +94,16 @@ export function CameraView({ enabled, pipeline, config, angleThreshold, showCue,
       setSnapshot(null);
       return;
     }
+    let lastKey = '';
     const interval = window.setInterval(() => {
       const next = pipeline.snapshot();
-      setSnapshot(next);
+      // Re-render only when something shown changed; the parent still gets every snapshot
+      // (its session timers depend on them).
+      const key = snapshotKey(next);
+      if (key !== lastKey) {
+        lastKey = key;
+        setSnapshot(next);
+      }
       onSnapshotRef.current?.(next);
     }, SNAPSHOT_INTERVAL_MS);
     return () => window.clearInterval(interval);
