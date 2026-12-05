@@ -7,7 +7,7 @@ import { prepare, transaction } from '../db.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, adminOnly } from '../middleware/roles.js';
 import { optionalString, optionalBoolean, requiredId, handle } from '../lib/validate.js';
-import { createTraineeAccount, resetTraineePassword, setTraineeAccountActive, traineeAccount } from '../lib/accounts.js';
+import { createTraineeAccount, newTemporaryCredentials, resetTraineePassword, setTraineeAccountActive, traineeAccount } from '../lib/accounts.js';
 
 const router = express.Router();
 
@@ -90,7 +90,7 @@ router.get('/:id', trainerOrAdmin, (req, res) => {
  * POST /api/trainees. Admins may pass create_account: true (and optionally username) to create
  * the trainee's sign-in account at the same time; the temporary password is returned once.
  */
-router.post('/', trainerOrAdmin, handle((req, res) => {
+router.post('/', trainerOrAdmin, handle(async (req, res) => {
     const body = req.body || {};
     const createAccount = optionalBoolean(body.create_account, 'create_account') ?? false;
     if (createAccount && req.user.role !== 'admin') {
@@ -100,6 +100,8 @@ router.post('/', trainerOrAdmin, handle((req, res) => {
     const organization = optionalString(body.organization, 'Organization', { maxLength: 120 }) || null;
     const notes = optionalString(body.notes, 'Notes', { maxLength: 1000 }) || null;
     const consent = optionalBoolean(body.consent_given, 'consent_given') ?? false;
+    // Hashed before the transaction (it runs on a worker thread and cannot be awaited inside one).
+    const credentials = createAccount ? await newTemporaryCredentials() : null;
 
     let account = null;
     const traineeId = transaction(() => {
@@ -109,7 +111,7 @@ router.post('/', trainerOrAdmin, handle((req, res) => {
         `).run(fullName, organization, notes, consent ? 1 : 0);
         if (createAccount) {
             const created = prepare('SELECT * FROM trainees WHERE trainee_id = ?').get(result.lastInsertRowid);
-            account = createTraineeAccount(created, body.username);
+            account = createTraineeAccount(created, body.username, credentials);
         }
         return result.lastInsertRowid;
     });
@@ -120,23 +122,27 @@ router.post('/', trainerOrAdmin, handle((req, res) => {
 /**
  * POST /api/trainees/:id/account (admin): create the sign-in account for an existing trainee.
  */
-router.post('/:id/account', adminOnly, handle((req, res) => {
-    const trainee = prepare('SELECT * FROM trainees WHERE trainee_id = ?').get(requiredId(req.params.id, 'Trainee ID'));
+router.post('/:id/account', adminOnly, handle(async (req, res) => {
+    const traineeId = requiredId(req.params.id, 'Trainee ID');
+    if (!prepare('SELECT 1 FROM trainees WHERE trainee_id = ?').get(traineeId)) return res.status(404).json({ error: 'Trainee not found' });
+    const credentials = await newTemporaryCredentials();
+    // Read again after the wait, so the account follows the trainee's current active flag.
+    const trainee = prepare('SELECT * FROM trainees WHERE trainee_id = ?').get(traineeId);
     if (!trainee) return res.status(404).json({ error: 'Trainee not found' });
-    const account = createTraineeAccount(trainee, req.body?.username);
+    const account = createTraineeAccount(trainee, req.body?.username, credentials);
     res.status(201).json({ trainee: toPublic(findTrainee(trainee.trainee_id)), account });
 }));
 
 /**
  * POST /api/trainees/:id/account/reset (admin): issue a new temporary password.
  */
-router.post('/:id/account/reset', adminOnly, handle((req, res) => {
+router.post('/:id/account/reset', adminOnly, handle(async (req, res) => {
     const traineeId = requiredId(req.params.id, 'Trainee ID');
     if (!prepare('SELECT 1 FROM trainees WHERE trainee_id = ?').get(traineeId)) {
         return res.status(404).json({ error: 'Trainee not found' });
     }
     if (!traineeAccount(traineeId)) return res.status(404).json({ error: 'This trainee has no sign-in account yet' });
-    res.json({ account: resetTraineePassword(traineeId) });
+    res.json({ account: await resetTraineePassword(traineeId) });
 }));
 
 /**

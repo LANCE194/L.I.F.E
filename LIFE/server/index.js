@@ -82,8 +82,10 @@ export function createApp() {
             if (process.env.NODE_ENV === 'test') return;
             // The live status (every 2-2.5 s per open session/monitor) and health checks would flood
             // the log; console output is synchronous on Windows, so they are only logged on errors.
-            if (res.statusCode < 400 && QUIET_PATHS.has(req.originalUrl.split('?')[0])) return;
-            console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`);
+            // Full path (req.path is only the part after the router's mount point, e.g. "/login").
+            const urlPath = req.originalUrl.split('?')[0];
+            if (res.statusCode < 400 && QUIET_PATHS.has(urlPath)) return;
+            console.log(`${req.method} ${urlPath} ${res.statusCode} ${Date.now() - start}ms`);
         });
         next();
     });

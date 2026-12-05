@@ -3,11 +3,11 @@
  */
 
 import express from 'express';
-import bcrypt from 'bcryptjs';
 import { prepare } from '../db.js';
 import { authenticate } from '../middleware/auth.js';
 import { adminOnly } from '../middleware/roles.js';
-import { optionalString, optionalBoolean, requiredId, validatePassword, fail } from '../lib/validate.js';
+import { optionalString, optionalBoolean, requiredId, validatePassword, fail, handle } from '../lib/validate.js';
+import { hashPassword } from '../lib/passwords.js';
 
 const router = express.Router();
 
@@ -48,7 +48,7 @@ router.get('/', (req, res) => {
     res.json({ users: users.map(toPublic) });
 });
 
-router.post('/', (req, res) => {
+router.post('/', handle(async (req, res) => {
     const { password, role } = req.body || {};
     const username = validateUsername(req.body?.username);
 
@@ -56,6 +56,8 @@ router.post('/', (req, res) => {
         return res.status(400).json({ error: 'Role must be admin or trainer' });
     }
     validatePassword(password);
+    // Hashed on a worker thread so the server keeps answering; the username is checked afterwards.
+    const passwordHash = await hashPassword(password);
 
     if (usernameTaken(username)) {
         return res.status(409).json({ error: 'Username already exists' });
@@ -65,13 +67,17 @@ router.post('/', (req, res) => {
     const result = prepare(`
         INSERT INTO users (username, password_hash, role, must_change_password)
         VALUES (?, ?, ?, 1)
-    `).run(username, bcrypt.hashSync(password, 10), role);
+    `).run(username, passwordHash, role);
 
     const user = prepare(`SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`).get(result.lastInsertRowid);
     res.status(201).json({ user: toPublic(user) });
-});
+}));
 
-router.put('/:id', (req, res) => {
+router.put('/:id', handle(async (req, res) => {
+    // A new password is hashed first (on a worker thread); everything else is read after the wait.
+    let newPasswordHash = null;
+    if (req.body?.password) newPasswordHash = await hashPassword(validatePassword(req.body.password));
+
     const target = prepare('SELECT role FROM users WHERE user_id = ?').get(Number(req.params.id));
     if (target?.role === 'trainee') {
         return res.status(409).json({ error: 'Trainee accounts are managed from the Trainees page' });
@@ -108,15 +114,14 @@ router.put('/:id', (req, res) => {
 
     let passwordHash = user.password_hash;
     let mustChange = user.must_change_password;
-    if (body.password) {
-        validatePassword(body.password);
-        passwordHash = bcrypt.hashSync(body.password, 10);
+    if (newPasswordHash) {
+        passwordHash = newPasswordHash;
         mustChange = 1; // an admin-set password is temporary
     }
 
     const nextActive = isActive === undefined ? user.is_active : (isActive ? 1 : 0);
     // Revoke existing sessions when credentials, role or access change.
-    const revoke = Boolean(body.password) || role !== user.role || nextActive !== user.is_active;
+    const revoke = Boolean(newPasswordHash) || role !== user.role || nextActive !== user.is_active;
 
     prepare(`
         UPDATE users
@@ -127,7 +132,7 @@ router.put('/:id', (req, res) => {
 
     const updated = prepare(`SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`).get(userId);
     res.json({ user: toPublic(updated) });
-});
+}));
 
 router.delete('/:id', (req, res) => {
     const target = prepare('SELECT role FROM users WHERE user_id = ?').get(Number(req.params.id));

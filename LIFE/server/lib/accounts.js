@@ -4,9 +4,9 @@
  */
 
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
 import { prepare } from '../db.js';
 import { fail } from './validate.js';
+import { hashPassword } from './passwords.js';
 
 // No look-alike characters (0/O, 1/l/I) so the password is easy to read out or copy by hand.
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
@@ -53,10 +53,19 @@ export function traineeAccount(traineeId) {
 }
 
 /**
- * Create the sign-in account for a trainee. Returns the username and the one-time temporary
- * password (only the bcrypt hash is stored).
+ * A new temporary password and its bcrypt hash. Hashed on a worker thread (lib/passwords.js), so
+ * creating accounts does not freeze the server; call it before any database transaction.
  */
-export function createTraineeAccount(trainee, requestedUsername) {
+export async function newTemporaryCredentials() {
+    const password = generateTemporaryPassword();
+    return { password, hash: await hashPassword(password) };
+}
+
+/**
+ * Create the sign-in account for a trainee with credentials from newTemporaryCredentials().
+ * Returns the username and the one-time temporary password (only the bcrypt hash is stored).
+ */
+export function createTraineeAccount(trainee, requestedUsername, credentials) {
     if (traineeAccount(trainee.trainee_id)) fail('This trainee already has a sign-in account');
 
     let username;
@@ -68,25 +77,24 @@ export function createTraineeAccount(trainee, requestedUsername) {
         username = suggestUsername(trainee.full_name);
     }
 
-    const temporaryPassword = generateTemporaryPassword();
     prepare(`
         INSERT INTO users (username, password_hash, role, trainee_id, is_active, must_change_password)
         VALUES (?, ?, 'trainee', ?, ?, 1)
-    `).run(username, bcrypt.hashSync(temporaryPassword, 10), trainee.trainee_id, trainee.is_active ? 1 : 0);
+    `).run(username, credentials.hash, trainee.trainee_id, trainee.is_active ? 1 : 0);
 
-    return { username, temporary_password: temporaryPassword };
+    return { username, temporary_password: credentials.password };
 }
 
 /** New temporary password; signs the trainee out everywhere and requires a change at next sign-in. */
-export function resetTraineePassword(traineeId) {
+export async function resetTraineePassword(traineeId) {
     const account = traineeAccount(traineeId);
     if (!account) fail('This trainee has no sign-in account yet');
-    const temporaryPassword = generateTemporaryPassword();
+    const { password, hash } = await newTemporaryCredentials();
     prepare(`
         UPDATE users SET password_hash = ?, must_change_password = 1, token_version = token_version + 1
         WHERE user_id = ?
-    `).run(bcrypt.hashSync(temporaryPassword, 10), account.user_id);
-    return { username: account.username, temporary_password: temporaryPassword };
+    `).run(hash, account.user_id);
+    return { username: account.username, temporary_password: password };
 }
 
 /** Keep the account in step with the trainee's active flag (deactivating also signs them out). */

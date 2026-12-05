@@ -188,6 +188,24 @@ test('deactivating a user revokes their tokens immediately', async () => {
     assert.equal((await api('GET', '/api/auth/me', { token: login.json.token })).status, 401);
 });
 
+test('an admin-set password replaces the old one, signs the user out and must be changed', async () => {
+    const created = await api('POST', '/api/users', {
+        token: adminToken,
+        body: { username: 'reset_me', password: 'First-pass-1', role: 'trainer' },
+    });
+    const userId = created.json.user.user_id;
+    const login = await api('POST', '/api/auth/login', { body: { username: 'reset_me', password: 'First-pass-1' } });
+
+    assert.equal((await api('PUT', `/api/users/${userId}`, { token: adminToken, body: { password: 'short' } })).status, 400);
+    const updated = await api('PUT', `/api/users/${userId}`, { token: adminToken, body: { password: 'Second-pass-2' } });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json.user.must_change_password, true);
+
+    assert.equal((await api('GET', '/api/auth/me', { token: login.json.token })).status, 401);
+    assert.equal((await api('POST', '/api/auth/login', { body: { username: 'reset_me', password: 'First-pass-1' } })).status, 401);
+    assert.equal((await api('POST', '/api/auth/login', { body: { username: 'reset_me', password: 'Second-pass-2' } })).status, 200);
+});
+
 test('settings are validated against a whitelist and ranges', async () => {
     assert.equal((await api('PUT', '/api/settings', {
         token: adminToken, body: { settings: { not_a_setting: 1 } },
