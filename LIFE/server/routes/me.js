@@ -17,6 +17,7 @@ import {
     COLORS, startReport, summaryRow, table, heading, finishReport, tzOffsetFrom, formatDate, formatDateTime, fixed1, duration,
 } from '../lib/pdfReport.js';
 import { missedItems } from '../lib/procedure.js';
+import { sessionTypeLabel } from '../lib/sessionFilters.js';
 
 const router = express.Router();
 
@@ -101,7 +102,7 @@ router.get('/export', (req, res) => {
         return sendCsv(res, `life_my_sessions_${slug}_${fileDate()}.csv`, columns, sessions.map(session => ({
             session_id: session.session_id,
             date_time: session.date_time,
-            session_type: session.counts.self_practice === 1 ? 'Self-practice' : 'Supervised',
+            session_type: sessionTypeLabel(session.counts),
             duration_sec: session.duration_sec,
             total_compressions: session.total_compressions,
             correct: session.counts.correct ?? '',
@@ -134,7 +135,7 @@ router.get('/export', (req, res) => {
         heading(doc, 'Sessions');
         table(doc, [
             { label: 'Date / time', width: 1.5, value: row => formatDateTime(row.date_time, tz) },
-            { label: 'Type', width: 1, value: row => (row.counts.self_practice === 1 ? 'Self-practice' : 'Supervised') },
+            { label: 'Type', width: 1, value: row => sessionTypeLabel(row.counts) },
             { label: 'Duration', width: 0.7, align: 'right', value: row => duration(row.duration_sec) },
             { label: 'Compressions', width: 0.9, align: 'right', value: row => String(row.total_compressions ?? 0) },
             { label: 'Avg BPM', width: 0.7, align: 'right', value: row => fixed1(row.avg_bpm) },
@@ -160,7 +161,7 @@ router.get('/export', (req, res) => {
         ranking: ownRank(req.user.traineeId),
         sessions: sessions.map(session => ({
             ...session,
-            session_type: session.counts.self_practice === 1 ? 'self-practice' : 'supervised',
+            session_type: sessionTypeLabel(session.counts).toLowerCase(),
             details: details.all(session.session_id).map(detail => ({ ...detail, elbow_locked: Boolean(detail.elbow_locked) })),
         })),
     };

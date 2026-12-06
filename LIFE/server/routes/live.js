@@ -32,9 +32,9 @@ router.post('/', practiceAccess, (req, res) => {
     }
 
     const isTrainee = req.user.role === 'trainee';
-    // Trainee accounts may only report their own practice session.
+    // Trainee accounts may only report their own session (practice or actual).
     if (isTrainee && Number(trainee_id) !== req.user.traineeId) {
-        return res.status(403).json({ error: 'You can only report your own practice session' });
+        return res.status(403).json({ error: 'You can only report your own session' });
     }
 
     const traineeId = trainee_id ? requiredId(trainee_id, 'trainee_id') : null;

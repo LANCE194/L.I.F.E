@@ -4,7 +4,7 @@
 
 import { fail } from './validate.js';
 
-/** Sessions run by staff (counts.self_practice is not 1). */
+/** Actual sessions: run by staff, or by a trainee as an actual session (counts.self_practice is not 1). */
 export const SUPERVISED_SESSION = "COALESCE(json_extract(s.counts, '$.self_practice'), 0) = 0";
 /** Sessions a trainee recorded on their own account (Practice page). */
 export const SELF_PRACTICE_SESSION = "COALESCE(json_extract(s.counts, '$.self_practice'), 0) = 1";
@@ -33,3 +33,13 @@ export function scopeCondition(scope) {
 
 /** Self-practice sessions counted inside an aggregate (for the "self-practice" column). */
 export const SELF_PRACTICE_COUNT = `SUM(CASE WHEN ${SELF_PRACTICE_SESSION} THEN 1 ELSE 0 END)`;
+
+/**
+ * How a session was run, for reports: 'Self-practice' (trainee practice), 'Actual (trainee)'
+ * (actual session recorded on the trainee's own account) or 'Supervised' (run by staff).
+ */
+export function sessionTypeLabel(counts) {
+    if (counts?.self_practice === 1) return 'Self-practice';
+    if (counts?.trainee_recorded === 1) return 'Actual (trainee)';
+    return 'Supervised';
+}

@@ -1,0 +1,53 @@
+/* Moving banner background: sits behind the banner text and buttons (which have z-index 1). */
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: heroBackdropIn 1.2s ease both;
+}
+
+.hero-backdrop-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* A video is faded and tinted so it reads as texture, not as content. */
+.hero-backdrop-media.is-video {
+  object-fit: cover;
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+/* The animated trace replaces the banner's static heartbeat drawing. */
+.hero:has(.hero-backdrop)::after { display: none; }
+
+.hero-backdrop-toggle {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(2, 22, 64, 0.35);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0.55;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.hero:hover .hero-backdrop-toggle,
+.hero-backdrop-toggle:focus-visible { opacity: 1; }
+.hero-backdrop-toggle:hover { background: rgba(2, 22, 64, 0.6); color: #fff; }
+.hero-backdrop-toggle:focus-visible { outline: 2px solid var(--gold-light, #f0d08a); outline-offset: 2px; }
+
+@keyframes heroBackdropIn { from { opacity: 0; } to { opacity: 1; } }

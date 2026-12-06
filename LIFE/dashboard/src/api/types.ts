@@ -126,8 +126,10 @@ export interface SessionCounts {
   long_pauses?: number;
   /** Share of applicable CPR procedure items followed (0-100). */
   procedure_pct?: number;
-  /** 1 when the trainee recorded the session on their own account (set by the server). */
+  /** 1 when a trainee recorded a practice session on their own account (set by the server). */
   self_practice?: number;
+  /** 1 when a trainee recorded an actual session on their own account (set by the server). */
+  trainee_recorded?: number;
   /** Share of compressions (with a hand reading) where the hands were stacked. */
   hands_stacked_pct?: number;
 }
@@ -178,7 +180,11 @@ export interface SessionCreateRequest {
   counts: SessionCounts;
   procedure_steps?: ProcedureSteps;
   details?: SessionDetailCreateRequest[];
+  /** Trainee accounts only: 'practice' (default) or 'actual'. Ignored for staff sessions. */
+  session_type?: TraineeSessionType;
 }
+
+export type TraineeSessionType = 'practice' | 'actual';
 
 export interface SessionDetailCreateRequest {
   ts: number;

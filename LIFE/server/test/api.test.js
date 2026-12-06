@@ -552,6 +552,63 @@ test('trainee self-practice: own sessions only, flagged by the server, live stat
     assert.match(noConsent.json.error, /Ask your trainer/);
 });
 
+test('trainee actual session: recorded as actual (not self-practice), practice stays the default', async () => {
+    const created = await api('POST', '/api/trainees', {
+        token: adminToken, body: { full_name: 'Actual Trainee', consent_given: true, create_account: true },
+    });
+    const ownId = created.json.trainee.trainee_id;
+    const { username, temporary_password: temp } = created.json.account;
+    const login = await api('POST', '/api/auth/login', { body: { username, password: temp } });
+    const token = (await api('POST', '/api/auth/change-password', {
+        token: login.json.token, body: { currentPassword: temp, newPassword: 'Actual-pass-123' },
+    })).json.token;
+
+    const session = (extra = {}, counts = {}) => ({
+        client_session_id: `actual-${Math.random()}`,
+        trainee_id: ownId,
+        duration_sec: 120,
+        total_compressions: 200,
+        avg_bpm: 110,
+        elbow_lock_pct: 90,
+        accuracy_pct: 88,
+        counts: { correct: 176, incorrect: 24, total: 200, ...counts },
+        ...extra,
+    });
+
+    // Actual session: no self-practice flag, marked as recorded on the trainee account.
+    const actual = await api('POST', '/api/sessions', { token, body: session({ session_type: 'actual' }, { self_practice: 1 }) });
+    assert.equal(actual.status, 201);
+    assert.equal(actual.json.session.counts.self_practice, undefined);
+    assert.equal(actual.json.session.counts.trainee_recorded, 1);
+
+    // Practice (explicit or omitted, e.g. older offline queues) is still self-practice.
+    for (const extra of [{ session_type: 'practice' }, {}]) {
+        const practice = await api('POST', '/api/sessions', { token, body: session(extra, { trainee_recorded: 1 }) });
+        assert.equal(practice.status, 201);
+        assert.equal(practice.json.session.counts.self_practice, 1);
+        assert.equal(practice.json.session.counts.trainee_recorded, undefined);
+    }
+
+    // Unknown type: refused. Staff sessions ignore session_type and cannot fake the flag.
+    assert.equal((await api('POST', '/api/sessions', { token, body: session({ session_type: 'exam' }) })).status, 400);
+    const staff = await api('POST', '/api/sessions', { token: trainerToken, body: session({ session_type: 'practice' }, { trainee_recorded: 1 }) });
+    assert.equal(staff.status, 201);
+    assert.equal(staff.json.session.counts.self_practice, undefined);
+    assert.equal(staff.json.session.counts.trainee_recorded, undefined);
+
+    // Counted with actual sessions (the actual trainee session and the staff one), not as practice.
+    const board = (scope) => api('GET', `/api/leaderboard?limit=500&scope=${scope}`, { token: adminToken })
+        .then(res => res.json.leaderboard.find(item => item.trainee_id === ownId));
+    assert.equal((await board('supervised')).total_sessions, 2);
+    assert.equal((await board('self')).total_sessions, 2);
+
+    // Labelled in the trainee's own export.
+    const csv = await api('GET', '/api/me/export?format=csv', { token });
+    assert.equal(csv.status, 200);
+    assert.match(csv.text, /Actual \(trainee\)/);
+    assert.match(csv.text, /Self-practice/);
+});
+
 /** Create a trainee with consent and a signed-in trainee account; returns { id, token }. */
 async function traineeWithAccount(fullName, organization) {
     const created = await api('POST', '/api/trainees', {

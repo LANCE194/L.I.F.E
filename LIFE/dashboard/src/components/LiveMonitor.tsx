@@ -56,7 +56,7 @@ export function LiveMonitor({ bpmMin = 100, bpmMax = 120 }: { bpmMin?: number; b
           <p className="text-muted">No session is running. When a trainer starts a Live Session, or a trainee starts Practice on their own account, its progress appears here automatically.</p>
         ) : (
           <>
-            <p className="live-monitor-trainee"><strong>{live?.trainee_name ?? 'Trainee'}</strong>{live?.source === 'self' && ' (self-practice)'}{live?.status === 'Completed' && ' — last session completed'}</p>
+            <p className="live-monitor-trainee"><strong>{live?.trainee_name ?? 'Trainee'}</strong>{live?.source === 'self' && ' (on own account)'}{live?.status === 'Completed' && ' — last session completed'}</p>
             <div className="live-monitor-grid">
               <div><span className="summary-label">Accuracy</span><span className="summary-value">{(live?.accuracy_pct ?? 0).toFixed(1)}%</span></div>
               <div>

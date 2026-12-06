@@ -166,8 +166,8 @@ export function ResultBadge({ result }: { result: string }) {
 }
 
 const SCOPE_OPTIONS: { value: SessionScope; label: string; title: string }[] = [
-  { value: 'all', label: 'All sessions', title: 'Trainer-supervised sessions and trainee self-practice' },
-  { value: 'supervised', label: 'Supervised', title: 'Sessions run by a trainer only (the Chapter 4 evaluation set)' },
+  { value: 'all', label: 'All sessions', title: 'Actual sessions and trainee self-practice' },
+  { value: 'supervised', label: 'Actual', title: 'Actual sessions: run by a trainer, or recorded by a trainee as an actual session (not practice)' },
   { value: 'self', label: 'Self-practice', title: 'Sessions trainees recorded on their own account' },
 ];
 
@@ -185,8 +185,8 @@ export function ScopeSwitch({ value, onChange, label = 'Sessions counted' }: { v
 }
 
 export const SCOPE_DESCRIPTION: Record<SessionScope, string> = {
-  all: 'all sessions (trainer-supervised and trainee self-practice)',
-  supervised: 'trainer-supervised sessions only',
+  all: 'all sessions (actual sessions and trainee self-practice)',
+  supervised: 'actual sessions only (not self-practice)',
   self: 'trainee self-practice sessions only',
 };
 

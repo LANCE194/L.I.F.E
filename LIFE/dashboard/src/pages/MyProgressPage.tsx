@@ -10,10 +10,11 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { api, downloadBlob, type MyProgressResponse } from '../api/client';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { Banner, DownloadMenu, EmptyState, Kpi, ResultBadge, Spinner } from '../components/ui';
+import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
   CameraIcon, ChartIcon, CheckCircleIcon, DownloadIcon, HeartPulseIcon, HistoryIcon, MedalIcon, PulseIcon, SparkleIcon, TrophyIcon,
 } from '../components/icons';
-import { accuracyClass, errorMessage, formatDate, formatDateTime, formatDuration, formatNumber, formatShortDay, todayLocal } from '../utils/format';
+import { accuracyClass, errorMessage, formatDate, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
 import './MyProgressPage.css';
 
 export function MyProgressPage() {
@@ -62,6 +63,7 @@ export function MyProgressPage() {
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
 
       <section className="hero">
+        <HeroBackdrop />
         <div className="hero-text">
           <div className="hero-eyebrow">My CPR training</div>
           <h2 className="hero-title">{data ? `Welcome back, ${firstName}` : 'My Progress'}</h2>
@@ -183,9 +185,7 @@ export function MyProgressPage() {
                       <tr key={session.session_id}>
                         <td>{formatDateTime(session.date_time)}</td>
                         <td>
-                          {session.counts.self_practice === 1
-                            ? <span className="badge badge-info">Self-practice</span>
-                            : <span className="badge badge-neutral">Supervised</span>}
+                          <span className={`badge ${sessionTypeInfo(session.counts).badge}`} title={sessionTypeInfo(session.counts).title}>{sessionTypeInfo(session.counts).label}</span>
                         </td>
                         <td>{formatDuration(session.duration_sec)}</td>
                         <td>{session.total_compressions}</td>

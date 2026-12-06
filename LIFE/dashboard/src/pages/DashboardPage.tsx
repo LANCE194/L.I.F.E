@@ -15,10 +15,11 @@ import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
 import { LiveMonitor } from '../components/LiveMonitor';
 import { AccuracyBar, Banner, EmptyState, Kpi, Person, ResultBadge, SCOPE_DESCRIPTION, ScopeSwitch } from '../components/ui';
+import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
   ArrowRightIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, TrophyIcon, UsersIcon,
 } from '../components/icons';
-import { accuracyClass, errorMessage, formatDateTime, formatDuration, formatNumber, formatShortDay, todayLocal } from '../utils/format';
+import { accuracyClass, errorMessage, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
 import './DashboardPage.css';
 
 const REFRESH_MS = 60_000;
@@ -80,6 +81,7 @@ export function DashboardPage() {
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
 
       <section className="hero">
+        <HeroBackdrop />
         <div className="hero-text">
           <div className="hero-eyebrow">AI-assisted CPR training</div>
           <h2 className="hero-title">{greeting()}, {user?.username ?? 'trainer'}</h2>
@@ -240,9 +242,7 @@ export function DashboardPage() {
                               meta={
                                 <>
                                   {session.organization || 'Independent'}
-                                  {session.counts?.self_practice === 1
-                                    ? <span className="badge badge-info self-badge" title="Recorded by the trainee on the Practice page">Self-practice</span>
-                                    : <span className="badge badge-neutral self-badge" title="Run by a trainer">Supervised</span>}
+                                  <span className={`badge ${sessionTypeInfo(session.counts).badge} self-badge`} title={sessionTypeInfo(session.counts).title}>{sessionTypeInfo(session.counts).label}</span>
                                 </>
                               }
                             />

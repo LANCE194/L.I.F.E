@@ -19,6 +19,7 @@ import {
 const router = express.Router();
 
 const MAX_DETAILS = 2000;
+const SESSION_TYPES = new Set(['practice', 'actual']);
 const PROCEDURE_STEP_KEYS = new Set([
     'scene_safe',
     'response_checked',
@@ -95,11 +96,17 @@ router.use(authenticate);
 router.post('/', practiceAccess, (req, res) => {
     const body = req.body || {};
     const traineeId = requiredId(body.trainee_id, 'Trainee ID');
-    // Trainee accounts may only record their own self-practice sessions.
-    const selfPractice = req.user.role === 'trainee';
-    if (selfPractice && traineeId !== req.user.traineeId) {
-        return res.status(403).json({ error: 'You can only save your own practice sessions' });
+    // Trainee accounts may only record their own sessions: practice (the default, also for
+    // sessions queued offline by older versions) or an actual session.
+    const traineeAccount = req.user.role === 'trainee';
+    if (traineeAccount && traineeId !== req.user.traineeId) {
+        return res.status(403).json({ error: 'You can only save your own sessions' });
     }
+    const sessionType = body.session_type ?? 'practice';
+    if (!SESSION_TYPES.has(sessionType)) {
+        return res.status(400).json({ error: "session_type must be 'practice' or 'actual'" });
+    }
+    const selfPractice = traineeAccount && sessionType === 'practice';
 
     const clientSessionId = body.client_session_id;
     if (clientSessionId !== undefined &&
@@ -110,7 +117,7 @@ router.post('/', practiceAccess, (req, res) => {
     if (clientSessionId) {
         const existing = prepare('SELECT * FROM sessions WHERE client_session_id = ?').get(clientSessionId);
         if (existing) {
-            if (selfPractice && existing.trainee_id !== req.user.traineeId) {
+            if (traineeAccount && existing.trainee_id !== req.user.traineeId) {
                 return res.status(409).json({ error: 'Session ID already used' });
             }
             return res.status(200).json({ session: parseSessionRow(existing), duplicate: true });
@@ -123,9 +130,12 @@ router.post('/', practiceAccess, (req, res) => {
     const elbowLockPct = optionalNumber(body.elbow_lock_pct, 'elbow_lock_pct', { min: 0, max: 100 });
     const accuracyPct = optionalNumber(body.accuracy_pct, 'accuracy_pct', { min: 0, max: 100 });
     const counts = validateCounts(body.counts);
-    // Set by the server (not trusted from the client) so trainers can tell self-practice apart.
+    // Set by the server (not trusted from the client) so trainers can tell how a session was run:
+    // self_practice = trainee practice, trainee_recorded = actual session on a trainee account.
+    delete counts.self_practice;
+    delete counts.trainee_recorded;
     if (selfPractice) counts.self_practice = 1;
-    else delete counts.self_practice;
+    else if (traineeAccount) counts.trainee_recorded = 1;
     const procedureSteps = validateProcedureSteps(body.procedure_steps);
     const details = validateDetails(body.details);
 
@@ -137,8 +147,8 @@ router.post('/', practiceAccess, (req, res) => {
     }
     if (!trainee.consent_given) {
         return res.status(409).json({
-            error: selfPractice
-                ? 'Your consent has not been recorded yet. Ask your trainer to record it before practising.'
+            error: traineeAccount
+                ? 'Your consent has not been recorded yet. Ask your trainer to record it before starting a session.'
                 : 'This trainee has not given consent. Record consent on the Trainees page before saving sessions.',
             code: 'CONSENT_REQUIRED',
         });

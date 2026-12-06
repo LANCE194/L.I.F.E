@@ -19,6 +19,7 @@ import {
   formatNumber,
   localDayEndIso,
   localDayStartIso,
+  sessionTypeInfo,
 } from '../utils/format';
 import { CHECKLIST } from '../cpr/protocol';
 import './HistoryPage.css';
@@ -205,7 +206,7 @@ export function HistoryPage() {
                       <td>{formatDateTime(session.date_time)}</td>
                       <td>
                         {session.trainee_name}
-                        {session.counts?.self_practice === 1 && <span className="badge badge-info self-badge" title="Recorded by the trainee on their own">Self-practice</span>}
+                        {sessionTypeInfo(session.counts).label !== 'Supervised' && <span className={`badge ${sessionTypeInfo(session.counts).badge} self-badge`} title={sessionTypeInfo(session.counts).title}>{sessionTypeInfo(session.counts).label}</span>}
                       </td>
                       <td>{session.organization || <span className="text-muted">—</span>}</td>
                       <td>{formatDuration(session.duration_sec)}</td>

@@ -18,6 +18,7 @@ import {
     formatDate, formatDateTime, fixed1, duration,
 } from '../lib/pdfReport.js';
 import { PROCEDURE_ITEMS, procedureItems, missedItems } from '../lib/procedure.js';
+import { sessionTypeLabel } from '../lib/sessionFilters.js';
 
 const wantsPdf = req => String(req.query.format || '').toLowerCase() === 'pdf';
 const fileDate = () => new Date().toISOString().slice(0, 10);
@@ -113,7 +114,7 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
         ]);
         table(doc, [
             { label: 'Date / time', width: 1.5, value: row => formatDateTime(row.date_time, tz) },
-            { label: 'Trainee', width: 1.6, bold: true, value: row => row.trainee_name + (row.counts.self_practice === 1 ? ' (self-practice)' : '') },
+            { label: 'Trainee', width: 1.6, bold: true, value: row => row.trainee_name + (sessionTypeLabel(row.counts) === 'Supervised' ? '' : ` (${sessionTypeLabel(row.counts).toLowerCase()})`) },
             { label: 'Organization', width: 1.0, value: row => row.organization || '—' },
             { label: 'Duration', width: 0.7, align: 'right', value: row => duration(row.duration_sec) },
             { label: 'Compressions', width: 0.9, align: 'right', value: row => String(row.total_compressions ?? 0) },
@@ -194,7 +195,7 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
         const handsOnly = counts.hands_only === 1;
         return {
             ...row,
-            session_type: counts.self_practice === 1 ? 'Self-practice' : 'Supervised',
+            session_type: sessionTypeLabel(counts),
             correct: blankIfMissing(counts.correct),
             incorrect: blankIfMissing(counts.incorrect),
             unscorable: blankIfMissing(counts.unscorable),
@@ -589,7 +590,7 @@ router.get('/all', adminOnly, (req, res) => {
             ...row,
             counts: safeJson(row.counts),
             procedure_steps: safeJson(row.procedure_steps),
-            session_type: safeJson(row.counts).self_practice === 1 ? 'self-practice' : 'supervised',
+            session_type: sessionTypeLabel(safeJson(row.counts)).toLowerCase(),
             details: bySession.get(row.session_id) || [],
         })),
     };

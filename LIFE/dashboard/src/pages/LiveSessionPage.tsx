@@ -20,7 +20,7 @@ import { CheckCircleIcon, CloseIcon, HistoryIcon, PlayIcon, RefreshIcon, StopIco
 import { SessionPipeline, snapshotKey, type PipelineSnapshot } from '../vision/pipeline';
 import { Metronome } from '../utils/metronome';
 import { errorMessage, formatDuration } from '../utils/format';
-import type { SessionMetrics } from '../api/types';
+import type { SessionMetrics, TraineeSessionType } from '../api/types';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../utils/settingsSchema';
 import { CHECKLIST as PROCEDURE_STEP_ITEMS, EMPTY_PROCEDURE_STEPS } from '../cpr/protocol';
 import {
@@ -51,8 +51,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function LiveSessionPage() {
   const navigate = useNavigate();
   const { saveSession } = useOutbox();
-  // Trainee accounts practise as themselves: no trainee picker, own profile only.
+  // Trainee accounts train as themselves: no trainee picker, own profile only. They choose
+  // Practice (default) or an Actual session; the server records which one it was.
   const { isTrainee } = useAuth();
+  const [traineeSessionType, setTraineeSessionType] = useState<TraineeSessionType>('practice');
+  const traineeSessionTypeRef = useRef(traineeSessionType);
+  traineeSessionTypeRef.current = traineeSessionType;
 
   const [trainees, setTrainees] = useState<Trainee[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -420,6 +424,7 @@ export function LiveSessionPage() {
         ...(handsPct !== null ? { hands_stacked_pct: handsPct } : {}),
       },
       procedure_steps: steps,
+      ...(isTrainee ? { session_type: traineeSessionTypeRef.current } : {}),
       details: compressions.slice(0, 2000).map(item => ({
         ts: Math.round(timeOrigin + item.timestamp),
         bpm: item.bpm,
@@ -440,7 +445,7 @@ export function LiveSessionPage() {
     } else {
       setSaveState({ kind: 'rejected', message: `The server did not accept this session: ${outcome.reason} It is kept on this computer — fix the problem, then retry it from the "unsynced" badge at the top.` });
     }
-  }, [pipeline, trainees, durationSec, settings.pass_mark_pct, saveSession, rescuers, victim]);
+  }, [pipeline, trainees, durationSec, settings.pass_mark_pct, saveSession, rescuers, victim, isTrainee]);
 
   const finishRef = useRef(finishSession);
   finishRef.current = finishSession;
@@ -600,9 +605,21 @@ export function LiveSessionPage() {
       <div className="session-header">
         {isTrainee ? (
           <div className="trainee-selector self-practice-label">
-            <span className="form-label">Self-practice</span>
+            <span className="form-label">{traineeSessionType === 'actual' ? 'Actual session' : 'Self-practice'}</span>
             <strong>{selectedTrainee?.full_name ?? 'Loading...'}</strong>
-            <small>Each session is recorded to My Progress, shown to your trainer and counted on the leaderboard.</small>
+            <div className="segmented session-type-switch" role="group" aria-label="Session type">
+              <button type="button" aria-pressed={traineeSessionType === 'practice'} disabled={sessionActive} onClick={() => setTraineeSessionType('practice')} title="Practise on your own; recorded as self-practice">
+                Practice
+              </button>
+              <button type="button" aria-pressed={traineeSessionType === 'actual'} disabled={sessionActive} onClick={() => setTraineeSessionType('actual')} title="Recorded as an actual session, like one run by your trainer">
+                Actual session
+              </button>
+            </div>
+            <small>
+              {traineeSessionType === 'actual'
+                ? 'Recorded as an actual session: on My Progress, shown to your trainer and counted with actual sessions.'
+                : 'Recorded as self-practice: on My Progress, shown to your trainer and counted on the leaderboard.'}
+            </small>
           </div>
         ) : (
         <div className="trainee-selector">
@@ -833,7 +850,7 @@ export function LiveSessionPage() {
           {saveState?.kind === 'saved' && (
             <Banner kind="success">
               {isTrainee
-                ? 'Session saved. It is on My Progress, visible to your trainer and counted on the leaderboard.'
+                ? `${traineeSessionType === 'actual' ? 'Actual session' : 'Practice session'} saved. It is on My Progress, visible to your trainer and counted on the leaderboard.`
                 : 'Session saved to History and counted on the leaderboard.'}
             </Banner>
           )}

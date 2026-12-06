@@ -68,3 +68,16 @@ export function todayLocal(): string {
 export function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
+
+/** How a session was run: trainee practice, an actual session on a trainee account, or run by staff. */
+export function sessionTypeInfo(counts: { self_practice?: number; trainee_recorded?: number } | undefined): {
+  label: string; badge: string; title: string; practice: boolean;
+} {
+  if (counts?.self_practice === 1) {
+    return { label: 'Self-practice', badge: 'badge-info', title: 'Practice recorded by the trainee on their own account', practice: true };
+  }
+  if (counts?.trainee_recorded === 1) {
+    return { label: 'Actual (trainee)', badge: 'badge-warning', title: 'Actual session recorded by the trainee on their own account', practice: false };
+  }
+  return { label: 'Supervised', badge: 'badge-neutral', title: 'Run by a trainer', practice: false };
+}
