@@ -184,6 +184,14 @@
   gap: 16px;
 }
 
+/* Narrow phones: the counts share the width instead of pushing past the edge. */
+@media (max-width: 420px) {
+  .compression-breakdown { gap: 8px; }
+  .compression-breakdown .breakdown-item { min-width: 0; padding: 10px 6px; }
+  .breakdown-label { font-size: 10.5px; letter-spacing: 0.2px; text-align: center; overflow-wrap: anywhere; }
+  .breakdown-value { font-size: 21px; }
+}
+
 .breakdown-item {
   display: flex;
   flex-direction: column;

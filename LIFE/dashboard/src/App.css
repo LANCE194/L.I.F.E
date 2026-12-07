@@ -10,18 +10,7 @@
   min-width: 0;
 }
 
-/* Sidebar overlay for mobile */
-.sidebar-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 14, 36, 0.55);
-  z-index: 99;
-}
-
-@media (max-width: 768px) {
-  .sidebar-overlay.open { display: block; }
-}
+/* The phone-drawer overlay is styled in components/Sidebar.css. */
 
 /* Full-screen loading */
 .loading-screen {

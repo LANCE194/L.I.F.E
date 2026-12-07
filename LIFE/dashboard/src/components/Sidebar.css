@@ -1,7 +1,12 @@
-/* Sidebar: deep emblem navy with gold accents (tokens in index.css) */
+/*
+ * Sidebar: deep emblem navy with gold accents (tokens in index.css).
+ * 3D depth drawer, spring entry cascade, dual-layer laser accent (gliding pill + neon edge bar),
+ * collapse to icons. Fits the window height without a scrollbar: rows shrink on short screens.
+ * The phone drawer (narrow or very short windows) uses the same breakpoint as index.css.
+ */
 
 .sidebar {
-  width: 264px;
+  width: var(--sidebar-w);
   background:
     radial-gradient(circle at 0% 0%, rgba(227, 182, 87, 0.12), transparent 40%),
     linear-gradient(180deg, #031a45 0%, var(--primary-dark) 45%, #06224a 100%);
@@ -12,16 +17,21 @@
   position: fixed;
   inset: 0 auto 0 0;
   height: 100vh;
+  height: 100dvh;
   z-index: 100;
-  transition: transform 0.22s ease;
-  overflow-y: auto;
+  /* Everything fits, so nothing scrolls; the collapse button and the icon tooltips may reach past the edge. */
+  overflow: visible;
+  transition: width 0.42s var(--spring-critical), transform 0.5s var(--spring-critical);
 }
 
+/* ===== Header ===== */
 .sidebar-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 22px 20px 18px;
+  padding: 20px 18px 14px;
+  flex: none;
+  overflow: hidden;
 }
 
 .sidebar-emblem {
@@ -30,9 +40,10 @@
   flex-shrink: 0;
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(227, 182, 87, 0.6), 0 6px 16px rgba(0, 0, 0, 0.4);
+  transition: width 0.3s var(--spring-critical), height 0.3s var(--spring-critical);
 }
 
-.sidebar-brand { min-width: 0; }
+.sidebar-brand { min-width: 0; white-space: nowrap; transition: opacity 0.2s ease, transform 0.35s var(--spring-critical); }
 
 .sidebar-logo {
   font-size: 20px;
@@ -53,58 +64,119 @@
   margin-top: 3px;
 }
 
-.sidebar-nav { flex: 1; padding: 8px 12px 16px; }
+/* ===== Collapse button, on the right edge ===== */
+.sidebar-collapse {
+  position: absolute;
+  top: 31px;
+  right: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(227, 182, 87, 0.6);
+  background: linear-gradient(160deg, #123d6e, #06224a);
+  color: var(--gold-light);
+  box-shadow: 0 0 0 3px var(--background), 0 4px 12px rgba(2, 22, 64, 0.35), 0 0 12px rgba(227, 182, 87, 0.25);
+  cursor: pointer;
+  z-index: 3;
+  transition: transform 0.35s var(--spring-pop), box-shadow 0.2s ease, color 0.2s ease;
+}
 
-.nav-section { margin-bottom: 18px; }
+.sidebar-collapse svg { transition: transform 0.42s var(--spring-critical); }
+.sidebar-collapse:hover { color: #fff; transform: scale(1.1); box-shadow: 0 0 0 3px var(--background), 0 4px 12px rgba(2, 22, 64, 0.35), 0 0 18px rgba(227, 182, 87, 0.55); }
+.sidebar-collapse:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--background), 0 0 0 5px var(--gold); }
+.sidebar.collapsed .sidebar-collapse svg { transform: rotate(180deg); }
+
+/* ===== Navigation: a 3D stage ===== */
+.sidebar-nav {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 12px 10px;
+  perspective: 900px;
+  perspective-origin: 0% 50%;
+}
 
 .nav-section-title {
+  position: relative;
+  flex: 0 1 30px;
+  min-height: 18px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 12px 6px;
   font-size: 10.5px;
+  line-height: 1;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: rgba(255, 255, 255, 0.42);
-  padding: 0 12px;
-  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nav-section-title:first-of-type { flex-basis: 22px; }
+.nav-section-title span { transition: opacity 0.2s ease; }
+
+/* A thin divider takes the title's place when the menu is collapsed. */
+.nav-section-title::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 9px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(227, 182, 87, 0.35), transparent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
 }
 
 .nav-item {
   position: relative;
+  z-index: 1;
+  flex: 0 1 40px;
+  min-height: 30px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 12px;
+  padding: 0 12px;
   margin-bottom: 2px;
   border-radius: 10px;
   color: rgba(255, 255, 255, 0.74);
   text-decoration: none;
-  transition: var(--transition);
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
+  transform-style: preserve-3d;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    padding 0.42s var(--spring-critical),
+    gap 0.42s var(--spring-critical),
+    transform 0.45s var(--spring-pop);
 }
 
-.nav-item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+/* Hover lifts the row toward you on the 3D stage. */
+.nav-item:hover { background-color: rgba(255, 255, 255, 0.06); color: #fff; transform: translate3d(3px, 0, 16px); }
+.nav-item.active { color: #fff; font-weight: 600; }
+.nav-item.active:hover { background-color: transparent; }
+.sidebar .nav-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--gold); }
 
-.nav-item.active {
-  background: linear-gradient(90deg, rgba(227, 182, 87, 0.2), rgba(227, 182, 87, 0.06));
-  color: #fff;
-  font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(227, 182, 87, 0.22);
+.nav-icon { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.9; transition: transform 0.45s var(--spring-pop); }
+.nav-item.active .nav-icon { stroke: var(--gold); opacity: 1; filter: drop-shadow(0 0 4px rgba(227, 182, 87, 0.55)); }
+.nav-item:hover .nav-icon { transform: translateZ(10px) scale(1.06); }
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.22s ease, max-width 0.42s var(--spring-critical);
 }
-
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--gold);
-}
-
-.nav-icon { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.9; }
-.nav-item.active .nav-icon { stroke: var(--gold); opacity: 1; }
-.nav-label { flex: 1; min-width: 0; }
 
 .nav-tag {
   font-size: 9.5px;
@@ -114,11 +186,94 @@
   border-radius: 6px;
   color: #062014;
   background: var(--pulse);
+  transition: opacity 0.2s ease;
 }
 
-.sidebar .nav-item:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--gold); }
+.nav-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #04204a;
+}
 
-.sidebar-footer { padding: 14px 14px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+/* ===== Dual-layer laser accent ===== */
+/* Layer 1: the gliding gradient pill behind the current page (moved by a spring in Sidebar.tsx). */
+.nav-laser-pill {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 0;
+  border-radius: 10px;
+  background: linear-gradient(100deg, rgba(227, 182, 87, 0.3), rgba(227, 182, 87, 0.1) 58%, rgba(176, 24, 60, 0.18));
+  box-shadow: inset 0 0 0 1px rgba(242, 223, 159, 0.3), 0 8px 22px -8px rgba(227, 182, 87, 0.55);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, height;
+  transition: left 0.42s var(--spring-critical), right 0.42s var(--spring-critical), opacity 0.2s ease;
+}
+
+/* The laser sheen that sweeps across the pill now and then. */
+.nav-laser-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 240, 200, 0.32) 50%, transparent 70%);
+  transform: translateX(-110%);
+  animation: laserSweep 4.2s ease-in-out 1.2s infinite;
+}
+
+/* Layer 2: the neon edge bar on the sidebar's left edge; a softer spring, so it trails the pill. */
+.nav-laser-edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #fff3c4, var(--gold) 45%, #ff5a7a);
+  box-shadow: 0 0 6px rgba(227, 182, 87, 0.95), 0 0 14px rgba(227, 182, 87, 0.6), 0 0 28px rgba(255, 90, 122, 0.35);
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform, height;
+  transition: opacity 0.2s ease;
+}
+
+.sidebar-nav:not(.has-active) .nav-laser-pill,
+.sidebar-nav:not(.has-active) .nav-laser-edge { opacity: 0; }
+
+@keyframes laserSweep {
+  0%, 62% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+
+/* ===== Entry: staggered spring cascade ===== */
+/* Two identical keyframes, so the cascade replays each time the phone drawer opens. */
+.sidebar-nav.cascade-0 > .nav-item,
+.sidebar-nav.cascade-0 > .nav-section-title { animation: navCascadeA 0.66s var(--spring-pop) backwards; animation-delay: calc(var(--i, 0) * 32ms + 60ms); }
+.sidebar-nav.cascade-1 > .nav-item,
+.sidebar-nav.cascade-1 > .nav-section-title { animation: navCascadeB 0.66s var(--spring-pop) backwards; animation-delay: calc(var(--i, 0) * 32ms + 140ms); }
+.sidebar-nav > .nav-laser-pill,
+.sidebar-nav > .nav-laser-edge { animation: laserIn 0.5s ease 0.45s backwards; }
+
+@keyframes navCascadeA {
+  from { opacity: 0; transform: translate3d(-28px, 0, -90px) rotateY(-42deg); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); }
+}
+@keyframes navCascadeB {
+  from { opacity: 0; transform: translate3d(-28px, 0, -90px) rotateY(-42deg); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); }
+}
+@keyframes laserIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ===== Footer ===== */
+.sidebar-footer { flex: none; padding: 12px 14px 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; }
 
 .sidebar-trust {
   display: flex;
@@ -127,7 +282,7 @@
   font-size: 11px;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.55);
-  padding: 0 6px 12px;
+  padding: 0 6px 10px;
 }
 
 .sidebar-trust svg { color: var(--pulse); flex-shrink: 0; }
@@ -136,10 +291,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 8px 8px 10px;
+  padding: 8px 10px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: padding 0.42s var(--spring-critical), background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .user-avatar {
@@ -157,7 +313,7 @@
   flex-shrink: 0;
 }
 
-.user-details { flex: 1; min-width: 0; }
+.user-details { flex: 1; min-width: 0; transition: opacity 0.2s ease; }
 
 .user-name {
   font-size: 13px;
@@ -168,48 +324,119 @@
   text-overflow: ellipsis;
 }
 
-.user-role { font-size: 11px; color: var(--gold-light); opacity: 0.8; }
+.user-role { font-size: 11px; color: var(--gold-light); opacity: 0.8; white-space: nowrap; }
 
-.sidebar-logout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  transition: var(--transition);
+.sidebar-overlay { display: none; }
+
+/* ===== Short windows: rows and spacing shrink so the whole menu still fits ===== */
+@media (max-height: 820px) {
+  .sidebar-trust { display: none; }
+  .nav-item { min-height: 28px; }
+  .sidebar-header { padding: 14px 18px 10px; }
+  .sidebar-emblem { width: 38px; height: 38px; }
+  .sidebar-collapse { top: 22px; }
+  .nav-section-title { flex-basis: 26px; padding-bottom: 5px; }
+  .nav-section-title:first-of-type { flex-basis: 18px; }
 }
 
-.sidebar-logout:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.sidebar-logout:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--gold); }
+@media (max-height: 700px) {
+  .sidebar-tagline, .sidebar-trust { display: none; }
+  .sidebar-footer { padding: 8px 12px 10px; }
+  .user-info { padding: 5px 8px; }
+  .user-avatar { width: 30px; height: 30px; font-size: 11px; }
+  .nav-item { min-height: 28px; margin-bottom: 1px; font-size: 13.5px; }
+  .nav-section-title { min-height: 16px; font-size: 9.5px; padding-bottom: 4px; }
+}
 
-@media (max-width: 768px) {
-  .sidebar { transform: translateX(-100%); box-shadow: var(--shadow-lg); }
-  .sidebar.open { transform: translateX(0); }
+@media (max-height: 600px) {
+  .sidebar-header { padding: 10px 18px 6px; }
+  .sidebar-emblem { width: 32px; height: 32px; }
+  .sidebar-collapse { top: 13px; }
+  .sidebar-footer { display: none; }
+  .nav-item { min-height: 26px; }
+}
+
+/* ===== Collapsed: icons only (tablets and up) ===== */
+@media (min-width: 769px) and (min-height: 501px) {
+  .sidebar.collapsed { width: var(--sidebar-w-collapsed); }
+  .sidebar.collapsed .sidebar-header { padding-left: calc((var(--sidebar-w-collapsed) - 44px) / 2); }
+  .sidebar.collapsed .sidebar-brand { opacity: 0; transform: translateX(-10px); pointer-events: none; }
+  .sidebar.collapsed .nav-item { padding: 0 calc((var(--sidebar-w-collapsed) - 24px - 18px) / 2); gap: 0; }
+  .sidebar.collapsed .nav-label { opacity: 0; max-width: 0; }
+  .sidebar.collapsed .nav-tag { opacity: 0; position: absolute; pointer-events: none; }
+  .sidebar.collapsed .nav-count { position: absolute; top: 50%; left: 50%; margin: -17px 0 0 2px; min-width: 17px; padding: 0 4px; font-size: 9.5px; line-height: 15px; }
+  .sidebar.collapsed .nav-section-title span { opacity: 0; }
+  .sidebar.collapsed .nav-section-title::after { opacity: 1; }
+  .sidebar.collapsed .nav-laser-pill { left: 14px; right: 14px; }
+  .sidebar.collapsed .sidebar-trust { display: none; }
+  .sidebar.collapsed .user-info { padding: 6px; background-color: transparent; border-color: transparent; justify-content: center; }
+  .sidebar.collapsed .user-details { opacity: 0; position: absolute; pointer-events: none; }
+
+  /* The page name shows beside an icon on hover or keyboard focus. */
+  .sidebar.collapsed .nav-item::after {
+    content: attr(data-label);
+    position: absolute;
+    left: calc(100% + 16px);
+    top: 50%;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(227, 182, 87, 0.4);
+    background: linear-gradient(160deg, #123d6e, #06224a);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(2, 22, 64, 0.35), 0 0 12px rgba(227, 182, 87, 0.18);
+    opacity: 0;
+    transform: translate3d(-8px, -50%, 0);
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.35s var(--spring-pop);
+    z-index: 5;
+  }
+  .sidebar.collapsed .nav-item:hover::after,
+  .sidebar.collapsed .nav-item:focus-visible::after { opacity: 1; transform: translate3d(0, -50%, 0); }
+}
+
+/* ===== Phone drawer: swings in from the left in 3D ===== */
+@media (max-width: 768px), (max-height: 500px) {
+  .sidebar {
+    width: var(--drawer-w);
+    visibility: hidden;
+    transform-origin: left center;
+    transform: perspective(1100px) translate3d(-104%, 0, 0) rotateY(30deg);
+    transition: transform 0.45s var(--spring-critical), visibility 0s linear 0.45s, box-shadow 0.3s ease;
+  }
+  .sidebar.open {
+    visibility: visible;
+    transform: perspective(1100px) translate3d(0, 0, 0) rotateY(0deg);
+    box-shadow: 18px 0 60px rgba(2, 14, 36, 0.45);
+    transition: transform 0.55s var(--spring-critical), visibility 0s, box-shadow 0.3s ease;
+  }
+  .sidebar-collapse { display: none; }
+  /* Only on the smallest phones may the list not fit; then it can be swiped, without a scrollbar. */
+  .sidebar-nav { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
+  .nav-item { min-height: 32px; }
 
   .sidebar-overlay {
+    display: block;
     position: fixed;
     inset: 0;
-    background: rgba(2, 14, 36, 0.55);
     border: none;
+    background: radial-gradient(circle at 0% 50%, rgba(2, 14, 36, 0.55), rgba(2, 14, 36, 0.3));
     z-index: 99;
-    display: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
   }
-
-  .sidebar-overlay.open { display: block; }
+  .sidebar-overlay.open { opacity: 1; pointer-events: auto; }
 }
 
-.nav-count {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  text-align: center;
-  color: #fff;
-  background: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-nav > .nav-item,
+  .sidebar-nav > .nav-section-title,
+  .sidebar-nav > .nav-laser-pill,
+  .sidebar-nav > .nav-laser-edge,
+  .nav-laser-pill::after { animation: none !important; }
+  .nav-item:hover, .nav-item:hover .nav-icon { transform: none; }
 }

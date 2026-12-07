@@ -54,6 +54,12 @@
   --radius: 12px;
   --radius-sm: 8px;
   --transition: all 0.18s ease;
+  /* Sidebar widths and spring easings (sampled damped springs; see components/Sidebar.css) */
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 80px;
+  --drawer-w: min(288px, 84vw);
+  --spring-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --spring-critical: cubic-bezier(0.22, 1, 0.36, 1);
   --font: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -90,11 +96,39 @@ a { color: var(--info); }
 
 .main-content {
   flex: 1;
-  margin-left: 264px;
+  min-width: 0;
+  margin-left: var(--sidebar-w);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: var(--transition);
+  transition: margin-left 0.42s var(--spring-critical);
+}
+
+@media (min-width: 769px) and (min-height: 501px) {
+  .app-layout.sidebar-collapsed .main-content { margin-left: var(--sidebar-w-collapsed); }
+}
+
+/* Phone drawer open: the page tilts back on a 3D stage while the menu swings in (Sidebar.css). */
+@media (max-width: 768px), (max-height: 500px) {
+  .main-content {
+    transform-origin: 0 var(--stage-y, 50vh);
+    transition: transform 0.45s var(--spring-critical), box-shadow 0.3s ease, border-radius 0.3s ease;
+  }
+  .app-layout.drawer-open .main-content {
+    transform: perspective(1400px) translate3d(calc(var(--drawer-w) * 0.5), 0, -140px) rotateY(-12deg);
+    transition: transform 0.62s var(--spring-critical), box-shadow 0.3s ease, border-radius 0.3s ease;
+    border-radius: 18px;
+    box-shadow: -24px 0 70px rgba(2, 14, 36, 0.4);
+    overflow: hidden;
+    pointer-events: none;
+  }
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-pop: linear(0, 0.0475, 0.1637, 0.3151, 0.4765, 0.6301, 0.7649, 0.8753, 0.9596, 1.0192, 1.057, 1.077, 1.0835, 1.0803, 1.0711, 1.0587, 1.0452, 1.0322, 1.0208, 1.0113, 1.004, 0.9988, 0.9955, 0.9937, 0.993, 0.9932, 0.994, 0.995, 0.9961, 0.9972, 1);
+    --spring-critical: linear(0, 0.0471, 0.1514, 0.2756, 0.3993, 0.5124, 0.6105, 0.6927, 0.7601, 0.8143, 0.8572, 0.8909, 0.9171, 0.9372, 0.9527, 0.9645, 0.9734, 0.9801, 0.9852, 0.989, 0.9918, 0.994, 1);
+  }
 }
 
 .page-content {
@@ -103,6 +137,27 @@ a { color: var(--info); }
   width: 100%;
   max-width: 1480px;
   margin: 0 auto;
+}
+
+/* Large monitors: use the extra width instead of leaving wide empty bands. */
+@media (min-width: 1800px) { .page-content { max-width: 1760px; padding: 32px 40px 48px; } }
+@media (min-width: 2400px) { .page-content { max-width: 2080px; } }
+
+/* Phones and tablets: every button and link is at least 32 px tall, easy to tap. */
+@media (pointer: coarse), (max-width: 600px) {
+  .btn-sm { min-height: 34px; }
+  .segmented button { min-height: 34px; }
+  .hero-backdrop-toggle { width: 34px !important; height: 34px !important; }
+  .toggle-chip { min-height: 36px; }
+  .toggle-chip .segmented button, .toggle-chip button { min-height: 30px; min-width: 34px; justify-content: center; }
+}
+
+/* Segmented choices (7 days / 30 days / ...) share the width on phones and wrap if they must. */
+@media (max-width: 600px) {
+  .segmented { display: flex; flex-wrap: wrap; max-width: 100%; }
+  .segmented button { flex: 1 1 auto; justify-content: center; padding-left: 10px; padding-right: 10px; }
+  .header-actions { width: 100%; }
+  .header-actions > .segmented { width: 100%; }
 }
 
 /* ===== Buttons ===== */
@@ -300,6 +355,70 @@ textarea.form-input {
 .table tr.row-highlight td { background: var(--gold-50); }
 .table tr.row-highlight td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
 
+/* A table too wide for its box becomes cards (utils/responsiveTables.ts adds "stacked"):
+   one card per row, each cell under its column name; one card per line on a phone, more side by
+   side on wider screens. */
+.table.stacked, .table.stacked tbody { display: block; width: 100%; }
+.table.stacked thead { display: none; }
+.table.stacked tbody {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+.table.stacked tr {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.table.stacked tbody tr:hover td { background: transparent; }
+.table.stacked tbody tr:hover { border-color: var(--border-strong); }
+.table.stacked td,
+.table.stacked th:first-child, .table.stacked td:first-child,
+.table.stacked th:last-child, .table.stacked td:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  width: auto !important;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table.stacked td > * { max-width: 100%; }
+.table.stacked td::before {
+  content: attr(data-label);
+  flex: 0 0 auto;
+  max-width: 48%;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text-muted);
+}
+.table.stacked td[data-label='']::before { display: none; }
+.table.stacked td[data-label=''] { justify-content: flex-end; }
+/* The first column (usually a name or date) is the card's title. */
+.table.stacked td:first-child { justify-content: flex-start; font-size: 15px; font-weight: 650; text-align: left; }
+.table.stacked td:first-child::before { display: none; }
+.table.stacked tr td:last-child { border-bottom: none; }
+.table.stacked tr.row-highlight { background: var(--gold-50); border-color: #f0dca8; }
+.table.stacked tr.row-highlight td { background: transparent; }
+.table.stacked tr.row-highlight td:first-child { box-shadow: none; }
+.table.stacked tr.gap-row { padding: 0; border: none; background: transparent; box-shadow: none; grid-column: 1 / -1; align-items: center; }
+.table.stacked tr.gap-row td { border: none; justify-content: center; }
+.table.stacked .nowrap-table td, .nowrap-table.stacked td { white-space: normal; }
+
 /* ===== Badges ===== */
 .badge {
   display: inline-flex;
@@ -358,7 +477,7 @@ textarea.form-input {
 }
 
 @media (max-width: 1024px) {
-  .live-session-layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .live-session-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
 }
 
 .camera-section { display: flex; flex-direction: column; }
@@ -584,10 +703,11 @@ textarea.form-input {
 @keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 
 /* ===== Responsive shell ===== */
-@media (max-width: 768px) {
-  .sidebar { transform: translateX(-100%); }
-  .sidebar.open { transform: translateX(0); }
+@media (max-width: 768px), (max-height: 500px) {
   .main-content { margin-left: 0; }
+}
+
+@media (max-width: 768px) {
   .page-content { padding: 16px; }
   .topbar { padding: 0 16px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
@@ -599,7 +719,7 @@ textarea.form-input {
 
 .mobile-menu-btn { display: none; padding: 8px; background: none; border: none; cursor: pointer; color: var(--text); }
 
-@media (max-width: 768px) { .mobile-menu-btn { display: flex; } }
+@media (max-width: 768px), (max-height: 500px) { .mobile-menu-btn { display: flex; } }
 
 /* ===== Utilities ===== */
 .text-center { text-align: center; }

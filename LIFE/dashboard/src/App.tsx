@@ -3,7 +3,7 @@
  * Routing, layout (sidebar + top bar rendered once), auth gates and lazy-loaded pages.
  */
 
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { OutboxProvider } from './hooks/useOutbox';
@@ -13,6 +13,7 @@ import { TopBar } from './components/TopBar';
 import { ChangePasswordForm } from './components/ChangePasswordForm';
 import { Spinner } from './components/ui';
 import { LoginBackdrop } from './components/LoginBackdrop';
+import { useResponsiveTables } from './utils/responsiveTables';
 import './App.css';
 
 // Pages are split into separate chunks; MediaPipe only loads with the Live Session page.
@@ -103,22 +104,64 @@ function pageTitle(pathname: string, isTrainee: boolean, isTrainer = false): str
   return 'L.I.F.E.';
 }
 
+const COLLAPSED_KEY = 'life_sidebar_collapsed';
+
+/** Collapsed (icons only) is remembered on this computer; with no choice yet, tablets start collapsed. */
+function initialCollapsed(): boolean {
+  try {
+    const saved = localStorage.getItem(COLLAPSED_KEY);
+    if (saved !== null) return saved === '1';
+  } catch { /* storage blocked */ }
+  return typeof window !== 'undefined' && window.innerWidth < 1200;
+}
+
 function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const mainRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const { isTrainee, user } = useAuth();
   const title = pageTitle(location.pathname, isTrainee, user?.role === 'trainer');
+  useResponsiveTables();
 
   useEffect(() => {
     document.title = `${title} · L.I.F.E.`;
     setSidebarOpen(false);
   }, [title, location.pathname]);
 
+  // Phone drawer: the page tilts back around the middle of what is on screen, does not scroll
+  // underneath, and Escape closes the menu.
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    mainRef.current?.style.setProperty('--stage-y', `${window.scrollY + window.innerHeight / 2}px`);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidebarOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sidebarOpen]);
+
+  // The drawer exists only on phones (and very short windows): close it when the window leaves that size.
+  useEffect(() => {
+    const drawerMode = window.matchMedia('(max-width: 768px), (max-height: 500px)');
+    const onChange = () => { if (!drawerMode.matches) setSidebarOpen(false); };
+    drawerMode.addEventListener('change', onChange);
+    return () => drawerMode.removeEventListener('change', onChange);
+  }, []);
+
+  const toggleCollapsed = () => setCollapsed(current => {
+    try { localStorage.setItem(COLLAPSED_KEY, current ? '0' : '1'); } catch { /* storage blocked */ }
+    return !current;
+  });
+
   return (
     <OutboxProvider>
-      <div className="app-layout">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <div className="main-content">
+      <div className={`app-layout ${collapsed ? 'sidebar-collapsed' : ''} ${sidebarOpen ? 'drawer-open' : ''}`}>
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
+        <div className="main-content" ref={mainRef}>
           <TopBar title={title} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(open => !open)} />
           <main className="page-content" id="main">
             <Suspense fallback={<div className="page-loading"><Spinner size={24} /> Loading page...</div>}>

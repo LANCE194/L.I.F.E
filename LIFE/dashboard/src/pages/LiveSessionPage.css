@@ -64,7 +64,8 @@
 }
 
 @media (max-width: 1100px) {
-  .live-session-layout { grid-template-columns: 1fr; }
+  .live-session-layout { grid-template-columns: minmax(0, 1fr); }
+  .live-session-layout > * { min-width: 0; }
 }
 
 .camera-section {
