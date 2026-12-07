@@ -91,6 +91,32 @@
   svg.dg .armbad { fill: none; stroke: #a81638; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
   svg.dg .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
   svg.dg .arc { fill: none; stroke: #333; stroke-width: 1.1; }
+  svg.dg .xs { font-size: 9.5px; }
+  svg.dg .fld { font-size: 10px; }
+  svg.dg .wt { fill: #fff; font-weight: bold; font-size: 11px; }
+  svg.dg .nb { fill: #a81638; }
+  svg.dg .nbt { fill: #fff; font-size: 9px; font-weight: bold; text-anchor: middle; font-family: Arial, sans-serif; }
+  svg.dg .grid { fill: none; stroke: #e3e7ee; stroke-width: 0.6; }
+  svg.dg .fov { fill: #e3b657; fill-opacity: 0.16; stroke: #b8862a; stroke-width: 0.9; stroke-dasharray: 4 3; }
+  svg.dg .bezel { fill: #fff; stroke: #33415a; stroke-width: 5; }
+  svg.dg .base { fill: #d5dbe5; stroke: #33415a; stroke-width: 1.2; }
+  svg.dg .wd { fill: #fff; stroke: #0a2e56; stroke-width: 1.1; }
+  svg.dg .tb { fill: #e6eaf1; stroke: #0a2e56; stroke-width: 1.1; }
+  svg.dg .tbd { fill: #1f2d44; stroke: #1f2d44; stroke-width: 1.1; }
+  svg.dg .skin { fill: #ecc9a7; stroke: #9a6b4b; stroke-width: 0.8; }
+  svg.dg .arm { fill: none; stroke: #ecc9a7; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+  svg.dg .shirt { fill: none; stroke: #3a6ea5; stroke-width: 17; stroke-linecap: round; }
+  svg.dg .pants { fill: none; stroke: #44506a; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+  svg.dg .wall { fill: none; stroke: #555; stroke-width: 3; }
+  svg.dg .win { fill: #dbeaf7; stroke: #555; stroke-width: 1; }
+  svg.dg .run { fill: #d9e1ee; stroke: #0a2e56; stroke-width: 0.8; }
+  svg.dg .tok { stroke: #2f7a4b; stroke-width: 1.3; }
+  svg.dg .tbad { stroke: #a81638; stroke-width: 1.3; }
+  svg.dg .soon { fill: #fbf6e8; stroke: #b8862a; stroke-width: 1.1; }
+  svg.dg .cf { fill: #fff; stroke: #0a2e56; stroke-width: 1.1; }
+  svg.dg .vf { fill: none; stroke: #0a2e56; stroke-width: 2.2; }
+  svg.dg .okt { fill: #2f7a4b; font-weight: bold; }
+  svg.dg .badt { fill: #a81638; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -343,34 +369,37 @@
 </ol>
 <p>These steps are repeated in short iterations, as shown in Figure 2. Each iteration produces a working prototype that is tested before the next iteration begins.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 170" role="img" aria-label="Agile development cycle">
-  <rect class="b" x="8" y="14" width="104" height="62" rx="4"/>
-  <text x="60" y="34" class="c t">1. Requirements</text>
-  <text x="60" y="51" class="c s">AHA guidelines,</text>
-  <text x="60" y="65" class="c s">trainer input</text>
-  <rect class="b" x="129" y="14" width="104" height="62" rx="4"/>
-  <text x="181" y="34" class="c t">2. Design</text>
-  <text x="181" y="51" class="c s">system, database,</text>
-  <text x="181" y="65" class="c s">algorithms, screens</text>
-  <rect class="b" x="250" y="14" width="104" height="62" rx="4"/>
-  <text x="302" y="34" class="c t">3. Development</text>
-  <text x="302" y="51" class="c s">vision, API and</text>
-  <text x="302" y="65" class="c s">dashboard (Git)</text>
-  <rect class="b" x="371" y="14" width="104" height="62" rx="4"/>
-  <text x="423" y="34" class="c t">4. Testing</text>
-  <text x="423" y="51" class="c s">unit, API, browser,</text>
-  <text x="423" y="65" class="c s">accuracy, speed</text>
-  <rect class="b" x="492" y="14" width="104" height="62" rx="4"/>
-  <text x="544" y="34" class="c t">5. Evaluation</text>
-  <text x="544" y="51" class="c s">user feedback,</text>
-  <text x="544" y="65" class="c s">calibration</text>
-  <path class="a" d="M112,45 H127"/>
-  <path class="a" d="M233,45 H248"/>
-  <path class="a" d="M354,45 H369"/>
-  <path class="a" d="M475,45 H490"/>
-  <path class="a" d="M544,76 V112 H181 V78"/>
-  <text x="362" y="130" class="c s">Next iteration: refine the prototype and run all the automated tests again</text>
-  <text x="300" y="158" class="c s i">The cycle repeats until the system meets the requirements gathered in step 1.</text>
+<svg class="dg" viewBox="0 0 600 246" role="img" aria-label="Agile development cycle">
+<ellipse class="hl" cx="300" cy="122" rx="92" ry="38"/>
+<text x="300" y="111" class="c t">Working prototype</text>
+<text x="300" y="127" class="c s">iteration 1 &#8594; 2 &#8594; 3 &#8594; &#8230;</text>
+<text x="300" y="141" class="c s i">all automated tests rerun</text>
+<path class="a" d="M385.8,32.5 L392.8,34.0 L399.7,35.6 L406.5,37.4 L413.1,39.3 L419.5,41.2 L425.8,43.3 L431.9,45.5 L437.9,47.8 L443.6,50.2 L449.2,52.7"/>
+<path class="a" d="M509.8,132.2 L508.9,135.8 L507.7,139.4 L506.2,142.9 L504.4,146.4 L502.3,149.8 L500.0,153.3 L497.4,156.6 L494.5,160.0 L491.4,163.3 L488.0,166.5"/>
+<path class="a" d="M343.9,217.9 L336.3,218.5 L328.6,219.1 L321.0,219.5 L313.2,219.8 L305.5,220.0 L297.8,220.0 L290.1,219.9 L282.3,219.7 L274.7,219.3 L267.0,218.8"/>
+<path class="a" d="M117.3,171.0 L113.5,167.9 L110.0,164.7 L106.8,161.4 L103.8,158.1 L101.1,154.7 L98.7,151.3 L96.5,147.9 L94.6,144.4 L92.9,140.9 L91.6,137.3"/>
+<path class="a" d="M143.2,56.4 L148.5,53.8 L154.0,51.3 L159.6,48.8 L165.5,46.5 L171.6,44.3 L177.8,42.1 L184.2,40.1 L190.7,38.2 L197.4,36.4 L204.2,34.7"/>
+<rect class="b" x="230" y="7" width="140" height="54" rx="4"/>
+<text x="300" y="25" class="c t">1. Requirements</text>
+<text x="300" y="40" class="c s">AHA 2025 steps, trainer</text>
+<text x="300" y="53" class="c s">input, privacy rules</text>
+<rect class="b" x="424.967" y="67.8065" width="140" height="54" rx="4"/>
+<text x="494.967" y="85.8065" class="c t">2. Design</text>
+<text x="494.967" y="100.807" class="c s">architecture, database,</text>
+<text x="494.967" y="113.807" class="c s">algorithms, screens</text>
+<rect class="b" x="350.496" y="166.193" width="140" height="54" rx="4"/>
+<text x="420.496" y="184.193" class="c t">3. Development</text>
+<text x="420.496" y="199.193" class="c s">vision pipeline, API,</text>
+<text x="420.496" y="212.193" class="c s">dashboard (Git)</text>
+<rect class="b" x="109.504" y="166.193" width="140" height="54" rx="4"/>
+<text x="179.504" y="184.193" class="c t">4. Testing</text>
+<text x="179.504" y="199.193" class="c s">unit, API, browser,</text>
+<text x="179.504" y="212.193" class="c s">accuracy, speed</text>
+<rect class="b" x="35.0334" y="67.8065" width="140" height="54" rx="4"/>
+<text x="105.033" y="85.8065" class="c t">5. Evaluation</text>
+<text x="105.033" y="100.807" class="c s">user feedback, threshold</text>
+<text x="105.033" y="113.807" class="c s">calibration</text>
+<text x="300" y="238" class="c s i">Each pass through the cycle produces a tested prototype; the cycle repeats until the system meets the requirements of step 1.</text>
 </svg>
 <figcaption>Figure 2. Iterative (Agile) development cycle</figcaption>
 </figure>
@@ -378,79 +407,106 @@
 <h2>3.3 System Architecture</h2>
 <p>Everything runs on one laptop. The browser and the server talk to each other only through the computer's internal network interface, so the system works without internet access and, by default, cannot be reached from other devices. Figure 3 shows the main parts of the system and how they connect, and the three layers are described below.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 432" role="img" aria-label="System architecture">
-  <rect class="r" x="4" y="4" width="592" height="424" rx="6"/>
-  <text x="14" y="22" class="t">Training laptop: everything runs locally, no internet connection needed</text>
-  <!-- Browser -->
-  <rect class="zone" x="14" y="32" width="362" height="330" rx="5"/>
-  <text x="24" y="50" class="t">Web browser (Chrome or Edge): React + TypeScript</text>
-  <rect class="hl" x="24" y="62" width="104" height="44" rx="4"/>
-  <text x="76" y="80" class="c t">Webcam</text>
-  <text x="76" y="96" class="c s">720p at 30 FPS</text>
-  <rect class="b" x="148" y="60" width="218" height="22" rx="3"/>
-  <text x="257" y="75" class="c s">Pose Landmarker: 33 landmarks per frame</text>
-  <rect class="b" x="148" y="88" width="218" height="22" rx="3"/>
-  <text x="257" y="103" class="c s">Hand Landmarker: 21 per hand, about 8&#215;/s</text>
-  <path class="a" d="M128,78 L146,72"/>
-  <path class="a" d="M128,90 L146,98"/>
-  <text x="24" y="125" class="s">MediaPipe Tasks Vision (WebAssembly,</text>
-  <text x="24" y="138" class="s">GPU with CPU fallback), bundled offline</text>
-  <path class="a" d="M300,110 V144"/>
-  <rect class="b" x="24" y="146" width="342" height="56" rx="4"/>
-  <text x="195" y="163" class="c t">Vision pipeline (runs outside React for speed)</text>
-  <text x="195" y="179" class="c s">arm lock &#8594; smoothed elbow angle &#8594; compression peaks &#8594; BPM</text>
-  <text x="195" y="193" class="c s">&#8594; score of each compression &#8594; one coaching cue</text>
-  <path class="a" d="M120,202 V214"/>
-  <rect class="b" x="24" y="216" width="214" height="64" rx="4"/>
-  <text x="131" y="233" class="c t">Live Session page (feedback)</text>
-  <text x="131" y="248" class="c s">skeleton overlay, elbow angle, BPM,</text>
-  <text x="131" y="261" class="c s">coaching cue, metronome, voice,</text>
-  <text x="131" y="274" class="c s">CPR step panel, end-of-session summary</text>
-  <path class="a" d="M238,248 H250"/>
-  <rect class="hl" x="252" y="216" width="114" height="64" rx="4"/>
-  <text x="309" y="233" class="c t">IndexedDB outbox</text>
-  <text x="309" y="248" class="c s">every session is</text>
-  <text x="309" y="261" class="c s">kept here until the</text>
-  <text x="309" y="274" class="c s">server confirms it</text>
-  <rect class="b" x="24" y="292" width="342" height="40" rx="4"/>
-  <text x="195" y="308" class="c s">Dashboard &#183; Live monitor &#183; Trainees &#183; Leaderboard &#183; History</text>
-  <text x="195" y="323" class="c s">Reports &amp; Export &#183; Settings &amp; Backup &#183; My Progress &#183; CPR Guide</text>
-  <text x="24" y="352" class="s i">Camera video never leaves the browser; only measurements are sent on.</text>
-  <!-- Link -->
-  <path class="a2" d="M378,200 H412"/>
-  <text x="395" y="184" class="c s">HTTP</text>
-  <text x="395" y="195" class="c s">JSON</text>
-  <!-- Server -->
-  <rect class="zone" x="414" y="32" width="172" height="236" rx="5"/>
-  <text x="500" y="50" class="c t">Local server</text>
-  <text x="500" y="64" class="c s">Node.js + Express, 127.0.0.1:3001</text>
-  <rect class="b" x="424" y="74" width="152" height="50" rx="4"/>
-  <text x="500" y="91" class="c t">Security layer</text>
-  <text x="500" y="105" class="c s">Helmet CSP, JWT sign-in,</text>
-  <text x="500" y="118" class="c s">role checks, lockout</text>
-  <rect class="b" x="424" y="132" width="152" height="70" rx="4"/>
-  <text x="500" y="149" class="c t">REST API</text>
-  <text x="500" y="164" class="c s">auth &#183; trainees &#183; sessions</text>
-  <text x="500" y="178" class="c s">live &#183; leaderboard &#183; stats</text>
-  <text x="500" y="192" class="c s">export &#183; settings &#183; users &#183; me</text>
-  <rect class="b" x="424" y="210" width="152" height="48" rx="4"/>
-  <text x="500" y="228" class="c s">PDF and CSV reports,</text>
-  <text x="500" y="242" class="c s">certificates, backups</text>
-  <!-- Database -->
-  <path class="a2" d="M500,270 V290"/>
-  <path class="b" d="M432,302 v40 a68,9 0 0,0 136,0 v-40"/>
-  <ellipse class="b" cx="500" cy="302" rx="68" ry="9"/>
-  <text x="500" y="327" class="c t">SQLite: life.db (WAL)</text>
-  <text x="500" y="342" class="c s">daily backups, 14 kept</text>
-  <!-- Users and optional copy -->
-  <path class="a" d="M195,380 V365"/>
-  <text x="24" y="394" class="t">Users</text>
-  <text x="24" y="410" class="s">Administrator &#183; Trainer &#183; Trainee: each sees only what the role allows</text>
-  <rect class="r" x="414" y="372" width="172" height="46" rx="4"/>
-  <text x="500" y="390" class="c s">Optional online copy (Render +</text>
-  <text x="500" y="404" class="c s">Turso): demonstrations only</text>
+<svg class="dg" viewBox="0 0 600 518" role="img" aria-label="System architecture">
+<rect class="bezel" x="6" y="6" width="588" height="408" rx="12"/>
+<circle cx="300" cy="10" r="2.2" fill="#a81638"/>
+<path class="base" d="M-0,416 H600 L586,434 H14 Z"/>
+<text x="300" y="429" class="c xs t">Training laptop: browser, server and database all run here (no internet needed)</text>
+<rect class="wd" x="18" y="20" width="342" height="386" rx="5"/>
+<path class="tb" d="M18,38 V25 a5,5 0 0,1 5,-5 H355 a5,5 0 0,1 5,5 V38 Z"/>
+<circle cx="28" cy="29" r="2.8" fill="#e06c75"/>
+<circle cx="37" cy="29" r="2.8" fill="#e5c07b"/>
+<circle cx="46" cy="29" r="2.8" fill="#98c379"/>
+<rect class="cf" x="60" y="23.5" width="292" height="11" rx="5"/>
+<text x="68" y="32" class="xs">localhost:3001 &#8212; web browser (Chrome or Edge), React + TypeScript</text>
+<rect class="hl" x="28" y="50" width="92" height="58" rx="4"/>
+<rect x="56" y="60" width="26" height="17" rx="3" fill="#33415a"/><circle cx="69" cy="68.5" r="5" fill="#cfd8e6"/><circle cx="69" cy="68.5" r="2.3" fill="#33415a"/><path d="M82,64 l8,-4 v17 l-8,-4 z" fill="#33415a"/>
+<text x="74" y="92" class="c t">Webcam</text>
+<text x="74" y="103" class="c xs">720p, 30 FPS</text>
+<rect class="b" x="146" y="50" width="204" height="58" rx="4"/>
+<text x="248" y="65" class="c t">MediaPipe Tasks Vision</text>
+<text x="248" y="78" class="c xs">Pose Landmarker: 33 body points / frame</text>
+<text x="248" y="90" class="c xs">Hand Landmarker: 21 points / hand, ~8&#215;/s</text>
+<text x="248" y="102" class="c xs i">WebAssembly, GPU or CPU, bundled offline</text>
+<path class="a" d="M120,79 H144"/>
+<circle class="nb" cx="132" cy="70" r="7"/><text x="132" y="73.2" class="nbt">1</text>
+<path class="a" d="M248,108 V128"/>
+<circle class="nb" cx="259" cy="118" r="7"/><text x="259" y="121.2" class="nbt">2</text>
+<text x="268" y="121" class="xs i">landmarks</text>
+<rect class="b" x="28" y="130" width="322" height="56" rx="4"/>
+<text x="189" y="146" class="c t">Vision pipeline (runs outside React for speed)</text>
+<text x="189" y="161" class="c s">arm lock &#8594; smoothed elbow angle &#8594; wrist peaks &#8594; BPM</text>
+<text x="189" y="175" class="c s">&#8594; score of each compression &#8594; one coaching cue</text>
+<path class="a" d="M110,186 V206"/>
+<circle class="nb" cx="121" cy="196" r="7"/><text x="121" y="199.2" class="nbt">3</text>
+<text x="130" y="199" class="xs i">cue, angle, BPM</text>
+<rect class="b" x="28" y="208" width="196" height="72" rx="4"/>
+<text x="126" y="224" class="c t">Live Session page</text>
+<text x="126" y="238" class="c xs">skeleton overlay, coaching cue (EN/FIL),</text>
+<text x="126" y="250" class="c xs">voice, metronome, CPR step panel,</text>
+<text x="126" y="262" class="c xs">test mode, end-of-session summary</text>
+<text x="126" y="274" class="c xs">(CCF, fatigue, procedure score)</text>
+<path class="a" d="M224,244 H244"/>
+<circle class="nb" cx="234" cy="234" r="7"/><text x="234" y="237.2" class="nbt">4</text>
+<rect class="hl" x="246" y="208" width="104" height="72" rx="4"/>
+<text x="298" y="224" class="c t">IndexedDB outbox</text>
+<text x="298" y="239" class="c xs">finished session kept</text>
+<text x="298" y="251" class="c xs">in the browser until</text>
+<text x="298" y="263" class="c xs">the server confirms it</text>
+<rect class="nt" x="28" y="292" width="322" height="84" rx="4"/>
+<text x="189" y="307" class="c t">Dashboard pages (shown by role)</text>
+<text x="189" y="322" class="c xs">Dashboard &#183; Live monitor &#183; Analytics &#183; Trainees &#183; Session History</text>
+<text x="189" y="335" class="c xs">Leaderboard &#183; Reports &amp; Export &#183; CPR Quiz &#183; CPR Guide &#183; Survey</text>
+<text x="189" y="348" class="c xs">My Progress (trainee) &#183; Announcements &#183; Activity Log &#183; Settings &amp; Backup</text>
+<text x="189" y="364" class="c xs i">All charts and reports are computed from stored sessions only.</text>
+<path d="M33,387 v-4 a4,4 0 0,1 8,0 v4" fill="none" stroke="#2f7a4b" stroke-width="1.4"/><rect x="31" y="386" width="12" height="9" rx="1.5" fill="#2f7a4b"/>
+<text x="50" y="394" class="xs i">Camera video never leaves the browser; only numbers are sent on.</text>
+<path class="a2" d="M350,244 H366 V150 H380"/>
+<circle class="nb" cx="358" cy="200" r="7"/><text x="358" y="203.2" class="nbt">5</text>
+<rect class="wd" x="382" y="20" width="200" height="274" rx="5"/>
+<path class="tbd" d="M382,38 V25 a5,5 0 0,1 5,-5 H577 a5,5 0 0,1 5,5 V38 Z"/>
+<text x="482" y="33" class="c wt">Local server: Node.js + Express</text>
+<rect class="b" x="392" y="46" width="180" height="48" rx="4"/>
+<text x="482" y="61" class="c t">Security layer</text>
+<text x="482" y="74" class="c xs">Helmet CSP &#183; JWT sign-in &#183; lockout</text>
+<text x="482" y="86" class="c xs">role checks &#183; activity (audit) log</text>
+<rect class="b" x="392" y="102" width="180" height="76" rx="4"/>
+<text x="482" y="117" class="c t">REST API (/api/&#8230;)</text>
+<text x="482" y="131" class="c xs">auth &#183; users &#183; me &#183; trainees</text>
+<text x="482" y="143" class="c xs">sessions &#183; live &#183; stats &#183; leaderboard</text>
+<text x="482" y="155" class="c xs">quiz &#183; assignments &#183; survey</text>
+<text x="482" y="167" class="c xs">announcements &#183; audit &#183; export &#183; settings</text>
+<rect class="b" x="392" y="186" width="180" height="50" rx="4"/>
+<text x="482" y="201" class="c t">Shared logic (server/lib)</text>
+<text x="482" y="214" class="c xs">scoring &#183; CCF &#183; fatigue &#183; procedure</text>
+<text x="482" y="226" class="c xs">competency &#183; analytics &#183; quiz</text>
+<rect class="b" x="392" y="244" width="180" height="40" rx="4"/>
+<text x="482" y="259" class="c xs">PDF / CSV reports, class report,</text>
+<text x="482" y="272" class="c xs">certificates, daily backups (14 kept)</text>
+<path class="a2" d="M482,294 V312"/>
+<circle class="nb" cx="495" cy="303" r="7"/><text x="495" y="306.2" class="nbt">6</text>
+<path class="b" d="M414,322 v46 a68,9 0 0,0 136,0 v-46"/>
+<ellipse class="b" cx="482" cy="322" rx="68" ry="9"/>
+<text x="482" y="345" class="c t">SQLite: life.db (WAL)</text>
+<text x="482" y="359" class="c xs">11 tables; each session saved</text>
+<text x="482" y="371" class="c xs">in one transaction</text>
+<text x="482" y="397" class="c xs i">Listens on 127.0.0.1 only</text>
+<circle class="skin" cx="50" cy="452" r="6.0"/><path class="b" d="M39.0,477.0 q0,-15 11.0,-15 q11.0,0 11.0,15 z"/>
+<text x="50" y="492" class="c xs">Administrator</text>
+<circle class="skin" cx="112" cy="452" r="6.0"/><path class="b" d="M101.0,477.0 q0,-15 11.0,-15 q11.0,0 11.0,15 z"/>
+<text x="112" y="492" class="c xs">Trainer</text>
+<circle class="skin" cx="166" cy="452" r="6.0"/><path class="b" d="M155.0,477.0 q0,-15 11.0,-15 q11.0,0 11.0,15 z"/>
+<text x="166" y="492" class="c xs">Trainee</text>
+<text x="196" y="462" class="xs">sign in through the browser;</text>
+<text x="196" y="474" class="xs">each sees only what the role allows</text>
+<path class="a" d="M110,444 V437"/>
+<path class="r" d="M424,492 h128 a18,18 0 0,0 2,-36 a24,24 0 0,0 -44,-12 a22,22 0 0,0 -40,6 a20,20 0 0,0 -46,10 a16,16 0 0,0 0,32 z"/>
+<text x="486" y="470" class="c s t">Optional online copy</text>
+<text x="486" y="484" class="c xs">Render + Turso, demonstrations only</text>
+<path class="ad" d="M482,436 V446"/>
+<text x="300" y="512" class="c xs">&#9312; video frames &#160; &#9313; landmarks &#160; &#9314; feedback on screen &#160; &#9315; finished session &#160; &#9316; POST /api/sessions (JSON) &#160; &#9317; one database transaction</text>
 </svg>
-<figcaption>Figure 3. System architecture</figcaption>
+<figcaption>Figure 3. System architecture. Numbers follow one compression session from the webcam to the database.</figcaption>
 </figure>
 <p><strong>1. Capture and analysis layer (browser, TypeScript).</strong> The browser's media API reads the webcam stream. MediaPipe Pose Landmarker (WebAssembly, using the GPU with a CPU fallback) picks out 33 body landmarks in every frame, and the Hand Landmarker adds 21 landmarks per hand about eight times a second. A vision pipeline, kept outside the user-interface framework so it runs faster, locks onto the arm being evaluated, computes the smoothed elbow angle, detects compressions from the wrist's movement, scores each compression and chooses a coaching cue.</p>
 <p><strong>2. Feedback layer (React dashboard).</strong> The Live Session page shows the camera view with a skeleton drawn over the evaluated arm (green when it is locked, red when it is bent), the elbow angle, the current BPM, and the trainee's fingers (gold when the hands are stacked). It also shows a large coaching cue in color, the readiness checks, an optional Web Audio metronome and optional spoken cues, the session timer and the step-by-step CPR panel. When the session ends, a summary appears with a timeline of the compressions and the procedure checklist.</p>
@@ -562,55 +618,97 @@
 <h2>3.5 Physical Prototype Setup (L.I.F.E. Training Station)</h2>
 <p>The DIY chest prop sits on a stable surface or a floor mat. The laptop is placed 1.5 to 2.5 meters away at chest height, so the webcam sees the trainee's shoulder, elbow and wrist from the side or from a 45-degree angle. The lighting should be even, with no bright window behind the trainee, and a plain background helps the model find the landmarks. Before each session, the Live Session page checks that the model has loaded, the camera is on, the trainee is in view, and the shoulder, elbow and wrist have been visible for one second. Only then can the session start. The setup is photographed for the poster and recorded for the video pitch. Figure 6 shows the layout of the training station.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 280" role="img" aria-label="Training station layout">
-  <text x="150" y="16" class="c t">(a) Top view</text>
-  <text x="450" y="16" class="c t">(b) Side view</text>
-  <path class="life" d="M300,26 V272"/>
-  <!-- Top view -->
-  <rect class="mat" x="120" y="92" width="110" height="130" rx="4"/>
-  <text x="175" y="84" class="c s">DIY chest prop (target X)</text>
-  <rect class="hl" x="150" y="100" width="50" height="40" rx="5"/>
-  <path class="xm" d="M168,113 L182,127 M182,113 L168,127"/>
-  <path class="limb" d="M154,168 L169,134 M196,168 L181,134"/>
-  <ellipse class="body" cx="175" cy="172" rx="28" ry="11"/>
-  <circle class="body" cx="175" cy="193" r="9"/>
-  <text x="175" y="215" class="c s">trainee, kneeling</text>
-  <rect class="dev" x="24" y="110" width="24" height="24" rx="2"/>
-  <circle class="jt" cx="48" cy="122" r="2.5"/>
-  <text x="8" y="150" class="s">laptop</text>
-  <text x="8" y="162" class="s">webcam</text>
-  <path class="sight" d="M48,122 L155,150 M48,122 L156,170"/>
-  <path class="a2" d="M48,70 H150"/>
-  <text x="99" y="64" class="c s">1.5&#8211;2.5 m</text>
-  <rect class="devd" x="60" y="232" width="24" height="24" rx="2"/>
-  <path class="sight" d="M84,236 L158,182"/>
-  <text x="8" y="272" class="s">or at about 45&#176; to the front</text>
-  <!-- Side view -->
-  <text x="318" y="40" class="s">Even light and a plain background;</text>
-  <text x="318" y="53" class="s">no bright window behind the trainee</text>
-  <text x="318" y="106" class="s">webcam at chest height</text>
-  <path class="floor" d="M318,228 H592"/>
-  <path class="ln" d="M330,150 H382 M336,150 V228 M376,150 V228"/>
-  <path class="limb" d="M340,149 H372 M372,149 L380,120"/>
-  <circle class="jt" cx="379" cy="123" r="2.5"/>
-  <path class="sight" d="M379,123 L496,142 M379,123 L506,208"/>
-  <rect class="hl" x="490" y="208" width="52" height="20" rx="3"/>
-  <text x="548" y="222" class="s">prop</text>
-  <path class="limb" d="M418,226 H452 L452,182 L496,142 L501,175 L506,208"/>
-  <circle class="body" cx="503" cy="133" r="9.5"/>
-  <circle class="jt" cx="496" cy="142" r="3.5"/>
-  <circle class="jt" cx="501" cy="175" r="3.5"/>
-  <circle class="jt" cx="506" cy="208" r="3.5"/>
-  <text x="488" y="140" class="k e">A</text>
-  <text x="492" y="179" class="k e">B</text>
-  <text x="497" y="206" class="k e">C</text>
-  <text x="528" y="150" class="s">A shoulder</text>
-  <text x="528" y="164" class="s">B elbow</text>
-  <text x="528" y="178" class="s">C wrist</text>
-  <path class="a2" d="M379,248 H500"/>
-  <text x="440" y="264" class="c s">1.5&#8211;2.5 m</text>
+<svg class="dg" viewBox="0 0 600 266" role="img" aria-label="Training station layout">
+<text x="146" y="14" class="c t">(a) Top view of the room</text>
+<text x="448" y="14" class="c t">(b) What the webcam sees (side view)</text>
+<rect x="6" y="24" width="284" height="236" fill="#fafbfd" stroke="#cfd6e2"/>
+<path class="grid" d="M26,24 V260"/>
+<path class="grid" d="M46,24 V260"/>
+<path class="grid" d="M66,24 V260"/>
+<path class="grid" d="M86,24 V260"/>
+<path class="grid" d="M106,24 V260"/>
+<path class="grid" d="M126,24 V260"/>
+<path class="grid" d="M146,24 V260"/>
+<path class="grid" d="M166,24 V260"/>
+<path class="grid" d="M186,24 V260"/>
+<path class="grid" d="M206,24 V260"/>
+<path class="grid" d="M226,24 V260"/>
+<path class="grid" d="M246,24 V260"/>
+<path class="grid" d="M266,24 V260"/>
+<path class="grid" d="M286,24 V260"/>
+<path class="grid" d="M6,44 H290"/>
+<path class="grid" d="M6,64 H290"/>
+<path class="grid" d="M6,84 H290"/>
+<path class="grid" d="M6,104 H290"/>
+<path class="grid" d="M6,124 H290"/>
+<path class="grid" d="M6,144 H290"/>
+<path class="grid" d="M6,164 H290"/>
+<path class="grid" d="M6,184 H290"/>
+<path class="grid" d="M6,204 H290"/>
+<path class="grid" d="M6,224 H290"/>
+<path class="grid" d="M6,244 H290"/>
+<path class="wall" d="M288,24 V260"/>
+<rect class="win" x="283" y="96" width="10" height="70"/>
+<text x="282" y="36" class="e xs badt">no bright window on this wall</text>
+<text x="282" y="48" class="e xs">(behind the trainee)</text>
+<path class="dot" d="M276,52 L286,94"/>
+<path class="fov" d="M58,142 L250,84 L250,214 Z"/>
+<rect class="mat" x="150" y="62" width="96" height="172" rx="4"/>
+<rect class="hl" x="175" y="72" width="48" height="54" rx="6"/>
+<path class="xm" d="M192,92 L206,106 M206,92 L192,106"/>
+<text x="199" y="138" class="c xs">chest prop</text>
+<path class="arm" d="M184,160 L193,112 M214,160 L205,112" style="stroke-width:8"/>
+<ellipse cx="199" cy="166" rx="30" ry="12" fill="#3a6ea5" stroke="#0a2e56" stroke-width="1"/>
+<circle class="skin" cx="199" cy="168" r="9"/>
+<rect x="180" y="182" width="38" height="32" rx="8" fill="#44506a"/>
+<text x="199" y="228" class="c xs">trainee, kneeling</text>
+<rect x="22" y="122" width="40" height="40" rx="2" fill="#e6dccb" stroke="#8a7350"/>
+<rect x="30" y="129" width="22" height="26" rx="2" fill="#cfd8e6" stroke="#33415a"/>
+<path d="M53,128 V156" stroke="#33415a" stroke-width="3"/>
+<circle cx="56" cy="142" r="2.4" fill="#a81638"/>
+<text x="42" y="176" class="c xs">laptop</text>
+<text x="42" y="187" class="c xs">and webcam</text>
+<path class="a2" d="M58,46 H183"/>
+<path class="dot" d="M58,50 V126 M183,50 V150"/>
+<text x="120" y="40" class="c s">1.5&#8211;2.5 m</text>
+<rect class="devd" x="56" y="226" width="22" height="22" rx="2" transform="rotate(-45 67 237)"/>
+<path class="sight" d="M76,228 L170,176"/>
+<text x="14" y="256" class="xs">or at about 45&#176; to the front</text>
+<text x="12" y="38" class="xs">lamp: even light</text>
+<circle cx="18" cy="50" r="5" fill="#f2d27a" stroke="#b8862a"/>
+<rect class="cf" x="304" y="24" width="290" height="236" rx="6"/>
+<path class="vf" d="M312,48 V32 H328"/>
+<path class="vf" d="M586,48 V32 H570"/>
+<path class="vf" d="M312,236 V252 H328"/>
+<path class="vf" d="M586,236 V252 H570"/>
+<circle cx="322" cy="42" r="3.5" fill="#a81638"/>
+<text x="330" y="46" class="xs">REC 720p &#183; 30 FPS</text>
+<text x="584" y="46" class="e xs">camera at chest height</text>
+<path class="floor" d="M316,236 H582"/>
+<rect class="mat" x="330" y="232" width="246" height="4"/>
+<rect class="hl" x="492" y="210" width="70" height="22" rx="4"/>
+<text x="527" y="225" class="c xs">chest prop</text>
+<path class="pants" d="M424,172 L436,228 L382,230"/>
+<path class="shirt" d="M424,172 L490,120"/>
+<circle class="skin" cx="510" cy="98" r="13"/>
+<path class="arm" d="M496,116 L500,163 L504,208"/>
+<rect x="496" y="205" width="18" height="7" rx="3" fill="#ecc9a7" stroke="#9a6b4b" stroke-width="0.8"/>
+<path d="M496,116 L500,163 L504,208" fill="none" stroke="#2f7a4b" stroke-width="2.2"/>
+<circle cx="496" cy="116" r="4" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<circle cx="500" cy="163" r="4" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<circle cx="504" cy="208" r="4" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<text x="518" y="120" class="xs"><tspan class="k">A</tspan> shoulder</text>
+<text x="518" y="167" class="xs okt"><tspan class="k">B</tspan> elbow: locked</text>
+<text x="518" y="196" class="xs"><tspan class="k">C</tspan> wrist</text>
+<text x="316" y="70" class="xs t">Readiness check before the start:</text>
+<text x="316" y="83" class="xs">&#10003; model loaded &#160; &#10003; camera on</text>
+<text x="316" y="96" class="xs">&#10003; trainee in view</text>
+<text x="316" y="109" class="xs">&#10003; A, B, C visible for 1 s</text>
+<path class="dot" d="M316,124 H470"/>
+<text x="318" y="136" class="xs i">webcam height</text>
+<text x="449" y="254" class="c xs i">plain background, even light</text>
 </svg>
-<figcaption>Figure 6. Layout of the L.I.F.E. training station</figcaption>
+<figcaption>Figure 6. Layout of the L.I.F.E. training station: (a) camera placement in the room, (b) the side view the webcam needs</figcaption>
 </figure>
 
 <h2>3.6 Algorithm and Computation</h2>
@@ -660,35 +758,51 @@
 <p class="formula">&theta; = arccos( (BA &middot; BC) / (|BA| &times; |BC|) ), converted to degrees</p>
 <p>Landmarks below the visibility threshold (0.5 by default) are ignored, and a moving average over the most recent frames (5 by default) smooths out noise. The elbow counts as locked when the smoothed angle is at or above a calibrated threshold (160 degrees by default). If the arm cannot be seen, the elbow is reported as not visible rather than as locked. After a gap longer than 300 milliseconds the smoothing window is cleared, so old angles are not carried over. Figure 8 shows how a locked arm and a bent arm are classified.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 222" role="img" aria-label="Elbow angle measurement">
-  <!-- Locked -->
-  <path class="armok" d="M100,40 L115,110 L122,180"/>
-  <path class="arc" d="M110.4,88.5 A22,22 0 0,0 117.2,131.9"/>
-  <text x="84" y="116" class="f">&#952;</text>
-  <circle class="jt" cx="100" cy="40" r="4"/>
-  <circle class="jt" cx="115" cy="110" r="4"/>
-  <circle class="jt" cx="122" cy="180" r="4"/>
-  <text x="110" y="44" class="s"><tspan class="k">A</tspan> shoulder</text>
-  <text x="126" y="114" class="s"><tspan class="k">B</tspan> elbow</text>
-  <text x="133" y="184" class="s"><tspan class="k">C</tspan> wrist</text>
-  <text x="115" y="210" class="c t g">Locked: &#952; &#8776; 174&#176; (&#8805; 160&#176;)</text>
-  <!-- Formula -->
-  <text x="300" y="70" class="c f">&#952; = arccos( (BA &#183; BC) / (|BA| &#215; |BC|) )</text>
-  <text x="300" y="96" class="c s">vectors from elbow B to A and to C</text>
-  <text x="300" y="114" class="c s">smoothed over the last 5 frames</text>
-  <text x="300" y="132" class="c s">landmarks with visibility &lt; 0.5 ignored</text>
-  <text x="300" y="150" class="c s">threshold 160&#176;, adjustable in Settings</text>
-  <!-- Bent -->
-  <path class="armbad" d="M440,40 L480,105 L455,175"/>
-  <path class="arc" d="M468.5,86.3 A22,22 0 0,0 472.6,125.7"/>
-  <text x="444" y="112" class="f">&#952;</text>
-  <circle class="jt" cx="440" cy="40" r="4"/>
-  <circle class="jt" cx="480" cy="105" r="4"/>
-  <circle class="jt" cx="455" cy="175" r="4"/>
-  <text x="450" y="38" class="s"><tspan class="k">A</tspan> shoulder</text>
-  <text x="491" y="109" class="s"><tspan class="k">B</tspan> elbow</text>
-  <text x="466" y="180" class="s"><tspan class="k">C</tspan> wrist</text>
-  <text x="470" y="210" class="c t" style="fill:#a81638">Bent: &#952; &#8776; 129&#176; (&lt; 160&#176;)</text>
+<svg class="dg" viewBox="0 0 600 260" role="img" aria-label="Elbow angle">
+<path class="floor" d="M10,217 H220"/>
+<path class="pants" d="M56,168 L70,213 L18,214"/>
+<path class="shirt" d="M56,168 L105,67" style="stroke-width:20"/>
+<circle class="skin" cx="122" cy="42" r="13"/>
+<path class="arm" d="M110,62 L110,128 L118,194"/>
+<rect x="92" y="199" width="62" height="18" rx="3" class="hl"/>
+<path class="arc" d="M110.0,110.0 A18,18 0 0,1 112.2,145.9"/>
+<text x="78.0582" y="133.808" class="f">&#952;</text>
+<path d="M110,62 L110,128 L118,194" fill="none" stroke="#2f7a4b" stroke-width="2.4"/>
+<circle cx="110" cy="62" r="4.2" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<text x="120" y="66" class="s"><tspan class="k">A</tspan> shoulder</text>
+<circle cx="110" cy="128" r="4.2" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<text x="120" y="132" class="s"><tspan class="k">B</tspan> elbow</text>
+<circle cx="118" cy="194" r="4.2" fill="#fff" stroke="#2f7a4b" stroke-width="2"/>
+<text x="128" y="198" class="s"><tspan class="k">C</tspan> wrist</text>
+<text x="110" y="240" class="c s okt">Locked: &#952; &#8776; 173&#176; (&#8805; 160&#176;)</text>
+<text x="110" y="254" class="c xs i">counts toward a correct compression</text>
+<path class="floor" d="M400,217 H610"/>
+<path class="pants" d="M446,168 L460,213 L408,214"/>
+<path class="shirt" d="M446,168 L489,67" style="stroke-width:20"/>
+<circle class="skin" cx="506" cy="42" r="13"/>
+<path class="arm" d="M494,62 L530,126 L506,194"/>
+<rect x="480" y="199" width="62" height="18" rx="3" class="hl"/>
+<path class="arc" d="M521.2,110.3 A18,18 0 0,0 524.0,143.0"/>
+<text x="492.112" y="132.593" class="f">&#952;</text>
+<path d="M494,62 L530,126 L506,194" fill="none" stroke="#a81638" stroke-width="2.4"/>
+<circle cx="494" cy="62" r="4.2" fill="#fff" stroke="#a81638" stroke-width="2"/>
+<text x="504" y="66" class="s"><tspan class="k">A</tspan> shoulder</text>
+<circle cx="530" cy="126" r="4.2" fill="#fff" stroke="#a81638" stroke-width="2"/>
+<text x="540" y="130" class="s"><tspan class="k">B</tspan> elbow</text>
+<circle cx="506" cy="194" r="4.2" fill="#fff" stroke="#a81638" stroke-width="2"/>
+<text x="516" y="198" class="s"><tspan class="k">C</tspan> wrist</text>
+<text x="500" y="240" class="c s badt">Bent: &#952; &#8776; 131&#176; (&lt; 160&#176;)</text>
+<text x="500" y="254" class="c xs i">compression marked incorrect</text>
+<rect class="nt" x="208" y="52" width="186" height="152" rx="6"/>
+<text x="301" y="72" class="c t">How &#952; is computed</text>
+<text x="301" y="92" class="c s i">&#952; = arccos( BA &#183; BC / (|BA| &#215; |BC|) )</text>
+<text x="301" y="112" class="c xs">1. take A, B, C of the locked arm</text>
+<text x="301" y="126" class="c xs">2. ignore points with visibility &lt; 0.5</text>
+<text x="301" y="140" class="c xs">3. average &#952; over the last 5 frames</text>
+<text x="301" y="154" class="c xs">4. locked if smoothed &#952; &#8805; 160&#176;</text>
+<text x="301" y="168" class="c xs i">(threshold adjustable in Settings)</text>
+<text x="301" y="188" class="c xs">arm not visible &#8594; &#8220;not visible&#8221;,</text>
+<text x="301" y="199" class="c xs">never counted as locked</text>
 </svg>
 <figcaption>Figure 8. Elbow angle from the shoulder (A), elbow (B) and wrist (C) landmarks</figcaption>
 </figure>
@@ -909,7 +1023,282 @@
   <li>the share with locked elbows falls by 15 points or more;</li>
   <li>the average rate changes by 10 compressions per minute or more.</li>
 </ul>
-<p>When a session is saved, the server computes the fatigue measures again from the stored compression records instead of trusting the browser. The result is shown in the session summary and in Session History, and it is summarized on the Analytics page. When at least half of a trainee's recent measured sessions show fatigue, the trainee gets a coaching tip.</p>
+<p>When a session is saved, the server computes the fatigue measures again from the stored compression records instead of trusting the browser. The result is shown in the session summary and in Session History, and it is summarized on the Analytics page. When at least half of a trainee's recent measured sessions show fatigue, the trainee gets a coaching tip. Figure 12 shows both measures on an illustrative session.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 600 330" role="img" aria-label="Compression fraction and fatigue">
+<text x="14" y="16" class="t">(a) Compression fraction: time spent compressing in a 2-minute session (30:2, illustrative)</text>
+<path class="ax" d="M58,92 H584"/>
+<path class="ax" d="M58.0,92 v4"/>
+<text x="58" y="106" class="c xs">0 s</text>
+<path class="ax" d="M101.8,92 v4"/>
+<text x="101.833" y="106" class="c xs">10 s</text>
+<path class="ax" d="M145.7,92 v4"/>
+<text x="145.667" y="106" class="c xs">20 s</text>
+<path class="ax" d="M189.5,92 v4"/>
+<text x="189.5" y="106" class="c xs">30 s</text>
+<path class="ax" d="M233.3,92 v4"/>
+<text x="233.333" y="106" class="c xs">40 s</text>
+<path class="ax" d="M277.2,92 v4"/>
+<text x="277.167" y="106" class="c xs">50 s</text>
+<path class="ax" d="M321.0,92 v4"/>
+<text x="321" y="106" class="c xs">60 s</text>
+<path class="ax" d="M364.8,92 v4"/>
+<text x="364.833" y="106" class="c xs">70 s</text>
+<path class="ax" d="M408.7,92 v4"/>
+<text x="408.667" y="106" class="c xs">80 s</text>
+<path class="ax" d="M452.5,92 v4"/>
+<text x="452.5" y="106" class="c xs">90 s</text>
+<path class="ax" d="M496.3,92 v4"/>
+<text x="496.333" y="106" class="c xs">100 s</text>
+<path class="ax" d="M540.2,92 v4"/>
+<text x="540.167" y="106" class="c xs">110 s</text>
+<path class="ax" d="M584.0,92 v4"/>
+<text x="584" y="106" class="c xs">120 s</text>
+<rect class="run" x="58.0" y="40" width="71.7" height="44" rx="2"/>
+<path class="tok" d="M59.0,46 v30"/>
+<path class="tok" d="M61.4,46 v30"/>
+<path class="tok" d="M63.8,46 v30"/>
+<path class="tok" d="M66.2,46 v30"/>
+<path class="tok" d="M68.6,46 v30"/>
+<path class="tok" d="M71.0,46 v30"/>
+<path class="tbad" d="M73.3,50 v26"/>
+<path class="tok" d="M75.7,46 v30"/>
+<path class="tbad" d="M78.1,50 v26"/>
+<path class="tok" d="M80.5,46 v30"/>
+<path class="tok" d="M82.9,46 v30"/>
+<path class="tok" d="M85.3,46 v30"/>
+<path class="tok" d="M87.7,46 v30"/>
+<path class="tok" d="M90.1,46 v30"/>
+<path class="tok" d="M92.5,46 v30"/>
+<path class="tok" d="M94.9,46 v30"/>
+<path class="tok" d="M97.3,46 v30"/>
+<path class="tok" d="M99.6,46 v30"/>
+<path class="tok" d="M102.0,46 v30"/>
+<path class="tok" d="M104.4,46 v30"/>
+<path class="tok" d="M106.8,46 v30"/>
+<path class="tbad" d="M109.2,50 v26"/>
+<path class="tok" d="M111.6,46 v30"/>
+<path class="tok" d="M114.0,46 v30"/>
+<path class="tok" d="M116.4,46 v30"/>
+<path class="tok" d="M118.8,46 v30"/>
+<path class="tok" d="M121.2,46 v30"/>
+<path class="tok" d="M123.6,46 v30"/>
+<path class="tok" d="M125.9,46 v30"/>
+<path class="tok" d="M128.3,46 v30"/>
+<rect class="pause" x="129.7" y="40" width="26.3" height="44"/>
+<text x="142.877" y="58" class="c xs">2</text>
+<text x="142.877" y="69" class="c xs" style="font-size:7.5px">breaths</text>
+<rect class="run" x="156.0" y="40" width="71.7" height="44" rx="2"/>
+<path class="tok" d="M157.0,46 v30"/>
+<path class="tok" d="M159.4,46 v30"/>
+<path class="tok" d="M161.8,46 v30"/>
+<path class="tok" d="M164.2,46 v30"/>
+<path class="tbad" d="M166.6,50 v26"/>
+<path class="tok" d="M169.0,46 v30"/>
+<path class="tok" d="M171.4,46 v30"/>
+<path class="tok" d="M173.8,46 v30"/>
+<path class="tok" d="M176.2,46 v30"/>
+<path class="tok" d="M178.5,46 v30"/>
+<path class="tok" d="M180.9,46 v30"/>
+<path class="tok" d="M183.3,46 v30"/>
+<path class="tok" d="M185.7,46 v30"/>
+<path class="tok" d="M188.1,46 v30"/>
+<path class="tok" d="M190.5,46 v30"/>
+<path class="tok" d="M192.9,46 v30"/>
+<path class="tok" d="M195.3,46 v30"/>
+<path class="tok" d="M197.7,46 v30"/>
+<path class="tok" d="M200.1,46 v30"/>
+<path class="tok" d="M202.5,46 v30"/>
+<path class="tok" d="M204.8,46 v30"/>
+<path class="tok" d="M207.2,46 v30"/>
+<path class="tok" d="M209.6,46 v30"/>
+<path class="tok" d="M212.0,46 v30"/>
+<path class="tok" d="M214.4,46 v30"/>
+<path class="tok" d="M216.8,46 v30"/>
+<path class="tbad" d="M219.2,50 v26"/>
+<path class="tok" d="M221.6,46 v30"/>
+<path class="tok" d="M224.0,46 v30"/>
+<path class="tok" d="M226.4,46 v30"/>
+<rect class="pause" x="227.8" y="40" width="26.3" height="44"/>
+<text x="240.905" y="58" class="c xs">2</text>
+<text x="240.905" y="69" class="c xs" style="font-size:7.5px">breaths</text>
+<rect class="run" x="254.1" y="40" width="71.7" height="44" rx="2"/>
+<path class="tok" d="M255.1,46 v30"/>
+<path class="tok" d="M257.4,46 v30"/>
+<path class="tok" d="M259.8,46 v30"/>
+<path class="tok" d="M262.2,46 v30"/>
+<path class="tok" d="M264.6,46 v30"/>
+<path class="tok" d="M267.0,46 v30"/>
+<path class="tok" d="M269.4,46 v30"/>
+<path class="tok" d="M271.8,46 v30"/>
+<path class="tok" d="M274.2,46 v30"/>
+<path class="tok" d="M276.6,46 v30"/>
+<path class="tbad" d="M279.0,50 v26"/>
+<path class="tok" d="M281.4,46 v30"/>
+<path class="tok" d="M283.7,46 v30"/>
+<path class="tok" d="M286.1,46 v30"/>
+<path class="tok" d="M288.5,46 v30"/>
+<path class="tok" d="M290.9,46 v30"/>
+<path class="tok" d="M293.3,46 v30"/>
+<path class="tok" d="M295.7,46 v30"/>
+<path class="tbad" d="M298.1,50 v26"/>
+<path class="tok" d="M300.5,46 v30"/>
+<path class="tok" d="M302.9,46 v30"/>
+<path class="tbad" d="M305.3,50 v26"/>
+<path class="tbad" d="M307.7,50 v26"/>
+<path class="tok" d="M310.0,46 v30"/>
+<path class="tbad" d="M312.4,50 v26"/>
+<path class="tok" d="M314.8,46 v30"/>
+<path class="tok" d="M317.2,46 v30"/>
+<path class="tok" d="M319.6,46 v30"/>
+<path class="tbad" d="M322.0,50 v26"/>
+<path class="tok" d="M324.4,46 v30"/>
+<rect class="pause" x="325.8" y="40" width="26.3" height="44"/>
+<text x="338.932" y="58" class="c xs">2</text>
+<text x="338.932" y="69" class="c xs" style="font-size:7.5px">breaths</text>
+<rect class="run" x="352.1" y="40" width="71.7" height="44" rx="2"/>
+<path class="tok" d="M353.1,46 v30"/>
+<path class="tok" d="M355.5,46 v30"/>
+<path class="tok" d="M357.9,46 v30"/>
+<path class="tok" d="M360.3,46 v30"/>
+<path class="tok" d="M362.6,46 v30"/>
+<path class="tok" d="M365.0,46 v30"/>
+<path class="tok" d="M367.4,46 v30"/>
+<path class="tok" d="M369.8,46 v30"/>
+<path class="tok" d="M372.2,46 v30"/>
+<path class="tok" d="M374.6,46 v30"/>
+<path class="tok" d="M377.0,46 v30"/>
+<path class="tok" d="M379.4,46 v30"/>
+<path class="tok" d="M381.8,46 v30"/>
+<path class="tok" d="M384.2,46 v30"/>
+<path class="tok" d="M386.6,46 v30"/>
+<path class="tok" d="M388.9,46 v30"/>
+<path class="tbad" d="M391.3,50 v26"/>
+<path class="tok" d="M393.7,46 v30"/>
+<path class="tok" d="M396.1,46 v30"/>
+<path class="tok" d="M398.5,46 v30"/>
+<path class="tok" d="M400.9,46 v30"/>
+<path class="tok" d="M403.3,46 v30"/>
+<path class="tok" d="M405.7,46 v30"/>
+<path class="tok" d="M408.1,46 v30"/>
+<path class="tok" d="M410.5,46 v30"/>
+<path class="tbad" d="M412.9,50 v26"/>
+<path class="tok" d="M415.2,46 v30"/>
+<path class="tok" d="M417.6,46 v30"/>
+<path class="tok" d="M420.0,46 v30"/>
+<path class="tok" d="M422.4,46 v30"/>
+<rect class="pause" x="423.8" y="40" width="26.3" height="44"/>
+<text x="436.959" y="58" class="c xs">2</text>
+<text x="436.959" y="69" class="c xs" style="font-size:7.5px">breaths</text>
+<rect class="run" x="450.1" y="40" width="71.7" height="44" rx="2"/>
+<path class="tok" d="M451.1,46 v30"/>
+<path class="tok" d="M453.5,46 v30"/>
+<path class="tbad" d="M455.9,50 v26"/>
+<path class="tok" d="M458.3,46 v30"/>
+<path class="tbad" d="M460.7,50 v26"/>
+<path class="tbad" d="M463.1,50 v26"/>
+<path class="tbad" d="M465.5,50 v26"/>
+<path class="tbad" d="M467.8,50 v26"/>
+<path class="tok" d="M470.2,46 v30"/>
+<path class="tbad" d="M472.6,50 v26"/>
+<path class="tbad" d="M475.0,50 v26"/>
+<path class="tbad" d="M477.4,50 v26"/>
+<path class="tbad" d="M479.8,50 v26"/>
+<path class="tok" d="M482.2,46 v30"/>
+<path class="tbad" d="M484.6,50 v26"/>
+<path class="tok" d="M487.0,46 v30"/>
+<path class="tok" d="M489.4,46 v30"/>
+<path class="tbad" d="M491.8,50 v26"/>
+<path class="tbad" d="M494.1,50 v26"/>
+<path class="tok" d="M496.5,46 v30"/>
+<path class="tok" d="M498.9,46 v30"/>
+<path class="tbad" d="M501.3,50 v26"/>
+<path class="tok" d="M503.7,46 v30"/>
+<path class="tok" d="M506.1,46 v30"/>
+<path class="tok" d="M508.5,46 v30"/>
+<path class="tok" d="M510.9,46 v30"/>
+<path class="tbad" d="M513.3,50 v26"/>
+<path class="tbad" d="M515.7,50 v26"/>
+<path class="tok" d="M518.1,46 v30"/>
+<path class="tbad" d="M520.4,50 v26"/>
+<rect class="pause" x="521.8" y="40" width="26.3" height="44"/>
+<text x="534.986" y="58" class="c xs">2</text>
+<text x="534.986" y="69" class="c xs" style="font-size:7.5px">breaths</text>
+<rect class="run" x="548.1" y="40" width="35.9" height="44" rx="2"/>
+<path class="tok" d="M549.1,46 v30"/>
+<path class="tbad" d="M551.5,50 v26"/>
+<path class="tbad" d="M553.9,50 v26"/>
+<path class="tok" d="M556.3,46 v30"/>
+<path class="tok" d="M558.7,46 v30"/>
+<path class="tbad" d="M561.1,50 v26"/>
+<path class="tok" d="M563.5,46 v30"/>
+<path class="tbad" d="M565.9,50 v26"/>
+<path class="tok" d="M568.3,46 v30"/>
+<path class="tok" d="M570.7,46 v30"/>
+<path class="tok" d="M573.0,46 v30"/>
+<path class="tok" d="M575.4,46 v30"/>
+<path class="tbad" d="M577.8,50 v26"/>
+<path class="tok" d="M580.2,46 v30"/>
+<path class="tbad" d="M582.6,50 v26"/>
+<text x="14" y="58" class="xs">session</text>
+<text x="14" y="69" class="xs">timeline</text>
+<rect class="run" x="46" y="116" width="16" height="10" rx="2"/>
+<text x="67" y="125" class="xs">compressing (gaps &lt; 2 s)</text>
+<rect class="pause" x="196" y="116" width="16" height="10"/>
+<text x="217" y="125" class="xs">not compressing (gap &#8805; 2 s)</text>
+<path class="tok" d="M376,116 v10"/>
+<text x="382" y="125" class="xs">correct</text>
+<path class="tbad" d="M426,116 v10"/>
+<text x="432" y="125" class="xs">incorrect compression</text>
+<rect class="hl" x="46" y="134" width="538" height="24" rx="4"/>
+<text x="315" y="150" class="c s t">CCF = 90 s compressing &#247; 120 s = 75% &#8594; meets the 60% minimum, below the 80% target</text>
+<text x="14" y="182" class="t">(b) Fatigue check: first third compared with the last third of the same session</text>
+<rect class="ok" x="60" y="192" width="171.333" height="74" rx="4"/>
+<text x="145.667" y="208" class="c t">First third (0&#8211;40 s)</text>
+<text x="68" y="227" class="xs">correct</text>
+<rect x="138.0" y="218" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="138.0" y="218" width="47.2" height="10" fill="#2f7a4b"/>
+<text x="223.333" y="227" class="e xs t">92%</text>
+<text x="68" y="243" class="xs">elbows locked</text>
+<rect x="138.0" y="234" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="138.0" y="234" width="48.8" height="10" fill="#2f7a4b"/>
+<text x="223.333" y="243" class="e xs t">95%</text>
+<text x="68" y="259" class="xs">average rate</text>
+<text x="223.333" y="259" class="e xs t">112 BPM</text>
+<rect class="nt" x="235.333" y="192" width="171.333" height="74" rx="4"/>
+<text x="321" y="208" class="c t">Middle third (40&#8211;80 s)</text>
+<text x="243.333" y="227" class="xs">correct</text>
+<rect x="313.33333333333337" y="218" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="313.33333333333337" y="218" width="43.1" height="10" fill="#b8862a"/>
+<text x="398.667" y="227" class="e xs t">84%</text>
+<text x="243.333" y="243" class="xs">elbows locked</text>
+<rect x="313.33333333333337" y="234" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="313.33333333333337" y="234" width="45.2" height="10" fill="#2f7a4b"/>
+<text x="398.667" y="243" class="e xs t">88%</text>
+<text x="243.333" y="259" class="xs">average rate</text>
+<text x="398.667" y="259" class="e xs t">108 BPM</text>
+<rect class="bad" x="410.667" y="192" width="171.333" height="74" rx="4"/>
+<text x="496.333" y="208" class="c t">Last third (80&#8211;120 s)</text>
+<text x="418.667" y="227" class="xs">correct</text>
+<rect x="488.6666666666667" y="218" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="488.6666666666667" y="218" width="35.9" height="10" fill="#a81638"/>
+<text x="574" y="227" class="e xs t">70%</text>
+<text x="418.667" y="243" class="xs">elbows locked</text>
+<rect x="488.6666666666667" y="234" width="51.33333333333334" height="10" fill="#fff" stroke="#bbb" stroke-width="0.6"/>
+<rect x="488.6666666666667" y="234" width="39.0" height="10" fill="#a81638"/>
+<text x="574" y="243" class="e xs t">76%</text>
+<text x="418.667" y="259" class="xs">average rate</text>
+<text x="574" y="259" class="e xs t">101 BPM</text>
+<rect class="cf" x="46" y="274" width="538" height="50" rx="4"/>
+<text x="56" y="290" class="xs t">Change from first to last third:</text>
+<text x="210" y="290" class="xs">correct &#8722;22 points (limit 10) &#183; elbows locked &#8722;19 points (limit 15) &#183; rate &#8722;11 BPM (limit 10)</text>
+<text x="56" y="306" class="xs">Any one of the three limits reached &#8594;</text>
+<text x="232" y="306" class="xs badt">&#8220;Signs of fatigue&#8221;</text>
+<text x="318" y="306" class="xs">shown in the summary, Session History and Analytics.</text>
+<text x="56" y="318" class="xs i">Needs at least 30 compressions over at least 45 s; the server recomputes it from the stored compressions.</text>
+</svg>
+<figcaption>Figure 12. Compression fraction and the fatigue check on one illustrative session</figcaption>
+</figure>
 
 <h3>3.6.6 Knowledge Quiz, Competency Record and Practice Assignments</h3>
 <p><strong>Knowledge quiz.</strong> The CPR Quiz has 18 multiple-choice questions, each with four choices, on adult basic life support as described in Section 2.1.1. It covers scene safety, recognizing cardiac arrest, calling 911, hand position, rate, depth, recoil, technique, breaths, hands-only CPR, interruptions, the AED, team CPR, children and when to stop. The questions and their choices are shuffled at every attempt, and the correct answers stay on the server until the quiz is submitted. The score is the percentage of correct answers, and 80% or more passes. After submitting, the trainee sees every answer with an explanation and can take the quiz again. For trainers, the system shows each trainee's first, latest and best score, and the average first attempt (pre-test) and latest attempt (post-test). For each question it shows the share of attempts answered correctly and the wrong answer chosen most often (item analysis). The attempts can be downloaded as CSV, with one row per attempt and a column per question marking it correct or not.</p>
@@ -920,7 +1309,82 @@
   <li>a trainer observation for that session confirming that depth, recoil and hand position were adequate;</li>
   <li>a quiz score of at least 80%. This is not required for trainees without a sign-in account, who cannot take the quiz.</li>
 </ol>
-<p>The most recent session that meets the first three requirements is taken as the assessment. The record stays valid for the refresher period (180 days by default, set by the administrator), counted from the oldest of the dates on which the requirements were met. In the last 30 days it is shown as &ldquo;refresher due soon&rdquo;, and after it ends as &ldquo;refresher due&rdquo;. The status, with a checklist of what is still needed, appears on the trainee's progress page, in the trainee's profile, in the trainee list and on the dashboard. It is a record of the program's own assessment, not a CPR certification.</p>
+<p>The most recent session that meets the first three requirements is taken as the assessment. The record stays valid for the refresher period (180 days by default, set by the administrator), counted from the oldest of the dates on which the requirements were met. In the last 30 days it is shown as &ldquo;refresher due soon&rdquo;, and after it ends as &ldquo;refresher due&rdquo;. The status, with a checklist of what is still needed, appears on the trainee's progress page, in the trainee's profile, in the trainee list and on the dashboard. It is a record of the program's own assessment, not a CPR certification. Figure 13 shows the requirements and how the status changes over time.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 600 216" role="img" aria-label="Competency record">
+<text x="14" y="16" class="t">(a) The four requirements</text>
+<rect class="b" x="14" y="26" width="226" height="32" rx="4"/>
+<rect x="22" y="35" width="14" height="14" rx="2" fill="#fff" stroke="#2f7a4b" stroke-width="1.4"/>
+<path d="M25,42 l3,4 l6,-8" fill="none" stroke="#2f7a4b" stroke-width="1.8"/>
+<text x="44" y="40" class="s t">1. Skills</text>
+<text x="44" y="53" class="xs">actual session in test mode, Pass</text>
+<path class="ln" d="M240,42 H258 V96"/>
+<rect class="b" x="14" y="66" width="226" height="32" rx="4"/>
+<rect x="22" y="75" width="14" height="14" rx="2" fill="#fff" stroke="#2f7a4b" stroke-width="1.4"/>
+<path d="M25,82 l3,4 l6,-8" fill="none" stroke="#2f7a4b" stroke-width="1.8"/>
+<text x="44" y="80" class="s t">2. Few pauses</text>
+<text x="44" y="93" class="xs">CCF &#8805; 60% in that session</text>
+<path class="ln" d="M240,82 H258 V96"/>
+<rect class="b" x="14" y="106" width="226" height="32" rx="4"/>
+<rect x="22" y="115" width="14" height="14" rx="2" fill="#fff" stroke="#2f7a4b" stroke-width="1.4"/>
+<path d="M25,122 l3,4 l6,-8" fill="none" stroke="#2f7a4b" stroke-width="1.8"/>
+<text x="44" y="120" class="s t">3. Trainer check</text>
+<text x="44" y="133" class="xs">depth, recoil, hand position adequate</text>
+<path class="ln" d="M240,122 H258 V96"/>
+<rect class="b" x="14" y="146" width="226" height="32" rx="4"/>
+<rect x="22" y="155" width="14" height="14" rx="2" fill="#fff" stroke="#2f7a4b" stroke-width="1.4"/>
+<path d="M25,162 l3,4 l6,-8" fill="none" stroke="#2f7a4b" stroke-width="1.8"/>
+<text x="44" y="160" class="s t">4. Knowledge</text>
+<text x="44" y="173" class="xs">CPR Quiz score &#8805; 80%</text>
+<path class="ln" d="M240,162 H258 V96"/>
+<text x="14" y="196" class="xs i">Requirements 1&#8211;3 come from the same (most recent) assessment session.</text>
+<text x="14" y="208" class="xs i">Requirement 4 is skipped for trainees without a sign-in account.</text>
+<path class="a" d="M258,96 H280"/>
+<rect class="ok" x="282" y="74" width="80" height="44" rx="22"/>
+<text x="322" y="93" class="c xs">all 4 met</text>
+<text x="322" y="107" class="c s okt">Competent</text>
+<text x="380" y="16" class="t">(b) Status over time</text>
+<text x="380" y="34" class="xs">Before all four are met:</text>
+<rect class="nt" x="380" y="40" width="98" height="22" rx="11"/>
+<text x="429" y="55" class="c xs">Not started</text>
+<path class="a" d="M478,51 H490"/>
+<rect class="hl" x="492" y="40" width="98" height="22" rx="11"/>
+<text x="541" y="55" class="c xs">In training</text>
+<text x="380" y="82" class="xs">After the last requirement is met:</text>
+<rect class="ok" x="380.0" y="92" width="131.2" height="26"/>
+<rect class="soon" x="511.2" y="92" width="26.2" height="26"/>
+<rect class="bad" x="537.5" y="92" width="52.5" height="26"/>
+<text x="445.625" y="109" class="c xs okt">Competent</text>
+<text x="524.375" y="104" class="c xs" style="font-size:8px">due</text>
+<text x="524.375" y="113" class="c xs" style="font-size:8px">soon</text>
+<text x="563.75" y="109" class="c xs badt" style="font-size:8.5px">refresher due</text>
+<path class="ax" d="M380,124 H590"/>
+<path class="ax" d="M380.0,124 v4"/>
+<text x="380" y="138" class="c xs">0</text>
+<path class="ax" d="M406.2,124 v4"/>
+<text x="406.25" y="138" class="c xs">30</text>
+<path class="ax" d="M432.5,124 v4"/>
+<text x="432.5" y="138" class="c xs">60</text>
+<path class="ax" d="M458.8,124 v4"/>
+<text x="458.75" y="138" class="c xs">90</text>
+<path class="ax" d="M485.0,124 v4"/>
+<text x="485" y="138" class="c xs">120</text>
+<path class="ax" d="M511.2,124 v4"/>
+<text x="511.25" y="138" class="c xs">150</text>
+<path class="ax" d="M537.5,124 v4"/>
+<text x="537.5" y="138" class="c xs">180</text>
+<path class="ax" d="M563.8,124 v4"/>
+<text x="563.75" y="138" class="c xs">210</text>
+<path class="ax" d="M590.0,124 v4"/>
+<text x="590" y="138" class="c xs">240</text>
+<text x="485" y="150" class="c xs i">days from the oldest requirement date</text>
+<text x="380" y="170" class="xs">Valid for 180 days (set by the administrator).</text>
+<text x="380" y="183" class="xs">The last 30 days show &#8220;refresher due soon&#8221;.</text>
+<text x="380" y="196" class="xs">A new assessment restarts the period.</text>
+<text x="380" y="208" class="xs i">A program record, not a CPR certification.</text>
+</svg>
+<figcaption>Figure 13. Competency record: the four requirements and how the status changes over time</figcaption>
+</figure>
 <p><strong>Practice assignments.</strong> A trainer can assign practice to a trainee, either from scratch or from one of the trainee's coaching tips. An assignment has a title, the number of sessions needed, an optional minimum accuracy, an optional due date and a note. It also states which sessions count:</p>
 <ul>
   <li>any session;</li>
@@ -958,91 +1422,216 @@
   <tr><td>announcements</td><td>announcement_id, title, body, audience (all, trainees or staff), pinned, expires_at, created_by, created_at</td></tr>
   <tr><td>audit_log</td><td>log_id, created_at, user_id, username, action, target, details: the activity log (the latest 20,000 entries are kept)</td></tr>
 </table>
-<p>Figure 12 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete.</p>
+<p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 366" role="img" aria-label="Entity relationship diagram">
-  <!-- users -->
-  <rect class="eh" x="10" y="10" width="170" height="20"/>
-  <text x="95" y="24" class="c w">users</text>
-  <rect class="b" x="10" y="30" width="170" height="118"/>
-  <text x="18" y="42" class="s">user_id</text><text x="172" y="42" class="k e">PK</text>
-  <text x="18" y="58" class="s">username (unique)</text>
-  <text x="18" y="74" class="s">password_hash (bcrypt)</text>
-  <text x="18" y="90" class="s">role</text>
-  <text x="18" y="106" class="s">trainee_id</text><text x="172" y="106" class="k e">FK</text>
-  <text x="18" y="122" class="s">must_change_password</text>
-  <text x="18" y="138" class="s">token_version</text>
-  <!-- trainees -->
-  <rect class="eh" x="215" y="10" width="170" height="20"/>
-  <text x="300" y="24" class="c w">trainees</text>
-  <rect class="b" x="215" y="30" width="170" height="118"/>
-  <text x="223" y="42" class="s">trainee_id</text><text x="377" y="42" class="k e">PK</text>
-  <text x="223" y="58" class="s">full_name</text>
-  <text x="223" y="74" class="s">organization</text>
-  <text x="223" y="90" class="s">notes</text>
-  <text x="223" y="106" class="s">consent_given</text>
-  <text x="223" y="122" class="s">is_active</text>
-  <text x="223" y="138" class="s">date_registered</text>
-  <!-- live_status -->
-  <rect class="eh" x="420" y="10" width="170" height="20"/>
-  <text x="505" y="24" class="c w">live_status</text>
-  <rect class="b" x="420" y="30" width="170" height="118"/>
-  <text x="428" y="42" class="s">id (always 1)</text><text x="582" y="42" class="k e">PK</text>
-  <text x="428" y="58" class="s">trainee_id</text><text x="582" y="58" class="k e">FK</text>
-  <text x="428" y="74" class="s">status</text>
-  <text x="428" y="90" class="s">accuracy_pct, bpm</text>
-  <text x="428" y="106" class="s">elbow_lock_pct</text>
-  <text x="428" y="122" class="s">compressions, elapsed_sec</text>
-  <text x="428" y="138" class="s">updated_at</text>
-  <!-- settings -->
-  <rect class="eh" x="10" y="190" width="170" height="20"/>
-  <text x="95" y="204" class="c w">settings</text>
-  <rect class="b" x="10" y="210" width="170" height="38"/>
-  <text x="18" y="222" class="s">key</text><text x="172" y="222" class="k e">PK</text>
-  <text x="18" y="238" class="s">value</text>
-  <text x="18" y="266" class="s i">calibration and session</text>
-  <text x="18" y="280" class="s i">parameters (not linked)</text>
-  <!-- sessions -->
-  <rect class="eh" x="215" y="190" width="170" height="20"/>
-  <text x="300" y="204" class="c w">sessions</text>
-  <rect class="b" x="215" y="210" width="170" height="150"/>
-  <text x="223" y="222" class="s">session_id</text><text x="377" y="222" class="k e">PK</text>
-  <text x="223" y="238" class="s">client_session_id</text>
-  <text x="223" y="254" class="s">trainee_id</text><text x="377" y="254" class="k e">FK</text>
-  <text x="223" y="270" class="s">date_time, duration_sec</text>
-  <text x="223" y="286" class="s">avg_bpm, elbow_lock_pct</text>
-  <text x="223" y="302" class="s">accuracy_pct</text>
-  <text x="223" y="318" class="s">counts (JSON)</text>
-  <text x="223" y="334" class="s">procedure_steps (JSON)</text>
-  <text x="223" y="350" class="s">result</text>
-  <!-- session_details -->
-  <rect class="eh" x="420" y="190" width="170" height="20"/>
-  <text x="505" y="204" class="c w">session_details</text>
-  <rect class="b" x="420" y="210" width="170" height="102"/>
-  <text x="428" y="222" class="s">detail_id</text><text x="582" y="222" class="k e">PK</text>
-  <text x="428" y="238" class="s">session_id</text><text x="582" y="238" class="k e">FK</text>
-  <text x="428" y="254" class="s">ts (milliseconds)</text>
-  <text x="428" y="270" class="s">bpm</text>
-  <text x="428" y="286" class="s">elbow_angle</text>
-  <text x="428" y="302" class="s">elbow_locked</text>
-  <!-- relationships -->
-  <path class="ln" d="M180,102 H197 V38 H215"/>
-  <text x="182" y="117" class="s">0..1</text>
-  <text x="207" y="34" class="s">1</text>
-  <path class="ln" d="M385,38 H402 V54 H420"/>
-  <text x="389" y="34" class="s">1</text>
-  <text x="400" y="66" class="s">0..1</text>
-  <path class="ln" d="M300,148 V190"/>
-  <text x="306" y="162" class="s">1</text>
-  <text x="306" y="185" class="s">N</text>
-  <path class="ln" d="M385,218 H402 V234 H420"/>
-  <text x="389" y="214" class="s">1</text>
-  <text x="408" y="248" class="s">N</text>
-  <text x="18" y="318" class="s"><tspan class="k">PK</tspan> primary key</text>
-  <text x="18" y="334" class="s"><tspan class="k">FK</tspan> foreign key</text>
-  <text x="18" y="350" class="s">1&#8211;N: one row to many rows</text>
+<svg class="dg" viewBox="0 0 600 531" role="img" aria-label="Entity relationship diagram">
+<rect class="nt" x="4" y="6" width="124" height="49"/>
+<rect class="eh" x="4" y="6" width="124" height="18"/>
+<text x="66" y="19" class="c w">settings</text>
+<text x="10" y="35" class="fld">key</text>
+<text x="122" y="35" class="e k">PK</text>
+<text x="10" y="47.5" class="fld">value</text>
+<rect class="b" x="160" y="6" width="124" height="124"/>
+<rect class="eh" x="160" y="6" width="124" height="18"/>
+<text x="222" y="19" class="c w">live_status</text>
+<text x="166" y="35" class="fld">id (always 1)</text>
+<text x="278" y="35" class="e k">PK</text>
+<text x="166" y="47.5" class="fld">trainee_id</text>
+<text x="278" y="47.5" class="e k">FK</text>
+<text x="166" y="60" class="fld">status</text>
+<text x="166" y="72.5" class="fld">accuracy_pct, bpm</text>
+<text x="166" y="85" class="fld">elbow_lock_pct</text>
+<text x="166" y="97.5" class="fld">compressions</text>
+<text x="166" y="110" class="fld">elapsed_sec</text>
+<text x="166" y="122.5" class="fld">updated_at</text>
+<rect class="nt" x="316" y="6" width="124" height="124"/>
+<rect class="eh" x="316" y="6" width="124" height="18"/>
+<text x="378" y="19" class="c w">announcements</text>
+<text x="322" y="35" class="fld">announcement_id</text>
+<text x="434" y="35" class="e k">PK</text>
+<text x="322" y="47.5" class="fld">title</text>
+<text x="322" y="60" class="fld">body</text>
+<text x="322" y="72.5" class="fld">audience</text>
+<text x="322" y="85" class="fld">pinned</text>
+<text x="322" y="97.5" class="fld">expires_at</text>
+<text x="322" y="110" class="fld">created_by</text>
+<text x="322" y="122.5" class="fld">created_at</text>
+<rect class="nt" x="472" y="6" width="124" height="111.5"/>
+<rect class="eh" x="472" y="6" width="124" height="18"/>
+<text x="534" y="19" class="c w">audit_log</text>
+<text x="478" y="35" class="fld">log_id</text>
+<text x="590" y="35" class="e k">PK</text>
+<text x="478" y="47.5" class="fld">created_at</text>
+<text x="478" y="60" class="fld">user_id (no FK)</text>
+<text x="478" y="72.5" class="fld">username</text>
+<text x="478" y="85" class="fld">action</text>
+<text x="478" y="97.5" class="fld">target</text>
+<text x="478" y="110" class="fld">details</text>
+<rect class="b" x="4" y="164.0" width="124" height="136.5"/>
+<rect class="eh" x="4" y="164.0" width="124" height="18"/>
+<text x="66" y="177" class="c w">users</text>
+<text x="10" y="193" class="fld">user_id</text>
+<text x="122" y="193" class="e k">PK</text>
+<text x="10" y="205.5" class="fld">username (unique)</text>
+<text x="10" y="218" class="fld">password_hash (bcrypt)</text>
+<text x="10" y="230.5" class="fld">role</text>
+<text x="10" y="243" class="fld">trainee_id</text>
+<text x="122" y="243" class="e k">FK</text>
+<text x="10" y="255.5" class="fld">is_active</text>
+<text x="10" y="268" class="fld">must_change_password</text>
+<text x="10" y="280.5" class="fld">token_version</text>
+<text x="10" y="293" class="fld">created_at</text>
+<rect class="b" x="160" y="164.0" width="124" height="124"/>
+<rect class="eh" x="160" y="164.0" width="124" height="18"/>
+<text x="222" y="177" class="c w">trainees</text>
+<text x="166" y="193" class="fld">trainee_id</text>
+<text x="278" y="193" class="e k">PK</text>
+<text x="166" y="205.5" class="fld">full_name</text>
+<text x="166" y="218" class="fld">organization</text>
+<text x="166" y="230.5" class="fld">notes</text>
+<text x="166" y="243" class="fld">consent_given</text>
+<text x="166" y="255.5" class="fld">is_active</text>
+<text x="166" y="268" class="fld">weekly_goal</text>
+<text x="166" y="280.5" class="fld">date_registered</text>
+<rect class="b" x="316" y="164.0" width="124" height="161.5"/>
+<rect class="eh" x="316" y="164.0" width="124" height="18"/>
+<text x="378" y="177" class="c w">sessions</text>
+<text x="322" y="193" class="fld">session_id</text>
+<text x="434" y="193" class="e k">PK</text>
+<text x="322" y="205.5" class="fld">client_session_id</text>
+<text x="322" y="218" class="fld">trainee_id</text>
+<text x="434" y="218" class="e k">FK</text>
+<text x="322" y="230.5" class="fld">date_time, duration_sec</text>
+<text x="322" y="243" class="fld">total_compressions</text>
+<text x="322" y="255.5" class="fld">avg_bpm, elbow_lock_pct</text>
+<text x="322" y="268" class="fld">accuracy_pct</text>
+<text x="322" y="280.5" class="fld">counts (JSON)</text>
+<text x="322" y="293" class="fld">procedure_steps (JSON)</text>
+<text x="322" y="305.5" class="fld">observation (JSON)</text>
+<text x="322" y="318" class="fld">result</text>
+<rect class="b" x="472" y="164.0" width="124" height="99"/>
+<rect class="eh" x="472" y="164.0" width="124" height="18"/>
+<text x="534" y="177" class="c w">session_details</text>
+<text x="478" y="193" class="fld">detail_id</text>
+<text x="590" y="193" class="e k">PK</text>
+<text x="478" y="205.5" class="fld">session_id</text>
+<text x="590" y="205.5" class="e k">FK</text>
+<text x="478" y="218" class="fld">ts (milliseconds)</text>
+<text x="478" y="230.5" class="fld">bpm</text>
+<text x="478" y="243" class="fld">elbow_angle</text>
+<text x="478" y="255.5" class="fld">elbow_locked</text>
+<rect class="b" x="4" y="365.5" width="124" height="99"/>
+<rect class="eh" x="4" y="365.5" width="124" height="18"/>
+<text x="66" y="378.5" class="c w">survey_responses</text>
+<text x="10" y="394.5" class="fld">response_id</text>
+<text x="122" y="394.5" class="e k">PK</text>
+<text x="10" y="407" class="fld">user_id</text>
+<text x="122" y="407" class="e k">FK</text>
+<text x="10" y="419.5" class="fld">respondent_group</text>
+<text x="10" y="432" class="fld">answers (JSON)</text>
+<text x="10" y="444.5" class="fld">comment</text>
+<text x="10" y="457" class="fld">created_at, updated_at</text>
+<rect class="b" x="160" y="365.5" width="124" height="111.5"/>
+<rect class="eh" x="160" y="365.5" width="124" height="18"/>
+<text x="222" y="378.5" class="c w">quiz_attempts</text>
+<text x="166" y="394.5" class="fld">attempt_id</text>
+<text x="278" y="394.5" class="e k">PK</text>
+<text x="166" y="407" class="fld">user_id</text>
+<text x="278" y="407" class="e k">FK</text>
+<text x="166" y="419.5" class="fld">trainee_id</text>
+<text x="278" y="419.5" class="e k">FK</text>
+<text x="166" y="432" class="fld">score_pct</text>
+<text x="166" y="444.5" class="fld">correct, total</text>
+<text x="166" y="457" class="fld">answers (JSON)</text>
+<text x="166" y="469.5" class="fld">created_at</text>
+<rect class="b" x="316" y="365.5" width="124" height="124"/>
+<rect class="eh" x="316" y="365.5" width="124" height="18"/>
+<text x="378" y="378.5" class="c w">assignments</text>
+<text x="322" y="394.5" class="fld">assignment_id</text>
+<text x="434" y="394.5" class="e k">PK</text>
+<text x="322" y="407" class="fld">trainee_id</text>
+<text x="434" y="407" class="e k">FK</text>
+<text x="322" y="419.5" class="fld">title, focus</text>
+<text x="322" y="432" class="fld">target_sessions</text>
+<text x="322" y="444.5" class="fld">target_accuracy</text>
+<text x="322" y="457" class="fld">due_date</text>
+<text x="322" y="469.5" class="fld">note, status</text>
+<text x="322" y="482" class="fld">created_by, created_at</text>
+<path class="ln" d="M128.0,239.0 L160.0,239.0"/>
+<path class="ln" d="M133.0,234.0 L133.0,244.0"/>
+<circle cx="141.0" cy="239.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M155.0,244.0 L155.0,234.0"/>
+<path class="ln" d="M151.0,244.0 L151.0,234.0"/>
+<path class="ln" d="M284.0,214.0 L316.0,214.0"/>
+<path class="ln" d="M289.0,209.0 L289.0,219.0"/>
+<path class="ln" d="M293.0,209.0 L293.0,219.0"/>
+<path class="ln" d="M306.0,214.0 L316.0,220.0"/>
+<path class="ln" d="M306.0,214.0 L316.0,208.0"/>
+<path class="ln" d="M306.0,214.0 L316.0,214.0"/>
+<circle cx="301.0" cy="214.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M440.0,201.5 L472.0,201.5"/>
+<path class="ln" d="M445.0,196.5 L445.0,206.5"/>
+<path class="ln" d="M449.0,196.5 L449.0,206.5"/>
+<path class="ln" d="M462.0,201.5 L472.0,207.5"/>
+<path class="ln" d="M462.0,201.5 L472.0,195.5"/>
+<path class="ln" d="M462.0,201.5 L472.0,201.5"/>
+<circle cx="457.0" cy="201.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M222.0,164.0 L222.0,130.0"/>
+<path class="ln" d="M217.0,159.0 L227.0,159.0"/>
+<circle cx="222.0" cy="151.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M227.0,135.0 L217.0,135.0"/>
+<circle cx="222.0" cy="143.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M44.0,300.5 L44.0,365.5"/>
+<path class="ln" d="M49.0,305.5 L39.0,305.5"/>
+<path class="ln" d="M49.0,309.5 L39.0,309.5"/>
+<path class="ln" d="M39.0,360.5 L49.0,360.5"/>
+<circle cx="44.0" cy="352.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M108.0,300.5 L108.0,339.5 L194.0,339.5 L194.0,365.5"/>
+<path class="ln" d="M113.0,305.5 L103.0,305.5"/>
+<path class="ln" d="M113.0,309.5 L103.0,309.5"/>
+<path class="ln" d="M194.0,355.5 L188.0,365.5"/>
+<path class="ln" d="M194.0,355.5 L200.0,365.5"/>
+<path class="ln" d="M194.0,355.5 L194.0,365.5"/>
+<circle cx="194.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M248.0,288.0 L248.0,365.5"/>
+<path class="ln" d="M253.0,293.0 L243.0,293.0"/>
+<circle cx="248.0" cy="301.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M248.0,355.5 L242.0,365.5"/>
+<path class="ln" d="M248.0,355.5 L254.0,365.5"/>
+<path class="ln" d="M248.0,355.5 L248.0,365.5"/>
+<circle cx="248.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M272.0,288.0 L272.0,349.5 L356.0,349.5 L356.0,365.5"/>
+<path class="ln" d="M277.0,293.0 L267.0,293.0"/>
+<path class="ln" d="M277.0,297.0 L267.0,297.0"/>
+<path class="ln" d="M356.0,355.5 L350.0,365.5"/>
+<path class="ln" d="M356.0,355.5 L362.0,365.5"/>
+<path class="ln" d="M356.0,355.5 L356.0,365.5"/>
+<circle cx="356.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<rect class="cf" x="472" y="365.5" width="124" height="160" rx="3"/>
+<text x="480" y="381.5" class="t">Legend</text>
+<text x="480" y="395.5" class="xs"><tspan class="k">PK</tspan> primary key</text>
+<text x="480" y="407.5" class="xs"><tspan class="k">FK</tspan> foreign key</text>
+<path class="ln" d="M480,423.5 H512"/>
+<path class="ln" d="M507.0,428.5 L507.0,418.5"/>
+<path class="ln" d="M503.0,428.5 L503.0,418.5"/>
+<text x="520" y="427.5" class="xs">exactly one</text>
+<path class="ln" d="M480,440.5 H512"/>
+<path class="ln" d="M507.0,445.5 L507.0,435.5"/>
+<circle cx="499.0" cy="440.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="520" y="444.5" class="xs">zero or one</text>
+<path class="ln" d="M480,457.5 H512"/>
+<path class="ln" d="M502.0,457.5 L512.0,463.5"/>
+<path class="ln" d="M502.0,457.5 L512.0,451.5"/>
+<path class="ln" d="M502.0,457.5 L512.0,457.5"/>
+<circle cx="497.0" cy="457.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="520" y="461.5" class="xs">zero or many</text>
+<rect class="nt" x="480" y="471.5" width="12" height="9"/>
+<text x="498" y="479.5" class="xs">not linked</text>
+<text x="480" y="495.5" class="xs i">Deleting a trainee or</text>
+<text x="480" y="506.5" class="xs i">account also deletes</text>
+<text x="480" y="517.5" class="xs i">its linked rows.</text>
 </svg>
-<figcaption>Figure 12. Entity relationship diagram of the main tables of the L.I.F.E. database</figcaption>
+<figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 11 tables)</figcaption>
 </figure>
 
 <h2>3.8 Data Gathering Procedure and Participants</h2>
@@ -1083,45 +1672,76 @@
   <li>Knowledge: the mean and standard deviation of the first (pre-test) and latest (post-test) quiz scores; a paired t-test of the difference for participants who took the quiz more than once (significance level 0.05); and the difficulty index of each question (the share of attempts answered correctly).</li>
   <li>Competency: the number and percentage of participants in each competency status.</li>
 </ul>
-<p>The project's evaluation script (scripts/evaluate.mjs) computes the accuracy, detection, BPM, procedure, performance and questionnaire measures. It takes the accuracy measures from the per-compression data export and the observer's label sheet, procedure adherence and performance from the sessions export, and the questionnaire results from a spreadsheet of responses with one row per respondent. The system itself computes the compression fraction, fatigue, quiz and competency figures from the recorded data. They are shown on the Analytics page, the quiz results page and the class report, each of which can be downloaded (PDF or CSV). The paired t-test of the quiz scores is computed from the quiz results CSV. Figure 13 shows how the collected data flows into the results reported in Chapter 4.</p>
+<p>The project's evaluation script (scripts/evaluate.mjs) computes the accuracy, detection, BPM, procedure, performance and questionnaire measures. It takes the accuracy measures from the per-compression data export and the observer's label sheet, procedure adherence and performance from the sessions export, and the questionnaire results from a spreadsheet of responses with one row per respondent. The system itself computes the compression fraction, fatigue, quiz and competency figures from the recorded data. They are shown on the Analytics page, the quiz results page and the class report, each of which can be downloaded (PDF or CSV). The paired t-test of the quiz scores is computed from the quiz results CSV. Figure 15 shows how the collected data flows into the results reported in Chapter 4.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 222" role="img" aria-label="Evaluation data flow">
-  <text x="105" y="14" class="c t">Collected during testing</text>
-  <text x="300" y="14" class="c t">Analysis</text>
-  <text x="495" y="14" class="c t">Reported in Chapter 4</text>
-  <rect class="b" x="10" y="26" width="190" height="28" rx="4"/>
-  <text x="105" y="44" class="c s">Per-compression CSV</text>
-  <rect class="b" x="10" y="60" width="190" height="28" rx="4"/>
-  <text x="105" y="78" class="c s">Observer labels, reference BPM</text>
-  <rect class="b" x="10" y="104" width="190" height="28" rx="4"/>
-  <text x="105" y="122" class="c s">Sessions CSV (each session)</text>
-  <rect class="b" x="10" y="148" width="190" height="40" rx="4"/>
-  <text x="105" y="164" class="c s">Questionnaire responses</text>
-  <text x="105" y="179" class="c s">24 items, Likert 1&#8211;5</text>
-  <rect class="hl" x="240" y="60" width="120" height="92" rx="4"/>
-  <text x="300" y="96" class="c t">scripts/</text>
-  <text x="300" y="112" class="c t">evaluate.mjs</text>
-  <text x="300" y="132" class="c s i">runs offline</text>
-  <path class="a" d="M200,40 L238,82"/>
-  <path class="a" d="M200,74 L238,92"/>
-  <path class="a" d="M200,118 L238,110"/>
-  <path class="a" d="M200,168 L238,136"/>
-  <rect class="ok" x="400" y="26" width="190" height="62" rx="4"/>
-  <text x="495" y="44" class="c t">Detection accuracy</text>
-  <text x="495" y="60" class="c s">confusion matrix, precision,</text>
-  <text x="495" y="75" class="c s">recall, F1; BPM MAE, RMSE, r</text>
-  <rect class="ok" x="400" y="100" width="190" height="36" rx="4"/>
-  <text x="495" y="115" class="c s">Procedure adherence,</text>
-  <text x="495" y="129" class="c s">frame rate, inference time</text>
-  <rect class="ok" x="400" y="148" width="190" height="40" rx="4"/>
-  <text x="495" y="164" class="c t">ISO/IEC 25010 ratings</text>
-  <text x="495" y="179" class="c s">weighted mean, SD, by group</text>
-  <path class="a" d="M360,90 L398,58"/>
-  <path class="a" d="M360,106 L398,118"/>
-  <path class="a" d="M360,128 L398,166"/>
-  <text x="300" y="212" class="c s i">Self-practice sessions are left out of the analysis unless the script is told to include them.</text>
+<svg class="dg" viewBox="0 0 600 296" role="img" aria-label="Evaluation data flow">
+<text x="100" y="14" class="c t">Collected during testing</text>
+<text x="300" y="14" class="c t">Analysis</text>
+<text x="500" y="14" class="c t">Reported in Chapter 4</text>
+<rect class="b" x="8" y="26" width="184" height="34" rx="4"/>
+<text x="100" y="40" class="c s t">Per-compression CSV</text>
+<text x="100" y="53" class="c xs">time, BPM, elbow angle, locked</text>
+<rect class="b" x="8" y="66" width="184" height="34" rx="4"/>
+<text x="100" y="80" class="c s t">Observer label sheet</text>
+<text x="100" y="93" class="c xs">locked / bent, reference BPM</text>
+<rect class="b" x="8" y="106" width="184" height="34" rx="4"/>
+<text x="100" y="120" class="c s t">Sessions CSV</text>
+<text x="100" y="133" class="c xs">procedure items, FPS, latency</text>
+<rect class="b" x="8" y="146" width="184" height="34" rx="4"/>
+<text x="100" y="160" class="c s t">Questionnaire responses</text>
+<text x="100" y="173" class="c xs">24 items, Likert 1&#8211;5</text>
+<rect class="b" x="8" y="196" width="184" height="34" rx="4"/>
+<text x="100" y="210" class="c s t">Quiz results CSV</text>
+<text x="100" y="223" class="c xs">one row per attempt, Q1&#8211;Q18</text>
+<rect class="b" x="8" y="236" width="184" height="34" rx="4"/>
+<text x="100" y="250" class="c s t">Session records (database)</text>
+<text x="100" y="263" class="c xs">compressions, observations</text>
+<rect class="hl" x="222" y="46" width="156" height="120" rx="4"/>
+<text x="300" y="66" class="c t">scripts/evaluate.mjs</text>
+<text x="300" y="80" class="c xs i">runs offline</text>
+<text x="300" y="98" class="c xs">matches each detection with</text>
+<text x="300" y="110" class="c xs">the observer&#8217;s label, then</text>
+<text x="300" y="122" class="c xs">computes accuracy, BPM error,</text>
+<text x="300" y="134" class="c xs">procedure, performance and</text>
+<text x="300" y="146" class="c xs">questionnaire statistics</text>
+<rect class="b" x="222" y="192" width="156" height="34" rx="4"/>
+<text x="300" y="206" class="c s t">Paired t-test</text>
+<text x="300" y="219" class="c xs">first vs latest quiz score</text>
+<rect class="b" x="222" y="236" width="156" height="34" rx="4"/>
+<text x="300" y="250" class="c s t">L.I.F.E. server</text>
+<text x="300" y="263" class="c xs">Analytics, quiz results, class report</text>
+<rect class="ok" x="408" y="26" width="184" height="34" rx="4"/>
+<text x="500" y="40" class="c s t">Detection accuracy</text>
+<text x="500" y="53" class="c xs">confusion matrix, precision, recall, F1</text>
+<rect class="ok" x="408" y="66" width="184" height="34" rx="4"/>
+<text x="500" y="80" class="c s t">Cadence accuracy</text>
+<text x="500" y="93" class="c xs">BPM MAE, RMSE, Pearson r, t-test</text>
+<rect class="ok" x="408" y="106" width="184" height="34" rx="4"/>
+<text x="500" y="120" class="c s t">Procedure and performance</text>
+<text x="500" y="133" class="c xs">adherence, frame rate, inference time</text>
+<rect class="ok" x="408" y="146" width="184" height="34" rx="4"/>
+<text x="500" y="160" class="c s t">ISO/IEC 25010 ratings</text>
+<text x="500" y="173" class="c xs">weighted mean, SD, by group</text>
+<rect class="ok" x="408" y="196" width="184" height="34" rx="4"/>
+<text x="500" y="210" class="c s t">Knowledge gain</text>
+<text x="500" y="223" class="c xs">pre/post means, item difficulty</text>
+<rect class="ok" x="408" y="236" width="184" height="34" rx="4"/>
+<text x="500" y="250" class="c s t">Training outcomes</text>
+<text x="500" y="263" class="c xs">CCF, fatigue, competency, practice vs actual</text>
+<path class="a" d="M192,43 L220,76"/>
+<path class="a" d="M192,83 L220,96"/>
+<path class="a" d="M192,123 L220,116"/>
+<path class="a" d="M192,163 L220,136"/>
+<path class="a" d="M378,76 L406,43"/>
+<path class="a" d="M378,96 L406,83"/>
+<path class="a" d="M378,116 L406,123"/>
+<path class="a" d="M378,136 L406,163"/>
+<path class="a" d="M192,213 H220"/><path class="a" d="M378,213 H406"/>
+<path class="a" d="M192,253 H220"/><path class="a" d="M378,253 H406"/>
+<path class="ad" d="M300,226 V234"/>
+<text x="300" y="290" class="c xs i">Self-practice sessions are left out of the accuracy analysis unless the script is told to include them.</text>
 </svg>
-<figcaption>Figure 13. From collected data to evaluation results</figcaption>
+<figcaption>Figure 15. From collected data to evaluation results</figcaption>
 </figure>
 
 <h2>3.11 Testing Plan</h2>
