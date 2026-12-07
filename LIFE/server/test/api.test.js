@@ -923,3 +923,38 @@ test('sessions CSV carries the Chapter 4 data and feeds the evaluation script', 
     assert.equal(summary.items.filter(item => item.missed).length, 2);
     assert.equal(summary.items.length, 9);
 });
+
+test('analytics compare self-practice with actual sessions; staff only; range validated', async () => {
+    const { id, token } = await traineeWithAccount('Analytics Pair', 'Stats Club');
+    const offset = new Date().getTimezoneOffset();
+    const analytics = days => api('GET', `/api/stats/analytics?days=${days}&tz_offset_min=${offset}`, { token: adminToken });
+
+    const before = (await analytics('7')).json;
+    // Practice (trainee, default), actual recorded by the trainee, and a trainer-run session.
+    assert.equal((await api('POST', '/api/sessions', { token, body: sessionBody(id, 60) })).status, 201);
+    assert.equal((await api('POST', '/api/sessions', { token, body: sessionBody(id, 90, { session_type: 'actual' }) })).status, 201);
+    assert.equal((await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, 100) })).status, 201);
+
+    const res = await analytics('7');
+    assert.equal(res.status, 200);
+    const data = res.json;
+    assert.equal(data.range_days, 7);
+    assert.equal(data.granularity, 'day');
+    assert.equal(data.trend.length, 7);
+    assert.equal(data.summary.practice.sessions, before.summary.practice.sessions + 1);
+    assert.equal(data.summary.actual.sessions, before.summary.actual.sessions + 2);
+    assert.equal(data.actual_breakdown.trainee_recorded, before.actual_breakdown.trainee_recorded + 1);
+    assert.equal(data.actual_breakdown.supervised, before.actual_breakdown.supervised + 1);
+
+    const row = data.trainees.find(t => t.trainee_id === id);
+    assert.deepEqual(
+        { p: row.practice_sessions, pa: row.practice_avg, a: row.actual_sessions, aa: row.actual_avg, gap: row.gap },
+        { p: 1, pa: 60, a: 2, aa: 95, gap: 35 },
+    );
+    assert.equal(data.weekdays.reduce((sum, d) => sum + d.practice + d.actual, 0), data.summary.practice.sessions + data.summary.actual.sessions);
+
+    assert.equal((await analytics('all')).json.range_days, 0);
+    assert.equal((await analytics('12')).status, 400);
+    assert.equal((await api('GET', '/api/stats/analytics', { token })).status, 403);
+    assert.equal((await api('GET', '/api/stats/analytics', { token: trainerToken })).status, 200);
+});

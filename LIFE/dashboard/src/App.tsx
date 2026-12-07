@@ -23,6 +23,7 @@ const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'));
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const CprGuidePage = lazy(() => import('./pages/CprGuidePage'));
 const MyProgressPage = lazy(() => import('./pages/MyProgressPage'));
 
@@ -140,6 +141,7 @@ const App = () => (
           </Route>
           <Route element={<StaffRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/trainees" element={<TraineesPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/reports" element={<ReportsPage />} />

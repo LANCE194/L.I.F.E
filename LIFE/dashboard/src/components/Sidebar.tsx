@@ -6,6 +6,7 @@ import type { ComponentType, SVGProps } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
+  BarChartIcon,
   CameraIcon,
   ChartIcon,
   DashboardIcon,
@@ -36,6 +37,7 @@ interface NavItem {
 export const NAVIGATION: { section: string; items: NavItem[] }[] = [
   { section: 'Overview', items: [
     { path: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
+    { path: '/analytics', label: 'Analytics', icon: BarChartIcon },
     { path: '/my-progress', label: 'My Progress', icon: ChartIcon, audience: 'trainee' },
     { path: '/live', label: 'Live Session', icon: CameraIcon, audience: 'all', traineeLabel: 'Practice', tag: 'AI' },
     { path: '/leaderboard', label: 'Leaderboard', icon: TrophyIcon, audience: 'all' },

@@ -17,7 +17,7 @@ import { LiveMonitor } from '../components/LiveMonitor';
 import { AccuracyBar, Banner, EmptyState, Kpi, Person, ResultBadge, SCOPE_DESCRIPTION, ScopeSwitch } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
-  ArrowRightIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, TrophyIcon, UsersIcon,
+  ArrowRightIcon, BarChartIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, TrophyIcon, UsersIcon,
 } from '../components/icons';
 import { accuracyClass, errorMessage, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
 import './DashboardPage.css';
@@ -114,7 +114,10 @@ export function DashboardPage() {
           <h2 className="section-title">Performance overview</h2>
           <p className="section-subtitle">Figures, trend and top 5 count {SCOPE_DESCRIPTION[scope]}.</p>
         </div>
-        <ScopeSwitch value={scope} onChange={setScope} />
+        <div className="section-bar-actions">
+          <Link to="/analytics" className="btn btn-ghost btn-sm"><BarChartIcon size={14} /> Practice vs actual analytics</Link>
+          <ScopeSwitch value={scope} onChange={setScope} />
+        </div>
       </div>
 
       {!data && !error && (

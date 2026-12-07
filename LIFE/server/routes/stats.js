@@ -11,6 +11,8 @@ import { parseSessionRow } from './sessions.js';
 import { requiredId, timezoneModifier } from '../lib/validate.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin } from '../middleware/roles.js';
+import { buildAnalytics } from '../lib/analytics.js';
+import { fail } from '../lib/validate.js';
 
 const router = express.Router();
 
@@ -100,10 +102,40 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
     });
 });
 
+const ANALYTICS_RANGES = new Set([7, 30, 90, 365]);
+const settingNumber = (key, fallback) => Number(prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback);
+
 /**
- * GET /api/stats/trainee/:id
- * Get statistics for a specific trainee
+ * GET /api/stats/analytics?days=7|30|90|365|all&tz_offset_min=
+ * Self-practice vs actual sessions (summary, trend, distributions, missed procedure items,
+ * per-trainee comparison). See server/lib/analytics.js.
  */
+router.get('/analytics', trainerOrAdmin, (req, res) => {
+    const raw = req.query.days ?? '30';
+    const days = raw === 'all' ? 0 : Number(raw);
+    if (days !== 0 && !ANALYTICS_RANGES.has(days)) fail('days must be one of: 7, 30, 90, 365, all');
+    // timezoneModifier validates tz_offset_min; the analytics need the plain number.
+    timezoneModifier(req.query);
+    const tzOffsetMin = Number(req.query.tz_offset_min) || 0;
+
+    // Coarse UTC bound in SQL (one extra day either side of the time zone); exact local days in JS.
+    const sessions = prepare(`
+        SELECT s.session_id, s.trainee_id, s.date_time, s.duration_sec, s.total_compressions, s.avg_bpm,
+               s.elbow_lock_pct, s.accuracy_pct, s.counts, s.procedure_steps, s.result,
+               t.full_name AS trainee_name, t.organization
+        FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id
+        WHERE ? = 0 OR s.date_time >= datetime('now', ?)
+    `).all(days, `-${days + 2} days`).map(parseSessionRow);
+
+    res.json(buildAnalytics(sessions, {
+        days,
+        tzOffsetMin,
+        passMark: settingNumber('pass_mark_pct', 80),
+        bpmMin: settingNumber('bpm_min', 100),
+        bpmMax: settingNumber('bpm_max', 120),
+    }));
+});
+
 /**
  * Totals and per-session progress for one trainee (shared with GET /api/me/progress).
  * Returns null when the trainee does not exist.

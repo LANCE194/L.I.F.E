@@ -9,6 +9,8 @@
   margin: 8px 0 16px;
 }
 
+.section-bar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 .section-title { font-size: 18px; font-weight: 750; color: var(--text); }
 .section-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
 

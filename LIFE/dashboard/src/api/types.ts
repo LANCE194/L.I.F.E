@@ -325,6 +325,91 @@ export interface DashboardResponse {
   accuracy_trend: AccuracyTrendPoint[];
 }
 
+// Analytics: self-practice vs actual sessions (GET /api/stats/analytics)
+export type AnalyticsRange = '7' | '30' | '90' | '365' | 'all';
+export type AnalyticsGroup = 'practice' | 'actual';
+
+export interface AnalyticsSummary {
+  sessions: number;
+  trainees: number;
+  total_compressions: number;
+  avg_accuracy: number | null;
+  best_accuracy: number | null;
+  pass_rate: number | null;
+  avg_bpm: number | null;
+  /** Sessions whose average rate was inside the target range, in %. */
+  rate_in_target_pct: number | null;
+  elbow_lock_pct: number | null;
+  avg_compressions: number | null;
+  avg_duration_sec: number | null;
+  /** Average procedure score (step-by-step checklist), sessions that tracked it. */
+  procedure_pct: number | null;
+  /** Compressions the camera could not score, in % of all compressions. */
+  unscorable_pct: number | null;
+}
+
+export interface AnalyticsTrendPoint {
+  /** First local day of the bucket (YYYY-MM-DD). */
+  start: string;
+  practice_sessions: number;
+  practice_accuracy: number | null;
+  actual_sessions: number;
+  actual_accuracy: number | null;
+}
+
+export interface AnalyticsBand {
+  band: string;
+  /** Share of the group's sessions, in %. */
+  practice: number;
+  actual: number;
+  practice_count: number;
+  actual_count: number;
+}
+
+export interface AnalyticsMissedItem {
+  key: string;
+  label: string;
+  /** Missed in % of the sessions where the item applied (null = never applied). */
+  practice: number | null;
+  actual: number | null;
+  practice_applicable: number;
+  actual_applicable: number;
+}
+
+export interface AnalyticsTrainee {
+  trainee_id: number;
+  full_name: string;
+  organization: string | null;
+  practice_sessions: number;
+  practice_avg: number | null;
+  actual_sessions: number;
+  actual_avg: number | null;
+  actual_passed: number;
+  /** Actual minus practice average accuracy, in points (null unless both exist). */
+  gap: number | null;
+  last_session: string;
+}
+
+export interface AnalyticsResponse {
+  range_days: number;
+  from: string;
+  to: string;
+  granularity: 'day' | 'week' | 'month';
+  pass_mark_pct: number;
+  bpm_min: number;
+  bpm_max: number;
+  summary: Record<AnalyticsGroup, AnalyticsSummary>;
+  actual_breakdown: { supervised: number; trainee_recorded: number };
+  comparison: { trainees_with_both: number; better_in_actual: number; avg_gap: number | null };
+  trend: AnalyticsTrendPoint[];
+  accuracy_distribution: AnalyticsBand[];
+  rate_bands: AnalyticsBand[];
+  missed_items: AnalyticsMissedItem[];
+  weekdays: { day: string; practice: number; actual: number }[];
+  practice_effect: { bucket: string; trainees: number; avg_actual_accuracy: number | null; actual_pass_rate: number | null }[];
+  trainees: AnalyticsTrainee[];
+}
+
 export interface TraineeStats {
   total_sessions: number;
   total_compressions: number;

@@ -35,7 +35,9 @@ import type {
   TraineeCredentials,
   MyProgressResponse,
   SessionScope,
-  ServerBackup
+  ServerBackup,
+  AnalyticsRange,
+  AnalyticsResponse
 } from './types';
 
 export type {
@@ -70,7 +72,9 @@ export type {
   TraineeCredentials,
   MyProgressResponse,
   SessionScope,
-  ServerBackup
+  ServerBackup,
+  AnalyticsRange,
+  AnalyticsResponse
 };
 
 const API_BASE = '/api';
@@ -409,6 +413,10 @@ class ApiClient {
   async getDashboardStats(scope: SessionScope = 'all'): Promise<DashboardResponse> {
     // Lets the server bucket "today" and the trend by this computer's local day.
     return this.request(`/stats/dashboard?tz_offset_min=${new Date().getTimezoneOffset()}&scope=${scope}`);
+  }
+
+  async getAnalytics(range: AnalyticsRange = '30'): Promise<AnalyticsResponse> {
+    return this.request(`/stats/analytics?days=${range}&tz_offset_min=${new Date().getTimezoneOffset()}`);
   }
 
   async getTraineeStats(id: number): Promise<TraineeStatsResponse> {
