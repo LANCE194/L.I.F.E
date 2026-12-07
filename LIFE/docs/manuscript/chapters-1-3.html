@@ -18,7 +18,14 @@
   .chapter { break-before: page; }
   ol, ul { margin: 0 0 9pt 0; padding-left: 22pt; }
   li { margin-bottom: 3pt; text-align: justify; }
-  table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 10.5pt; line-height: 1.3; page-break-inside: avoid; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 10.5pt; line-height: 1.3; }
+  /* Long tables continue on the next page (never splitting a row, header row repeated) so no page is left half empty; short ones stay whole. */
+  table.keep { page-break-inside: avoid; break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  table.split tr { break-inside: auto; page-break-inside: auto; }
+  ul.defs li { margin-bottom: 1.5pt; }
+  caption { break-after: avoid; }
   caption { caption-side: top; text-align: left; font-weight: bold; padding-bottom: 4pt; font-size: 11pt; }
   th, td { border: 0.75pt solid #6b7a90; padding: 4pt 6pt; vertical-align: top; text-align: left; }
   th { background: #e8edf5; color: #0a2e56; }
@@ -43,7 +50,7 @@
   .ipo-feedback { text-align: center; font-size: 10.5pt; font-style: italic; margin-top: -4pt; }
   .refs p { padding-left: 24pt; text-indent: -24pt; text-align: left; }
   /* Chapter 3 diagrams (inline SVG, print-safe colours) */
-  figure.fig { margin: 10pt 0 14pt; break-inside: avoid; page-break-inside: avoid; }
+  figure.fig { margin: 8pt 0 10pt; break-inside: avoid; page-break-inside: avoid; }
   figure.fig svg { display: block; width: 100%; height: auto; }
   figure.fig figcaption { text-align: center; font-style: italic; font-size: 10.5pt; margin-top: 5pt; line-height: 1.35; }
   svg.dg { font-family: "Times New Roman", Times, serif; font-size: 12px; }
@@ -169,14 +176,14 @@
 <ol>
   <li>To develop a computer-vision module in TypeScript, using MediaPipe Tasks Vision (Pose Landmarker and Hand Landmarker), that runs in the browser, detects upper-body and hand landmarks, and computes the elbow angle, compression cadence and hand position in real time.</li>
   <li>To give real-time feedback on the live camera view: whether the elbows are locked, the current cadence (BPM), one coaching cue at a time chosen by priority (for example, "Push faster" or "Lock your elbows"), an optional metronome and optional spoken cues. Alongside this, the system guides the trainee step by step through the 2025 AHA adult CPR sequence, with breath prompts at the correct compression-to-breath ratio, a guided AED pause and the 2-minute compressor switch. A test mode hides all coaching to measure what the trainee can do without help, and the cues can be shown and spoken in English or Filipino.</li>
-  <li>To build a local web dashboard (React and TypeScript, served by Node.js and Express with an SQLite database) that works entirely offline. It stores trainee profiles and consent, sessions, per-compression data and the trainer-confirmed CPR sequence. It provides a live session monitor, a leaderboard, session history, an analytics page that compares self-practice with actual sessions using only recorded data, PDF reports with CSV exports, class reports and a Certificate of Practice Completion. It also provides administrative tools: bulk import of class lists, announcements, an activity log and the evaluation questionnaire answered in the app. Administrators, trainers and trainees each get the access their role needs, and trainees can have their own sign-in accounts to review their progress and practice on their own. Administrators divide the trainees into sections and give each section one trainer, who then sees only the trainees in their own sections, up to 30 trainees per trainer. Trainers and administrators can edit the CPR Quiz questions and the evaluation statements, and a private messaging feature lets administrators, trainers and trainees communicate inside the system.</li>
+  <li>To build a local web dashboard (React and TypeScript, served by Node.js and Express with an SQLite database) that works entirely offline. It stores trainee profiles and consent, sessions, per-compression data and the trainer-confirmed CPR sequence. It provides a live session monitor, a leaderboard, session history, an analytics page that compares self-practice with actual sessions using only recorded data, PDF reports with CSV exports, class reports and a Certificate of Practice Completion. It also provides administrative tools: bulk import of class lists, announcements, an activity log and the evaluation questionnaire answered in the app. Administrators, trainers and trainees each get the access their role needs, and trainees can have their own sign-in accounts to review their progress and practice on their own. Administrators divide the trainees into sections and give each section one trainer, who then sees only the trainees in their own sections, up to 30 trainees per trainer. Trainers and administrators can edit the CPR Quiz questions and the evaluation statements, and a private messaging feature lets administrators, trainers and trainees exchange messages, photos and files of any size that reach the other person at once, and pin, forward, unsend or remove them.</li>
   <li>To support learning and skill retention beyond a single session. The system computes the chest compression fraction and rescuer fatigue for each session and records the trainer's observation of compression depth, chest recoil and hand position. It provides a CPR knowledge quiz with item analysis, keeps a competency record that expires after a set refresher period, and lets trainers assign targeted practice whose progress is tracked from the trainee's sessions.</li>
   <li>To design a low-cost DIY chest prop that can stand in for a commercial manikin during practice.</li>
   <li>To evaluate how accurately the system detects posture and rate (confusion matrix, precision, recall, F1-score and BPM error), how closely trainees follow the CPR procedure, the change in knowledge between the first and the latest quiz attempt, and the overall quality of the system using the ISO/IEC 25010 software quality model.</li>
 </ol>
 
 <h2>1.4 Significance of the Study</h2>
-<p><strong>Trainees and students.</strong> They get immediate, objective feedback on their posture, their rhythm and the order of the CPR steps, so they can fix mistakes while practicing instead of waiting for an instructor to review them later. With their own sign-in, they can also look back at their progress and practice between supervised sessions. The quiz explains every answer, and the practice their trainer assigns updates by itself as they train.</p>
+<p><strong>Trainees and students.</strong> They get immediate, objective feedback on their posture, their rhythm and the order of the CPR steps, so they can fix mistakes while practicing instead of waiting for an instructor to review them later. With their own sign-in, they can also look back at their progress and practice between supervised sessions. The quiz explains every answer, and the practice their trainer assigns updates by itself as they train. They can also ask their trainer a question, or send a photo or video of their practice, through the built-in messages.</p>
 <p><strong>Trainers and student safety clubs.</strong> They get a record of each trainee's progress over time and can rank performance. They can also see who has met the program's competency requirements and whose refresher is due, assign practice aimed at each trainee's weak points, find the quiz questions a class most often gets wrong, and print class reports for school records. Each trainer works with their own section of at most 30 trainees, can keep the quiz questions up to date, and can answer trainees&#8217; questions through the built-in messages. This gives them data to back up decisions about who is ready for formal certification.</p>
 <p><strong>Public schools.</strong> Because the system runs on laptops the school already owns, a free web browser and inexpensive materials, cost becomes much less of a barrier. This helps schools with tight budgets and unreliable internet offer first-aid training.</p>
 <p><strong>Barangay responders and the community.</strong> Responders who are better trained make the community more ready for emergencies and may improve the survival chances of people who suffer cardiac arrest.</p>
@@ -221,7 +228,7 @@
 </ul>
 
 <h2>1.6 Definition of Terms</h2>
-<ul>
+<ul class="defs">
   <li><strong>Accuracy score.</strong> The percentage of scorable compressions in a session that meet both the posture and the cadence criteria.</li>
   <li><strong>Activity log.</strong> A record, visible to administrators, of who signed in and who added, changed, deleted or exported records, and when.</li>
   <li><strong>Actual session.</strong> A session that counts as real performance rather than practice: one run by a trainer, or one that a trainee records as actual on their own account. The Analytics page compares actual sessions with self-practice.</li>
@@ -239,7 +246,7 @@
   <li><strong>Leaderboard.</strong> A list of trainees ranked by average accuracy. By default it counts every recorded session, and it can be narrowed to trainer-supervised or self-practice sessions; names can be hidden when it is shown in public.</li>
   <li><strong>Locked elbows.</strong> Arms held fully straight, so the rescuer's body weight passes through them. In this system, it means an elbow angle at or above a calibrated threshold (160 degrees by default).</li>
   <li><strong>MediaPipe Pose Landmarker.</strong> An open-source Google model, available through the MediaPipe Tasks Vision library, that finds 33 body landmarks in images or video in real time, each with coordinates and a visibility score.</li>
-  <li><strong>Messages.</strong> Private conversations between two accounts inside the system, in text or with attached photos and files. Administrators and trainers can message each other; a trainer and a trainee can message each other when the trainee is in that trainer&#8217;s section; trainees cannot message other trainees.</li>
+  <li><strong>Messages.</strong> Private conversations between two accounts inside the system, in text or with attached photos and files. Administrators and trainers can message each other; a trainer and a trainee can message each other when the trainee is in that trainer&#8217;s section; trainees cannot message other trainees. Messages arrive on the other person's screen at once. A sender can unsend a message for everyone, and either person can pin a message for both, forward a copy to someone else, or remove it for themselves only.</li>
   <li><strong>Offline system.</strong> A system that runs entirely on local hardware and does not need an internet connection.</li>
   <li><strong>Pose estimation.</strong> A computer-vision technique that finds the main body joints in images or video.</li>
   <li><strong>Practice assignment.</strong> Practice a trainer asks a trainee to do, for example three sessions with the rate in range. Progress is counted automatically from the trainee's sessions saved after the assignment was made.</li>
@@ -250,6 +257,7 @@
   <li><strong>Scorable compression.</strong> A detected compression for which both the elbow angle and the cadence could be measured. Compressions where the elbow was out of view are reported separately as unscorable.</li>
   <li><strong>Section.</strong> A group of trainees, such as one class, handled by one trainer. A trainer can handle several sections but at most 30 active trainees in total, and sees only the trainees in their own sections.</li>
   <li><strong>Self-practice session.</strong> A session a trainee starts on their own sign-in account. It is saved to the trainee's progress and to the session history, shown to the trainer, and counted on the leaderboard and in the dashboard statistics; it is flagged so that it can be separated from trainer-supervised sessions.</li>
+  <li><strong>Server-Sent Events (SSE).</strong> A web standard in which the server keeps one connection open to the browser and sends it a short notice as soon as something changes. Here it tells the Messages page and the unread counter that a new message, a read receipt or another change has arrived.</li>
   <li><strong>SQLite.</strong> A self-contained relational database engine that stores everything in a single file and does not need a separate database server.</li>
   <li><strong>Supervised session.</strong> A session run by a trainer or administrator. Supervised sessions are the data set analyzed in Chapter 4, and the leaderboard and dashboard statistics can be narrowed to them.</li>
   <li><strong>Test mode.</strong> A session setting that hides the coaching cues, breath prompts, metronome and live figures, so that the result shows what the trainee can do without help.</li>
@@ -270,9 +278,9 @@
 <p>Few people survive a cardiac arrest outside the hospital, but quick CPR from a bystander can make a large difference. The 2025 AHA guidelines lay out a sequence for adult bystanders. First, make sure the scene is safe, tap the person and shout, and treat absent or gasping breathing as cardiac arrest. Second, call the emergency number (911 in the Philippines) and send someone for an AED. Third, start chest compressions with the heel of one hand on the center of the chest and the other hand on top, pushing at least 5 cm deep at 100 to 120 per minute, letting the chest recoil fully and keeping interruptions short. Fourth, if trained, give cycles of 30 compressions and 2 breaths; otherwise continue hands-only CPR, and avoid giving too many breaths. Fifth, use the AED as soon as it arrives and go straight back to CPR after a shock or a no-shock message. Sixth, keep going, switching compressors every 2 minutes, until responders take over or the person recovers <span class="cite">[Cite: AHA, 2025]</span>.</p>
 <p>One cycle is 30 compressions and 2 breaths. The ratio depends on the victim and on how many rescuers are present (Table 1): 30:2 for adults with one or two rescuers and for children and infants with one rescuer, and 15:2 for children and infants when there are two rescuers. At 100 to 120 compressions per minute, about 5 cycles of 30:2 take roughly 2 minutes. The rescuers then check the person and switch compressors, and they repeat this until help arrives or the person shows signs of life. The guidelines are clear that the quality of the compressions (rate, depth, recoil and few interruptions) has a major effect on survival <span class="cite">[Cite: Philippine Heart Association or Philippine Red Cross basic life support materials]</span>.</p>
 
-<table>
+<table class="keep">
   <caption>Table 1. Compression-to-breath ratio by victim and number of rescuers</caption>
-  <tr><th>Victim</th><th>1 rescuer</th><th>2 rescuers</th></tr>
+  <thead><tr><th>Victim</th><th>1 rescuer</th><th>2 rescuers</th></tr></thead>
   <tr><td>Adult</td><td>30:2</td><td>30:2</td></tr>
   <tr><td>Child</td><td>30:2</td><td>15:2</td></tr>
   <tr><td>Infant</td><td>30:2</td><td>15:2</td></tr>
@@ -301,7 +309,7 @@
 <h2>2.2 Related Studies</h2>
 <table>
   <caption>Table 2. Summary of related studies</caption>
-  <tr><th>Study (to be filled)</th><th>Method</th><th>Key finding</th><th>Gap addressed by L.I.F.E.</th></tr>
+  <thead><tr><th>Study (to be filled)</th><th>Method</th><th>Key finding</th><th>Gap addressed by L.I.F.E.</th></tr></thead>
   <tr><td><span class="cite">[Cite: CPR feedback device study]</span></td><td>Sensor-based feedback manikin</td><td>Real-time feedback improves rate compliance</td><td>Requires costly hardware</td></tr>
   <tr><td><span class="cite">[Cite: vision-based CPR assessment study]</span></td><td>Camera or depth sensor with pose estimation</td><td>Posture and rate can be estimated from video</td><td>Often needs special cameras, a Python setup or cloud processing</td></tr>
   <tr><td><span class="cite">[Cite: pose-estimation exercise coach]</span></td><td>MediaPipe or OpenPose angle analysis</td><td>Joint angles give useful form feedback</td><td>Not designed for CPR, coaching cues or offline logging</td></tr>
@@ -313,7 +321,10 @@
 <p>Taken together, the literature points to five things. CPR quality depends on the right rate and posture within a defined rescue sequence. Practice with feedback improves learning. Skills fade within months unless they are refreshed, and compression quality drops as the rescuer tires. Pose estimation can measure posture and movement from ordinary cameras, now even inside a web browser. And cost and connectivity still keep training tools out of reach in many communities. Current solutions depend either on expensive sensor hardware or on special cameras, technical installations and cloud services. Very little work has been done on an evaluator that runs fully offline in a browser with only a webcam, and that combines posture and cadence feedback, guidance through the whole CPR sequence, and a secure local dashboard for keeping records in community training, including knowledge scores, competency and refresher dates. Project L.I.F.E. is meant to fill that gap.</p>
 
 <h2>2.4 Conceptual Framework</h2>
-<p>The study follows the Input-Process-Output (IPO) model shown in Figure 1.</p>
+<p>The study follows the Input-Process-Output (IPO) model shown in Figure 1, which treats a practice session as a loop.</p>
+<p><strong>Input</strong> is what the system receives: the live webcam video of the trainee on the DIY prop; the CPR standards it checks against (a rate of 100 to 120 compressions per minute, locked elbows and the 2025 AHA adult sequence); the trainee's profile, consent and sign-in account; the calibration settings; and the trainer's observation and quiz answers. Around the sessions, it also receives the sections that group trainees under their trainer, the quiz questions as edited by staff, and the messages, photos and files that people exchange.</p>
+<p><strong>Process</strong> turns these inputs into measurements and records. In the browser, MediaPipe finds the body and hand landmarks in each frame; the system locks onto the arm being evaluated, computes the smoothed elbow angle, detects compressions from the wrist's movement, scores each one and chooses a single coaching cue. It guides the trainee through the CPR sequence and evaluates procedure adherence, compression fraction and fatigue. The local server saves each session to the SQLite database, scores quizzes, updates competency records and assignment progress, limits each trainer's view to their own sections, and delivers each message to the other person at once.</p>
+<p><strong>Output</strong> is what the users see: real-time feedback during the session (elbow status, rate, coaching cue and metronome); the session result, accuracy, procedure score and summary chart; each trainee's history, progress page and leaderboard position; reports, certificates, competency status, assignments and quiz results; analytics and class reports for trainers; and private conversations. The feedback arrow in Figure 1 closes the loop: the trainee reads the output and adjusts posture and rhythm in the next compressions, and that changed performance becomes the next input. Across sessions the same loop continues, as trainers use the stored results to assign practice where each trainee is weakest.</p>
 <div class="ipo">
   <div class="box"><h4>Input</h4><ul>
     <li>Live webcam video of the trainee practicing on the DIY prop</li>
@@ -321,6 +332,7 @@
     <li>Trainee profile, consent and sign-in account</li>
     <li>Calibration settings</li>
     <li>Trainer observation and quiz answers</li>
+    <li>Sections, edited quiz questions, and messages with photos and files</li>
   </ul></div>
   <div class="arrow">&#10140;</div>
   <div class="box"><h4>Process</h4><ul>
@@ -333,6 +345,7 @@
     <li>Compression fraction and fatigue analysis</li>
     <li>Quiz scoring, competency and assignment progress</li>
     <li>Saving to SQLite through the local Node.js server</li>
+    <li>Section-based access and instant message delivery</li>
   </ul></div>
   <div class="arrow">&#10140;</div>
   <div class="box"><h4>Output</h4><ul>
@@ -342,6 +355,7 @@
     <li>PDF and CSV reports, certificate and accuracy evaluation</li>
     <li>Competency status, practice assignments and quiz results</li>
     <li>Analytics (self-practice vs actual) and class reports</li>
+    <li>Each trainer's own section view and private conversations</li>
   </ul></div>
 </div>
 <p class="ipo-feedback">Figure 1. Conceptual framework. A feedback loop returns the output to the trainee, who adjusts posture and rhythm in the next compressions.</p>
@@ -377,6 +391,16 @@
   <li><strong>Evaluation and refinement.</strong> Gather feedback from users, calibrate the thresholds through the Settings page, and improve the interface.</li>
 </ol>
 <p>These steps are repeated in short iterations, as shown in Figure 2. Each iteration produces a working prototype that is tested before the next iteration begins.</p>
+
+
+
+<h2>3.3 System Architecture</h2>
+<p>Everything runs on one laptop. The browser and the server talk to each other only through the computer's internal network interface, so the system works without internet access and, by default, cannot be reached from other devices. Figure 3 shows the main parts of the system and how they connect, and the three layers are described below.</p>
+
+<p><strong>1. Capture and analysis layer (browser, TypeScript).</strong> The browser's media API reads the webcam stream. MediaPipe Pose Landmarker (WebAssembly, using the GPU with a CPU fallback) picks out 33 body landmarks in every frame, and the Hand Landmarker adds 21 landmarks per hand about eight times a second. A vision pipeline, kept outside the user-interface framework so it runs faster, locks onto the arm being evaluated, computes the smoothed elbow angle, detects compressions from the wrist's movement, scores each compression and chooses a coaching cue.</p>
+<p><strong>2. Feedback layer (React dashboard).</strong> The Live Session page shows the camera view with a skeleton drawn over the evaluated arm (green when it is locked, red when it is bent), the elbow angle, the current BPM, and the trainee's fingers (gold when the hands are stacked). It also shows a large coaching cue in color, the readiness checks, an optional Web Audio metronome and optional spoken cues, the session timer and the step-by-step CPR panel. When the session ends, a summary appears with a timeline of the compressions and the procedure checklist.</p>
+<p><strong>3. Data and dashboard layer (Node.js, Express, SQLite).</strong> Each finished session is saved in the browser first (IndexedDB) and then sent to the local REST API, which checks it and writes it to an SQLite database in a single transaction (better-sqlite3, write-ahead logging). Any session that could not be sent is uploaded automatically once the server is available again. The dashboard shows statistics, a live monitor that refreshes every 2.5 seconds, the leaderboard, session history, trainee progress, exports and settings.</p>
+<p>Around the sessions, the dashboard provides the functions a training program needs (Table 4 lists the tables behind them). The Analytics page compares self-practice with actual sessions over a chosen period. It covers accuracy, pass rate, rate on target, compression fraction, fatigue, coached versus test-mode results and the trainer's observations, for all trainees or one organization. Every figure on it is computed by the server from the sessions stored in the database. The page uses no sample or generated data, and it shows an empty state when there are no sessions in the chosen period. The CPR Quiz, the competency record, practice assignments and the class report are described in Section 3.6.6. Administrators can also import a class list from a spreadsheet, post announcements to trainees or staff, review an activity log of sign-ins and changes, and see the results of the evaluation questionnaire answered in the app (Section 3.9).</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 246" role="img" aria-label="Agile development cycle">
 <ellipse class="hl" cx="300" cy="122" rx="92" ry="38"/>
@@ -413,9 +437,7 @@
 <figcaption>Figure 2. Iterative (Agile) development cycle</figcaption>
 </figure>
 
-<h2>3.3 System Architecture</h2>
-<p>Everything runs on one laptop. The browser and the server talk to each other only through the computer's internal network interface, so the system works without internet access and, by default, cannot be reached from other devices. Figure 3 shows the main parts of the system and how they connect, and the three layers are described below.</p>
-<figure class="fig">
+<figure class="fig" style="max-width:92%;margin-left:auto;margin-right:auto">
 <svg class="dg" viewBox="0 0 600 518" role="img" aria-label="System architecture">
 <rect class="bezel" x="6" y="6" width="588" height="408" rx="12"/>
 <circle cx="300" cy="10" r="2.2" fill="#a81638"/>
@@ -464,9 +486,9 @@
 <text x="298" y="263" class="c xs">the server confirms it</text>
 <rect class="nt" x="28" y="292" width="322" height="84" rx="4"/>
 <text x="189" y="307" class="c t">Dashboard pages (shown by role)</text>
-<text x="189" y="322" class="c xs">Dashboard &#183; Live monitor &#183; Analytics &#183; Trainees &#183; Session History</text>
-<text x="189" y="335" class="c xs">Leaderboard &#183; Reports &amp; Export &#183; CPR Quiz &#183; CPR Guide &#183; Survey</text>
-<text x="189" y="348" class="c xs">My Progress (trainee) &#183; Announcements &#183; Activity Log &#183; Settings &amp; Backup</text>
+<text x="189" y="322" class="c xs">Dashboard &#183; Live monitor &#183; Analytics &#183; Trainees &#183; My Sections</text>
+<text x="189" y="335" class="c xs">Session History &#183; Leaderboard &#183; Reports &amp; Export &#183; CPR Quiz &#183; Survey</text>
+<text x="189" y="348" class="c xs">CPR Guide &#183; Messages &#183; My Progress &#183; Announcements &#183; Activity Log &#183; Settings</text>
 <text x="189" y="364" class="c xs i">All charts and reports are computed from stored sessions only.</text>
 <path d="M33,387 v-4 a4,4 0 0,1 8,0 v4" fill="none" stroke="#2f7a4b" stroke-width="1.4"/><rect x="31" y="386" width="12" height="9" rx="1.5" fill="#2f7a4b"/>
 <text x="50" y="394" class="xs i">Camera video never leaves the browser; only numbers are sent on.</text>
@@ -481,17 +503,18 @@
 <text x="482" y="86" class="c xs">role checks &#183; activity (audit) log</text>
 <rect class="b" x="392" y="102" width="180" height="76" rx="4"/>
 <text x="482" y="117" class="c t">REST API (/api/&#8230;)</text>
-<text x="482" y="131" class="c xs">auth &#183; users &#183; me &#183; trainees</text>
+<text x="482" y="131" class="c xs">auth &#183; users &#183; me &#183; trainees &#183; sections</text>
 <text x="482" y="143" class="c xs">sessions &#183; live &#183; stats &#183; leaderboard</text>
-<text x="482" y="155" class="c xs">quiz &#183; assignments &#183; survey</text>
+<text x="482" y="155" class="c xs">quiz &#183; assignments &#183; survey &#183; messages</text>
 <text x="482" y="167" class="c xs">announcements &#183; audit &#183; export &#183; settings</text>
-<rect class="b" x="392" y="186" width="180" height="50" rx="4"/>
+<rect class="b" x="392" y="186" width="180" height="60" rx="4"/>
 <text x="482" y="201" class="c t">Shared logic (server/lib)</text>
 <text x="482" y="214" class="c xs">scoring &#183; CCF &#183; fatigue &#183; procedure</text>
-<text x="482" y="226" class="c xs">competency &#183; analytics &#183; quiz</text>
-<rect class="b" x="392" y="244" width="180" height="40" rx="4"/>
-<text x="482" y="259" class="c xs">PDF / CSV reports, class report,</text>
-<text x="482" y="272" class="c xs">certificates, daily backups (14 kept)</text>
+<text x="482" y="226" class="c xs">competency &#183; analytics &#183; quiz &#183; sections</text>
+<text x="482" y="238" class="c xs">attachments &#183; live message events</text>
+<rect class="b" x="392" y="251" width="180" height="37" rx="4"/>
+<text x="482" y="265" class="c xs">PDF / CSV reports, class report,</text>
+<text x="482" y="277" class="c xs">certificates, daily backups (14 kept)</text>
 <path class="a2" d="M482,294 V312"/>
 <circle class="nb" cx="495" cy="303" r="7"/><text x="495" y="306.2" class="nbt">6</text>
 <path class="b" d="M414,322 v46 a68,9 0 0,0 136,0 v-46"/>
@@ -517,10 +540,7 @@
 </svg>
 <figcaption>Figure 3. System architecture. Numbers follow one compression session from the webcam to the database.</figcaption>
 </figure>
-<p><strong>1. Capture and analysis layer (browser, TypeScript).</strong> The browser's media API reads the webcam stream. MediaPipe Pose Landmarker (WebAssembly, using the GPU with a CPU fallback) picks out 33 body landmarks in every frame, and the Hand Landmarker adds 21 landmarks per hand about eight times a second. A vision pipeline, kept outside the user-interface framework so it runs faster, locks onto the arm being evaluated, computes the smoothed elbow angle, detects compressions from the wrist's movement, scores each compression and chooses a coaching cue.</p>
-<p><strong>2. Feedback layer (React dashboard).</strong> The Live Session page shows the camera view with a skeleton drawn over the evaluated arm (green when it is locked, red when it is bent), the elbow angle, the current BPM, and the trainee's fingers (gold when the hands are stacked). It also shows a large coaching cue in color, the readiness checks, an optional Web Audio metronome and optional spoken cues, the session timer and the step-by-step CPR panel. When the session ends, a summary appears with a timeline of the compressions and the procedure checklist.</p>
-<p><strong>3. Data and dashboard layer (Node.js, Express, SQLite).</strong> Each finished session is saved in the browser first (IndexedDB) and then sent to the local REST API, which checks it and writes it to an SQLite database in a single transaction (better-sqlite3, write-ahead logging). Any session that could not be sent is uploaded automatically once the server is available again. The dashboard shows statistics, a live monitor that refreshes every 2.5 seconds, the leaderboard, session history, trainee progress, exports and settings.</p>
-<p>Around the sessions, the dashboard provides the functions a training program needs (Table 4 lists the tables behind them). The Analytics page compares self-practice with actual sessions over a chosen period. It covers accuracy, pass rate, rate on target, compression fraction, fatigue, coached versus test-mode results and the trainer's observations, for all trainees or one organization. Every figure on it is computed by the server from the sessions stored in the database. The page uses no sample or generated data, and it shows an empty state when there are no sessions in the chosen period. The CPR Quiz, the competency record, practice assignments and the class report are described in Section 3.6.6. Administrators can also import a class list from a spreadsheet, post announcements to trainees or staff, review an activity log of sign-ins and changes, and see the results of the evaluation questionnaire answered in the app (Section 3.9).</p>
+
 <p>Three functions organize the people who use the system. <strong>Sections.</strong> The administrator creates sections (for example, one per class), assigns one trainer to each, and moves trainees into them. From the first section on, every page, report and export a trainer opens is limited to the trainees in their own sections, including the live monitor, the leaderboard, quiz results, the competency records and practice assignments; a trainee's own leaderboard ranks only the trainees in the same section. A trainer may have at most 30 active trainees across their sections. The administrator can change this number, and any move, new trainee or reactivation that would go over it is refused with a message saying how many places are left. <strong>Editable question banks.</strong> Trainers and administrators can change the CPR Quiz questions and the evaluation statements in the app (Sections 3.6.6 and 3.9). <strong>Messages.</strong> A Messages page lets two accounts exchange private text messages and attach photos and other files of any size. Files are sent straight to the computer's disk with a progress bar, so even a file of several gigabytes uses little memory; photos are shown in the conversation, other files are downloaded, and only the two people in the conversation can open them. New messages, read receipts and changes reach the other person's screen at once through a live connection (Server-Sent Events), in under a tenth of a second on the training network; if that connection is blocked, the page checks every 3 seconds instead. The menu shows the number of unread messages, and each message is marked as sent or seen. A sender can unsend a message for everyone, either person can remove a message for themselves only, pin it at the top of the conversation for both, or forward a copy to other people they may message, and a whole conversation can be deleted for oneself while the other person keeps it. Messages are stored in the same database, attached files in a folder next to it, and neither leaves the training computer. On the online copy, which has no lasting disk, each file is also copied to the cloud storage after it arrives and is brought back automatically when it is opened after a restart.</p>
 <p>Figure 4 shows how a finished session is saved. The session stays in the browser until the server confirms that it has been written to the database, so stopping the server or an expired sign-in does not lose any data, and sending the same session twice never creates a duplicate.</p>
 <figure class="fig">
@@ -559,7 +579,6 @@
 </figure>
 <p>Access is controlled through user accounts with three roles. Trainers manage trainees, run sessions, record observations and assign practice, and they see the analytics, competency records, quiz results and class reports. Administrators can do the same and also manage settings, staff accounts, per-compression data exports, the deletion of sessions, bulk imports, announcements, the activity log and the questionnaire results. When an administrator adds a trainee, the system can create a sign-in account for that trainee. The username is generated from the trainee's name, and a random temporary password is shown once to the administrator, who hands it to the trainee. Only the administrator creates sections, chooses each section&#8217;s trainer and decides which section a trainee belongs to. A trainer can edit the quiz and the questionnaire, message the administrators, other trainers and their own trainees, and add trainees only to their own sections.</p>
 <p>A trainee account can see that trainee's own progress (sessions, leaderboard rank, accuracy trend, procedure results, trainer observations, coaching tips, badges, competency status and assigned practice), the leaderboard, the CPR guide, the CPR quiz and the evaluation questionnaire. It can also start practice sessions or record an actual session. In that case the Live Session opens locked to the trainee's own profile, and the server accepts sessions only for that trainee and marks them as self-practice or as an actual session recorded by the trainee. Each self-practice session is recorded for both sides: it appears on the trainer's live monitor while it runs, and once saved it shows up in the trainee's progress, in the trainer's session history and recent-activity list, and on the leaderboard. The leaderboard and the dashboard statistics (sessions today, totals, average accuracy and rate, pass rate, the 30-day accuracy trend and the top-five ranking) count all sessions by default and can be switched to trainer-supervised or self-practice sessions only. On the leaderboard, a trainee sees their own row marked and other trainees by first name and initial only. Trainees can download their own data (a complete personal record, a PDF progress report, a CSV of their sessions and a certificate for each session), and the administrator can download a full backup of the database or an export of all records. All other staff functions are closed to trainee accounts, and deactivating a trainee disables the account. A trainee can also message their own trainer and the administrators, but not other trainees.</p>
-<p>Passwords are hashed with bcrypt, and usernames are matched without regard to letter case. Sign-in uses signed tokens that can be revoked, repeated failed sign-ins lead to a temporary lockout, and any initial or temporary password must be changed at first sign-in. Figure 5 summarizes what each role can do.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 474" role="img" aria-label="Roles and access">
   <!-- Administrator -->
@@ -618,10 +637,11 @@
 <figcaption>Figure 5. User roles and what each role can access</figcaption>
 </figure>
 
+<p>Passwords are hashed with bcrypt, and usernames are matched without regard to letter case. Sign-in uses signed tokens that can be revoked, repeated failed sign-ins lead to a temporary lockout, and any initial or temporary password must be changed at first sign-in. Figure 5 summarizes what each role can do.</p>
 <h2>3.4 Hardware and Software Requirements</h2>
 <table>
   <caption>Table 3. Hardware and software requirements</caption>
-  <tr><th style="width:28%">Category</th><th>Requirement</th></tr>
+  <thead><tr><th style="width:28%">Category</th><th>Requirement</th></tr></thead>
   <tr><td>Hardware</td><td>Laptop with a built-in or USB webcam (720p at 30 FPS recommended); DIY chest prop (foam, cardboard or a rolled towel in a shirt) with a target X mark</td></tr>
   <tr><td>Operating system</td><td>Windows 10 or later (macOS and Linux also supported)</td></tr>
   <tr><td>Runtime</td><td>Node.js 20 or later; Google Chrome or Microsoft Edge (current version)</td></tr>
@@ -630,9 +650,6 @@
   <tr><td>Back end and database</td><td>Node.js with Express, better-sqlite3 (SQLite), bcrypt password hashing, JSON Web Tokens, Helmet security headers</td></tr>
   <tr><td>Testing and tools</td><td>Vitest (vision unit tests), Node.js test runner (API tests), evaluation script for accuracy metrics, Visual Studio Code, Git</td></tr>
 </table>
-
-<h2>3.5 Physical Prototype Setup (L.I.F.E. Training Station)</h2>
-<p>The DIY chest prop sits on a stable surface or a floor mat. The laptop is placed 1.5 to 2.5 meters away at chest height, so the webcam sees the trainee's shoulder, elbow and wrist from the side or from a 45-degree angle. The lighting should be even, with no bright window behind the trainee, and a plain background helps the model find the landmarks. Before each session, the Live Session page checks that the model has loaded, the camera is on, the trainee is in view, and the shoulder, elbow and wrist have been visible for one second. Only then can the session start. The setup is photographed for the poster and recorded for the video pitch. Figure 6 shows the layout of the training station.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 266" role="img" aria-label="Training station layout">
 <text x="146" y="14" class="c t">(a) Top view of the room</text>
@@ -727,8 +744,21 @@
 <figcaption>Figure 6. Layout of the L.I.F.E. training station: (a) camera placement in the room, (b) the side view the webcam needs</figcaption>
 </figure>
 
+
+
+
+<h2>3.5 Physical Prototype Setup (L.I.F.E. Training Station)</h2>
+<p>The DIY chest prop sits on a stable surface or a floor mat. The laptop is placed 1.5 to 2.5 meters away at chest height, so the webcam sees the trainee's shoulder, elbow and wrist from the side or from a 45-degree angle. The lighting should be even, with no bright window behind the trainee, and a plain background helps the model find the landmarks. Before each session, the Live Session page checks that the model has loaded, the camera is on, the trainee is in view, and the shoulder, elbow and wrist have been visible for one second. Only then can the session start. The setup is photographed for the poster and recorded for the video pitch. Figure 6 shows the layout of the training station.</p>
+
 <h2>3.6 Algorithm and Computation</h2>
 <p>Figure 7 shows the steps the system runs for every camera frame. Sections 3.6.1 to 3.6.4 describe each step in detail. Sections 3.6.5 and 3.6.6 describe the measures computed after each session and the records built from them.</p>
+
+
+<h3>3.6.1 Arm Selection and Elbow Angle (Locked Elbows)</h3>
+<p>Before the session begins, the system watches how visible each arm is. When the session starts, it locks onto whichever arm the camera sees better and stays with that arm for the whole session. It switches only if that arm disappears for more than one second while the other arm is visible, so the two arms are never mixed in a single measurement. For each frame, the system takes the shoulder (A), elbow (B) and wrist (C) landmarks of the locked arm and computes the angle at the elbow from the vectors BA and BC:</p>
+
+<p class="formula">&theta; = arccos( (BA &middot; BC) / (|BA| &times; |BC|) ), converted to degrees</p>
+<p>Landmarks below the visibility threshold (0.5 by default) are ignored, and a moving average over the most recent frames (5 by default) smooths out noise. The elbow counts as locked when the smoothed angle is at or above a calibrated threshold (160 degrees by default). If the arm cannot be seen, the elbow is reported as not visible rather than as locked. After a gap longer than 300 milliseconds the smoothing window is cleared, so old angles are not carried over. Figure 8 shows how a locked arm and a bent arm are classified.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 190" role="img" aria-label="Per-frame processing steps">
   <rect class="hl" x="8" y="14" width="128" height="50" rx="4"/>
@@ -769,10 +799,6 @@
 <figcaption>Figure 7. Processing steps for each camera frame (Sections 3.6.1&#8211;3.6.4)</figcaption>
 </figure>
 
-<h3>3.6.1 Arm Selection and Elbow Angle (Locked Elbows)</h3>
-<p>Before the session begins, the system watches how visible each arm is. When the session starts, it locks onto whichever arm the camera sees better and stays with that arm for the whole session. It switches only if that arm disappears for more than one second while the other arm is visible, so the two arms are never mixed in a single measurement. For each frame, the system takes the shoulder (A), elbow (B) and wrist (C) landmarks of the locked arm and computes the angle at the elbow from the vectors BA and BC:</p>
-<p class="formula">&theta; = arccos( (BA &middot; BC) / (|BA| &times; |BC|) ), converted to degrees</p>
-<p>Landmarks below the visibility threshold (0.5 by default) are ignored, and a moving average over the most recent frames (5 by default) smooths out noise. The elbow counts as locked when the smoothed angle is at or above a calibrated threshold (160 degrees by default). If the arm cannot be seen, the elbow is reported as not visible rather than as locked. After a gap longer than 300 milliseconds the smoothing window is cleared, so old angles are not carried over. Figure 8 shows how a locked arm and a bent arm are classified.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 260" role="img" aria-label="Elbow angle">
 <path class="floor" d="M10,217 H220"/>
@@ -833,6 +859,14 @@
 </ol>
 <p class="formula">BPM = 60,000 / median(latest N intervals in milliseconds)</p>
 <p>Taking the median of the most recent intervals keeps the cadence focused on what the trainee is doing right now, and a single missed or extra detection does not throw it off. A gap longer than 1.5 seconds (for example, while giving rescue breaths) starts a new run, so the first compressions after a pause are not marked as too slow; the coach then reminds the trainee to resume and to keep pauses short. A cadence from 100 to 120 BPM, inclusive, is in range; anything outside that is too slow or too fast. Figure 9 shows these steps on an illustrative wrist signal at about 110 compressions per minute, with a pause for rescue breaths.</p>
+
+
+<p><strong>Calibration of the defaults.</strong> The detection defaults were calibrated on a physical model of a trainee as seen by a typical 720p laptop webcam (vertical field of view of about 42&deg;). In this model the wrists and shoulders move by the compression depth, every landmark position carries random jitter of up to 0.6% of the frame, and the trainee may sway. The model covered camera distances of 1.5 to 3 m, compression depths of 4 to 6 cm, rates of 90 to 130 per minute and frame rates of 15 to 30 FPS. A 2% threshold missed up to 61% of compressions at 2.5 m and more than half at 15 FPS, while thresholds below 1% picked up false compressions from jitter when the trainee was not moving. The combination finally chosen (a 1.2% threshold with &plusmn;70 ms smoothing) detected 94&ndash;100% of compressions at 20&ndash;30 FPS within 1.5&ndash;2.5 m (78&ndash;91% at 15 FPS). Its mean rate error was 0.8&ndash;1.7 compressions per minute, and it produced at most one false compression per 100 seconds while the trainee was still. Elbow angles 10&deg; or more away from the 160&deg; threshold were classified correctly at least 97% of the time, and angles 5&deg; away at least 94% of the time. These figures come from simulation. The accuracy study with real participants (Section 3.8) will provide the real-world values.</p>
+
+<h3>3.6.3 Accuracy Scoring and Coaching</h3>
+<p>Every detected compression is judged on two criteria: (a) the elbow was locked at the moment of the compression, read from the frame closest to the peak time, and (b) the local cadence was within 100 to 120 BPM. The first compression of each run is scored once the next compression supplies its interval. A compression is unscorable if the elbow could not be seen, or if it was a lone compression with no cadence. Unscorable compressions are reported on their own and left out of the denominator. The session accuracy is:</p>
+
+<p class="formula">Accuracy (%) = (compressions meeting both criteria / scorable compressions) &times; 100</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 250" role="img" aria-label="Compression detection from the wrist signal">
   <text x="178" y="42" class="c s i">Run 1: five compressions</text>
@@ -871,11 +905,6 @@
 <figcaption>Figure 9. Compression detection from the wrist signal (illustrative recording)</figcaption>
 </figure>
 
-<p><strong>Calibration of the defaults.</strong> The detection defaults were calibrated on a physical model of a trainee as seen by a typical 720p laptop webcam (vertical field of view of about 42&deg;). In this model the wrists and shoulders move by the compression depth, every landmark position carries random jitter of up to 0.6% of the frame, and the trainee may sway. The model covered camera distances of 1.5 to 3 m, compression depths of 4 to 6 cm, rates of 90 to 130 per minute and frame rates of 15 to 30 FPS. A 2% threshold missed up to 61% of compressions at 2.5 m and more than half at 15 FPS, while thresholds below 1% picked up false compressions from jitter when the trainee was not moving. The combination finally chosen (a 1.2% threshold with &plusmn;70 ms smoothing) detected 94&ndash;100% of compressions at 20&ndash;30 FPS within 1.5&ndash;2.5 m (78&ndash;91% at 15 FPS). Its mean rate error was 0.8&ndash;1.7 compressions per minute, and it produced at most one false compression per 100 seconds while the trainee was still. Elbow angles 10&deg; or more away from the 160&deg; threshold were classified correctly at least 97% of the time, and angles 5&deg; away at least 94% of the time. These figures come from simulation. The accuracy study with real participants (Section 3.8) will provide the real-world values.</p>
-
-<h3>3.6.3 Accuracy Scoring and Coaching</h3>
-<p>Every detected compression is judged on two criteria: (a) the elbow was locked at the moment of the compression, read from the frame closest to the peak time, and (b) the local cadence was within 100 to 120 BPM. The first compression of each run is scored once the next compression supplies its interval. A compression is unscorable if the elbow could not be seen, or if it was a lone compression with no cadence. Unscorable compressions are reported on their own and left out of the denominator. The session accuracy is:</p>
-<p class="formula">Accuracy (%) = (compressions meeting both criteria / scorable compressions) &times; 100</p>
 <p>A session passes when its accuracy reaches the pass mark (80% by default, a placeholder still to be confirmed with a qualified first-aid trainer). A session is not saved if the camera failed, if the trainee was out of view for most of it, or if not a single compression could be scored, so invalid sessions do not skew the results. During the session only one coaching cue is shown at a time. It is picked in order of priority (step into view, make the arm visible, start or resume compressions, lock your elbows, push faster, slow down, good) based on the last three scored compressions, and it changes no more than once every 1.5 seconds so the screen does not flicker. Figure 10 shows both rules.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 372" role="img" aria-label="Scoring and coaching rules">
@@ -955,12 +984,8 @@
 </svg>
 <figcaption>Figure 10. Scoring rule for each compression and priority of the coaching cues</figcaption>
 </figure>
-<p>The cues can be shown and spoken in English or Filipino (for example, &ldquo;Bilisan pa&rdquo; for &ldquo;Push faster&rdquo;). In test mode, no cues, breath prompts, metronome or live figures are shown during the session. The session is scored in the same way and marked as a test, so that results with and without coaching can be compared.</p>
 
-<h3>3.6.4 Hand Position and the Step-by-Step CPR Sequence</h3>
-<p>A second MediaPipe model, the Hand Landmarker, finds up to two hands with 21 landmarks each (the wrist and four points on each finger). It runs about eight times a second, which leaves the pose tracking free to time compressions at the full frame rate. The hands count as stacked when the centers of the two palms are within one palm length of each other. From the side, one hand often hides the other, so in that case the system falls back on the two wrist landmarks from the pose model, which must be within 40% of a forearm length of each other. The system records the hand reading closest to each compression and reports the percentage of compressions made with stacked hands. Hand position is reported separately and does not affect the accuracy score.</p>
-<p>Throughout the session, a step-by-step panel follows the 2025 AHA adult sequence. The trainer confirms steps 1 and 2 (scene, response, breathing, calling 911 and an AED) strictly in order. Each item unlocks only after the one before it, unticking an item clears everything after it, and compressions cannot start until all four items are confirmed. The exception is compression-only practice, chosen by the trainer, in which case those steps are recorded as not done. Before starting, the trainer also picks the victim (adult, child or infant) and the number of rescuers, which sets the compressions per cycle from Table 1 (30, or 15 for a child or infant with two rescuers).</p>
-<p>The panel counts the compressions in the current cycle and, at the end of each cycle, tells the trainee to give 2 breaths. It also shows progress toward the number of cycles expected in 2 minutes (about 5 cycles of 30:2, or about 10 of 15:2). When compressions resume after a pause of at least 1.5 seconds, the cycle is counted as complete, and a pause longer than 10 seconds brings up a prompt to resume. When the AED arrives, the trainer goes through turning it on, attaching the pads, standing clear, and the shock or no-shock result, after which the trainee is told to resume CPR immediately. If the trainee keeps compressing past the end of a cycle, the prompt becomes more urgent ("Stop — give 2 breaths now"), and every interruption longer than 10 seconds is counted, including the restart after the AED. The 2-minute session timer marks the moment to check the person and switch compressors. Figure 11 shows the whole session flow.</p>
+<p>The cues can be shown and spoken in English or Filipino (for example, &ldquo;Bilisan pa&rdquo; for &ldquo;Push faster&rdquo;). In test mode, no cues, breath prompts, metronome or live figures are shown during the session. The session is scored in the same way and marked as a test, so that results with and without coaching can be compared.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 338" role="img" aria-label="Step-by-step CPR session flow">
   <rect class="nt" x="6" y="14" width="106" height="56" rx="4"/>
@@ -1026,7 +1051,16 @@
 </svg>
 <figcaption>Figure 11. Step-by-step CPR session flow (2025 AHA adult sequence)</figcaption>
 </figure>
+
+
+<h3>3.6.4 Hand Position and the Step-by-Step CPR Sequence</h3>
+<p>A second MediaPipe model, the Hand Landmarker, finds up to two hands with 21 landmarks each (the wrist and four points on each finger). It runs about eight times a second, which leaves the pose tracking free to time compressions at the full frame rate. The hands count as stacked when the centers of the two palms are within one palm length of each other. From the side, one hand often hides the other, so in that case the system falls back on the two wrist landmarks from the pose model, which must be within 40% of a forearm length of each other. The system records the hand reading closest to each compression and reports the percentage of compressions made with stacked hands. Hand position is reported separately and does not affect the accuracy score.</p>
+<p>Throughout the session, a step-by-step panel follows the 2025 AHA adult sequence. The trainer confirms steps 1 and 2 (scene, response, breathing, calling 911 and an AED) strictly in order. Each item unlocks only after the one before it, unticking an item clears everything after it, and compressions cannot start until all four items are confirmed. The exception is compression-only practice, chosen by the trainer, in which case those steps are recorded as not done. Before starting, the trainer also picks the victim (adult, child or infant) and the number of rescuers, which sets the compressions per cycle from Table 1 (30, or 15 for a child or infant with two rescuers).</p>
+
+
+<p>The panel counts the compressions in the current cycle and, at the end of each cycle, tells the trainee to give 2 breaths. It also shows progress toward the number of cycles expected in 2 minutes (about 5 cycles of 30:2, or about 10 of 15:2). When compressions resume after a pause of at least 1.5 seconds, the cycle is counted as complete, and a pause longer than 10 seconds brings up a prompt to resume. When the AED arrives, the trainer goes through turning it on, attaching the pads, standing clear, and the shock or no-shock result, after which the trainee is told to resume CPR immediately. If the trainee keeps compressing past the end of a cycle, the prompt becomes more urgent ("Stop — give 2 breaths now"), and every interruption longer than 10 seconds is counted, including the restart after the AED. The 2-minute session timer marks the moment to check the person and switch compressors. Figure 11 shows the whole session flow.</p>
 <p>When the session ends, the system checks procedure adherence against a checklist: scene safety, responsiveness, breathing and the emergency call done before compressions; compressions started; hands stacked on at least 70% of compressions (when this was measured); 2 breaths after every cycle; about the expected number of cycles for the time that passed; every pause under 10 seconds; and correct AED use when an AED was used. Items that do not apply are skipped, and the procedure score is the percentage of applicable items the trainee followed. This score is reported and stored separately; the Pass or Needs Improvement result is still based on compression accuracy. Because camera scoring is built for adult technique, choosing a child or infant only changes the ratio and the counts, and the elbow and hand checks do not apply to two-finger or two-thumb compressions on an infant.</p>
+
 <p>After the session is saved, the trainer records an observation of what the camera cannot measure. For compression depth, chest recoil and hand position, the trainer marks each as adequate, needs work or not judged, and can add a note. The observation is stored with the session, shown to the trainee, and used in the competency record (Section 3.6.6). It does not change the accuracy score.</p>
 
 <h3>3.6.5 Compression Fraction and Rescuer Fatigue</h3>
@@ -1040,6 +1074,10 @@
   <li>the average rate changes by 10 compressions per minute or more.</li>
 </ul>
 <p>When a session is saved, the server computes the fatigue measures again from the stored compression records instead of trusting the browser. The result is shown in the session summary and in Session History, and it is summarized on the Analytics page. When at least half of a trainee's recent measured sessions show fatigue, the trainee gets a coaching tip. Figure 12 shows both measures on an illustrative session.</p>
+
+
+<h3>3.6.6 Knowledge Quiz, Competency Record and Practice Assignments</h3>
+<p><strong>Knowledge quiz.</strong> The CPR Quiz starts with 18 multiple-choice questions, each with four choices, on adult basic life support as described in Section 2.1.1. It covers scene safety, recognizing cardiac arrest, calling 911, hand position, rate, depth, recoil, technique, breaths, hands-only CPR, interruptions, the AED, team CPR, children and when to stop. The questions and their choices are shuffled at every attempt, and the correct answers stay on the server until the quiz is submitted. The score is the percentage of correct answers, and 80% or more passes. After submitting, the trainee sees every answer with an explanation and can take the quiz again. For trainers, the system shows each trainee's first, latest and best score, and the average first attempt (pre-test) and latest attempt (post-test). For each question it shows the share of attempts answered correctly and the wrong answer chosen most often (item analysis). The attempts can be downloaded as CSV, with one row per attempt and a column per question marking it correct or not.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 330" role="img" aria-label="Compression fraction and fatigue">
 <text x="14" y="16" class="t">(a) Compression fraction: time spent compressing in a 2-minute session (30:2, illustrative)</text>
@@ -1316,8 +1354,6 @@
 <figcaption>Figure 12. Compression fraction and the fatigue check on one illustrative session</figcaption>
 </figure>
 
-<h3>3.6.6 Knowledge Quiz, Competency Record and Practice Assignments</h3>
-<p><strong>Knowledge quiz.</strong> The CPR Quiz starts with 18 multiple-choice questions, each with four choices, on adult basic life support as described in Section 2.1.1. It covers scene safety, recognizing cardiac arrest, calling 911, hand position, rate, depth, recoil, technique, breaths, hands-only CPR, interruptions, the AED, team CPR, children and when to stop. The questions and their choices are shuffled at every attempt, and the correct answers stay on the server until the quiz is submitted. The score is the percentage of correct answers, and 80% or more passes. After submitting, the trainee sees every answer with an explanation and can take the quiz again. For trainers, the system shows each trainee's first, latest and best score, and the average first attempt (pre-test) and latest attempt (post-test). For each question it shows the share of attempts answered correctly and the wrong answer chosen most often (item analysis). The attempts can be downloaded as CSV, with one row per attempt and a column per question marking it correct or not.</p>
 <p><strong>Editing the quiz.</strong> Trainers and administrators can change the questions on the quiz page&#8217;s <em>Edit questions</em> tab: the topic, the wording, two to six choices, which choice is correct and the explanation. They can also add questions, change their order, remove a question and restore it. A removed question is hidden rather than deleted and question codes are never reused, so earlier attempts keep their meaning, and the score stored with each attempt never changes. Editing a question that has already been answered shows a warning, because the item analysis uses the current correct answer. <em>Restore defaults</em> brings back the 18 original questions and keeps any added ones, and every change is recorded in the activity log. For the study, the 18 default questions are used without changes (Section 1.5).</p>
 <p><strong>Competency record.</strong> A trainee is recorded as competent when all four requirements are met:</p>
 <ol>
@@ -1327,6 +1363,17 @@
   <li>a quiz score of at least 80%. This is not required for trainees without a sign-in account, who cannot take the quiz.</li>
 </ol>
 <p>The most recent session that meets the first three requirements is taken as the assessment. The record stays valid for the refresher period (180 days by default, set by the administrator), counted from the oldest of the dates on which the requirements were met. In the last 30 days it is shown as &ldquo;refresher due soon&rdquo;, and after it ends as &ldquo;refresher due&rdquo;. The status, with a checklist of what is still needed, appears on the trainee's progress page, in the trainee's profile, in the trainee list and on the dashboard. It is a record of the program's own assessment, not a CPR certification. Figure 13 shows the requirements and how the status changes over time.</p>
+<p><strong>Practice assignments.</strong> A trainer can assign practice to a trainee, either from scratch or from one of the trainee's coaching tips. An assignment has a title, the number of sessions needed, an optional minimum accuracy, an optional due date and a note. It also states which sessions count:</p>
+
+<ul>
+  <li>any session;</li>
+  <li>an average rate within the target range;</li>
+  <li>elbows locked on at least 80% of compressions;</li>
+  <li>a compression fraction of at least 80%;</li>
+  <li>at least 80% of the CPR steps followed;</li>
+  <li>test mode.</li>
+</ul>
+<p>Progress is counted automatically from the trainee's sessions saved after the assignment was made. Both the trainer and the trainee see the assignment as in progress, completed, overdue or cancelled.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 216" role="img" aria-label="Competency record">
 <text x="14" y="16" class="t">(a) The four requirements</text>
@@ -1402,16 +1449,7 @@
 </svg>
 <figcaption>Figure 13. Competency record: the four requirements and how the status changes over time</figcaption>
 </figure>
-<p><strong>Practice assignments.</strong> A trainer can assign practice to a trainee, either from scratch or from one of the trainee's coaching tips. An assignment has a title, the number of sessions needed, an optional minimum accuracy, an optional due date and a note. It also states which sessions count:</p>
-<ul>
-  <li>any session;</li>
-  <li>an average rate within the target range;</li>
-  <li>elbows locked on at least 80% of compressions;</li>
-  <li>a compression fraction of at least 80%;</li>
-  <li>at least 80% of the CPR steps followed;</li>
-  <li>test mode.</li>
-</ul>
-<p>Progress is counted automatically from the trainee's sessions saved after the assignment was made. Both the trainer and the trainee see the assignment as in progress, completed, overdue or cancelled.</p>
+
 <p><strong>Class report.</strong> The class report covers a chosen organization or class. For each active trainee it lists:</p>
 <ul>
   <li>the number of actual and practice sessions;</li>
@@ -1424,9 +1462,9 @@
 
 <h2>3.7 Database Design</h2>
 <p>The SQLite database (file <em>database/life.db</em>) uses write-ahead logging, so a crash or a power interruption cannot corrupt it. It is also backed up automatically once a day, and the last 14 copies are kept. When the system is updated, a migration step adds new columns and tables to an existing database without losing data (the current schema is version 10). It also fills in values for sessions recorded earlier, such as the fatigue measures. Table 4 lists the tables.</p>
-<table>
+<table class="split">
   <caption>Table 4. Database tables</caption>
-  <tr><th style="width:22%">Table</th><th>Main fields</th></tr>
+  <thead><tr><th style="width:22%">Table</th><th>Main fields</th></tr></thead>
   <tr><td>trainees</td><td>trainee_id, full_name, organization, notes, consent_given, is_active, weekly_goal (practice sessions per week), date_registered, section_id (the trainee&#8217;s section)</td></tr>
   <tr><td>sessions</td><td>session_id, client_session_id (prevents duplicate uploads), trainee_id, date_time, duration_sec, total_compressions, avg_bpm, elbow_lock_pct, accuracy_pct, counts (correct, incorrect, unscorable, average FPS and inference time, hands-stacked percentage, cycles completed, compressions per cycle, victim type, number of rescuers, skipped breaths, pauses over 10 seconds, AED shocks, hands-only flag, procedure score, compression fraction, test-mode flag, self-practice or trainee-recorded flag, fatigue measures), procedure_steps (trainer-confirmed CPR sequence), observation (trainer's judgment of depth, recoil and hand position, and a note), result</td></tr>
   <tr><td>session_details</td><td>detail_id, session_id, ts (milliseconds), bpm, elbow_angle, elbow_locked: one row per compression, used for charts and accuracy evaluation</td></tr>
@@ -1446,6 +1484,29 @@
   <tr><td>survey_items</td><td>code (for example FS1 or US5), section (one of the six quality characteristics), text, position, is_active, updated_by, updated_at</td></tr>
 </table>
 <p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete. A trainee belongs to at most one section and each section has at most one trainer; deleting a section keeps its trainees, who are simply left without a section. Each message has a sender and a recipient account and is deleted with either of them; an attached file is deleted when no message uses it any more. Removing a message or deleting a conversation for oneself is recorded per account and never changes what the other person sees. The question and statement tables are not linked by foreign keys: quiz attempts and survey responses store answers by question code, so removing or editing an item never changes a stored record.</p>
+<h2>3.8 Data Gathering Procedure and Participants</h2>
+<p>Data is gathered in four parts:</p>
+<ol>
+  <li><strong>Accuracy testing.</strong> Participants (for example, 10 to 30 students or club members) do sets of compressions on the prop under different conditions: good and poor lighting, different distances and camera angles, and posture and rhythm that are wrong on purpose, such as bent elbows and rates of about 90 and 130 BPM. For each session, the system's output for every compression (time, rate, elbow angle and locked status) is exported as CSV from the Reports &amp; Export page. The evaluation script turns this export into a label sheet with one row per detected compression. A trained observer, helped by a video recording, marks each compression as locked or not locked, adds any compression the system missed, and notes the test condition (for example, &ldquo;dim light&rdquo; or &ldquo;3 m&rdquo;). The reference rate comes from a metronome or a timed count. The script then compares the system with the observer's labels, both overall and for each condition.</li>
+  <li><strong>Procedure and performance data.</strong> For every supervised session, the system also records the trainer-confirmed CPR sequence, the cycles completed, skipped breaths, pauses over 10 seconds, the share of compressions with the hands stacked, the procedure score, and the average frame rate and pose-inference time. The sessions export lists all of this with one row per session, including each procedure item marked as followed, missed or not applicable. Each session also records its compression fraction, whether it was run in test mode, the fatigue measures and the trainer's observation. Self-practice sessions are flagged and left out of the analysis.</li>
+  <li><strong>Knowledge and competency data.</strong> Participants take the CPR Quiz before training and again after it. The quiz results page and its CSV export give each participant's first and latest scores and the result for every question. The class report gives each participant's competency status and what is still needed.</li>
+  <li><strong>User evaluation.</strong> After using the system, participants and trainers answer the evaluation questionnaire (Section 3.9), on paper or on the Evaluation Survey page in the app.</li>
+</ol>
+<p>Participants are chosen through purposive sampling: students and trainers who have some interest or background in first aid. The exact sample size is still to be confirmed with the adviser.</p>
+
+<h2>3.9 Evaluation Instrument</h2>
+<p>The system is evaluated with the ISO/IEC 25010 software product quality model, covering functional suitability, performance efficiency, usability, reliability, security and portability. Responses use a 5-point Likert scale (Table 5).</p>
+
+
+<table>
+  <caption>Table 5. Likert scale and interpretation</caption>
+  <thead><tr><th>Scale</th><th>Range</th><th>Interpretation</th></tr></thead>
+  <tr><td>5</td><td>4.21 to 5.00</td><td>Strongly Agree (Excellent)</td></tr>
+  <tr><td>4</td><td>3.41 to 4.20</td><td>Agree (Very Good)</td></tr>
+  <tr><td>3</td><td>2.61 to 3.40</td><td>Neutral (Good)</td></tr>
+  <tr><td>2</td><td>1.81 to 2.60</td><td>Disagree (Fair)</td></tr>
+  <tr><td>1</td><td>1.00 to 1.80</td><td>Strongly Disagree (Poor)</td></tr>
+</table>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 825" role="img" aria-label="Entity relationship diagram">
 <rect class="b" x="4" y="6" width="124" height="99"/>
@@ -1774,28 +1835,9 @@
 <figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 17 tables)</figcaption>
 </figure>
 
-<h2>3.8 Data Gathering Procedure and Participants</h2>
-<p>Data is gathered in four parts:</p>
-<ol>
-  <li><strong>Accuracy testing.</strong> Participants (for example, 10 to 30 students or club members) do sets of compressions on the prop under different conditions: good and poor lighting, different distances and camera angles, and posture and rhythm that are wrong on purpose, such as bent elbows and rates of about 90 and 130 BPM. For each session, the system's output for every compression (time, rate, elbow angle and locked status) is exported as CSV from the Reports &amp; Export page. The evaluation script turns this export into a label sheet with one row per detected compression. A trained observer, helped by a video recording, marks each compression as locked or not locked, adds any compression the system missed, and notes the test condition (for example, &ldquo;dim light&rdquo; or &ldquo;3 m&rdquo;). The reference rate comes from a metronome or a timed count. The script then compares the system with the observer's labels, both overall and for each condition.</li>
-  <li><strong>Procedure and performance data.</strong> For every supervised session, the system also records the trainer-confirmed CPR sequence, the cycles completed, skipped breaths, pauses over 10 seconds, the share of compressions with the hands stacked, the procedure score, and the average frame rate and pose-inference time. The sessions export lists all of this with one row per session, including each procedure item marked as followed, missed or not applicable. Each session also records its compression fraction, whether it was run in test mode, the fatigue measures and the trainer's observation. Self-practice sessions are flagged and left out of the analysis.</li>
-  <li><strong>Knowledge and competency data.</strong> Participants take the CPR Quiz before training and again after it. The quiz results page and its CSV export give each participant's first and latest scores and the result for every question. The class report gives each participant's competency status and what is still needed.</li>
-  <li><strong>User evaluation.</strong> After using the system, participants and trainers answer the evaluation questionnaire (Section 3.9), on paper or on the Evaluation Survey page in the app.</li>
-</ol>
-<p>Participants are chosen through purposive sampling: students and trainers who have some interest or background in first aid. The exact sample size is still to be confirmed with the adviser.</p>
-
-<h2>3.9 Evaluation Instrument</h2>
-<p>The system is evaluated with the ISO/IEC 25010 software product quality model, covering functional suitability, performance efficiency, usability, reliability, security and portability. Responses use a 5-point Likert scale (Table 5).</p>
-<table>
-  <caption>Table 5. Likert scale and interpretation</caption>
-  <tr><th>Scale</th><th>Range</th><th>Interpretation</th></tr>
-  <tr><td>5</td><td>4.21 to 5.00</td><td>Strongly Agree (Excellent)</td></tr>
-  <tr><td>4</td><td>3.41 to 4.20</td><td>Agree (Very Good)</td></tr>
-  <tr><td>3</td><td>2.61 to 3.40</td><td>Neutral (Good)</td></tr>
-  <tr><td>2</td><td>1.81 to 2.60</td><td>Disagree (Fair)</td></tr>
-  <tr><td>1</td><td>1.00 to 1.80</td><td>Strongly Disagree (Poor)</td></tr>
-</table>
 <p>The draft questionnaire, included with the project as <em>Project_LIFE_Evaluation_Questionnaire.pdf</em>, has 24 statements, four for each characteristic: functional suitability (FS1&ndash;FS4, e.g. &ldquo;The system correctly shows whether my elbows are locked during compressions&rdquo;), performance efficiency (PE1&ndash;PE4, e.g. &ldquo;The feedback on the screen appears without noticeable delay&rdquo;), usability (US1&ndash;US4), reliability (RE1&ndash;RE4), security (SE1&ndash;SE4, e.g. &ldquo;Trainees can see only their own results&rdquo;) and portability (PO1&ndash;PO4, e.g. &ldquo;The system works without an internet connection once installed&rdquo;). Each respondent also says whether they are a trainee or a trainer, so the two groups can be compared. Before it is used, the questionnaire will be validated by experts, for example an IT instructor and a first-aid trainer. The same 24 statements can be answered in the app on the Evaluation Survey page, with one response per account. Administrators see the results scored as described in Section 3.10 and can download the responses in the format the evaluation script reads. Trainers and administrators can also edit, add, reorder, remove and restore statements on the <em>Edit statements</em> tab, but the six characteristics stay fixed because the results are scored by characteristic. A removed statement is left out of the results and the export, and its answers are kept. For the study, the 24 validated statements are used unchanged.</p>
+
+
 
 <h2>3.10 Statistical Treatment</h2>
 <ul>
@@ -1884,10 +1926,11 @@
 <figcaption>Figure 15. From collected data to evaluation results</figcaption>
 </figure>
 
+
 <h2>3.11 Testing Plan</h2>
-<table>
+<table class="split">
   <caption>Table 6. Testing plan</caption>
-  <tr><th style="width:24%">Test</th><th>Description</th></tr>
+  <thead><tr><th style="width:24%">Test</th><th>Description</th></tr></thead>
   <tr><td>Unit testing</td><td>Automated calibration tests of the detection defaults on a physical camera model (distances, depths, rates, frame rates, jitter, elbow angles), automated tests of the compression-to-breath ratio rules and cycle timing (5 cycles of 30:2 in about 2 minutes), the step order and procedure adherence evaluation, the stacked-hands check, the angle function, elbow smoothing and visibility gaps, cadence detection on synthetic signals at 90, 110 and 130 BPM (with noise, pauses, rate changes and 15 to 60 FPS), scoring rules, arm locking, coaching cues and settings validation, compression fraction, fatigue detection, the quiz question bank and its scoring, the analytics summaries, coaching tips and badges, and the English and Filipino cue wording</td></tr>
   <tr><td>Integration and API testing</td><td>Automated tests against a temporary database: sign-in (including case-insensitive usernames) and lockout, role permissions for administrators, trainers and trainees, trainee account creation and password reset, self-practice limited to the trainee's own profile and flagged by the server, counted in rankings and dashboard statistics by default and left out when they are narrowed to supervised sessions, session saving and duplicate prevention, settings validation, date filters, export escaping, automatic backups, and the database upgrade from the earlier schemas; trainer observations, the fatigue measures computed by the server, the quiz (answers hidden until submitted, scoring, item analysis and CSV export), competency and refresher status, practice assignments, the class report, analytics, bulk import, announcements, the activity log, the in-app survey, and both data exports; editing, removing and restoring quiz questions and survey statements; sections (each trainer limited to their own sections, the administrator seeing everyone, and the limit of trainees per trainer); and messages (allowed and refused pairs of roles, unread counts and read receipts, and attached files: photos shown, other files only downloaded, links that work only for the two people, a 64 MB file streamed intact, cancelled uploads leaving nothing behind, and refusal when the disk is nearly full; live events, unsend, remove for you, pin, forward and delete conversation; files kept in cloud storage, brought back after the disk is erased, and removed online when unsent)</td></tr>
   <tr><td>End-to-end testing</td><td>Browser tests of sign-in, every page, camera start-up and loading of both models under the security policy, the step-by-step panel, adding a trainee with a sign-in account, the trainee's first sign-in, progress page and self-practice, taking the quiz and viewing its results, the competency panel and trainee list, assigning practice from a coaching tip, the fatigue analysis in Session History, the class report, the Analytics page with real records only, creating sections and moving trainees into them, each trainer&#8217;s view of their own section, a message sent in one browser window arriving in another without reloading, attaching a photo, a document and a 2.5 GB file (checked byte for byte after upload) and cancelling an upload, the time for a message to reach the other window (under 0.1 s), pinning, unsending, removing, forwarding and deleting in two windows at once, a photo and a 40 MB file still opening, unchanged, after the online copy's disk was erased and the server restarted, and the phone-width layout</td></tr>
@@ -1904,18 +1947,19 @@
   <li>Camera video is processed in the browser and is never uploaded or stored; only numerical measurements are saved. Any separate video recording made for the observer's labelling is done only with the participant's agreement.</li>
   <li>Only an administrator can create a trainee sign-in account. Temporary passwords are shown once and must be replaced by the trainee, and deactivating a trainee disables the account immediately.</li>
   <li>The data stays on the training computer, which by default does not accept connections from other devices. Full trainee names and scores are shown only to signed-in trainers and administrators. Each trainee account sees its own results (not trainer notes) and, on the leaderboard, other trainees by first name and initial only; the leaderboard can hide names entirely when projected, trainees can download a copy of their own data, and exports and database backups are restricted by role, in line with the Data Privacy Act of 2012 (Republic Act No. 10173).</li>
-  <li>If the optional online copy described in Section 1.5 is used, its records are kept by a cloud database service rather than on the training computer. It is therefore used only with test data or with the trainees' explicit consent, its access key is kept out of the source code, and it is never used for the study's data.</li>
+  <li>If the optional online copy described in Section 1.5 is used, its records, including messages and attached files, are kept by a cloud database service rather than on the training computer. It is therefore used only with test data or with the trainees' explicit consent, its access key is kept out of the source code, and it is never used for the study's data.</li>
   <li>The system is presented plainly as a practice aid and not a replacement for accredited CPR certification. Certificates state that they confirm completion of a practice session only, and the competency status is described everywhere as the program's own record, not a certification.</li>
   <li>Quiz scores, competency status, trainer observations and practice assignments are visible only to the trainee concerned and to staff. All analytics, charts and reports are computed from the records actually stored; the system contains no sample or generated data that could be mistaken for real results.</li>
   <li>An activity log records who signed in and who added, changed, deleted or exported records, so that every change to participants' data can be accounted for.</li>
-  <li>Sections limit what each trainer sees to the trainees they are responsible for. Messages and attached files can be opened only by their sender and recipient, trainees cannot contact other trainees through the system, and messages are kept on the training computer and included in each trainee&#8217;s own data download.</li>
+  <li>Sections limit what each trainer sees to the trainees they are responsible for. Messages and attached files can be opened only by their sender and recipient, trainees cannot contact other trainees through the system, and messages are kept on the training computer and included in each trainee&#8217;s own data download. When a sender unsends a message, its text and any attached file are deleted from the server, and from the online copy if one is used; removing a message or a conversation for oneself only hides it for that person.</li>
   <li>All sources are properly cited, and the open-source licenses of MediaPipe and the other libraries are respected.</li>
 </ul>
+
 
 <h2>3.13 Project Timeline</h2>
 <table>
   <caption>Table 7. Project timeline</caption>
-  <tr><th style="width:30%">Phase</th><th>Activities</th></tr>
+  <thead><tr><th style="width:30%">Phase</th><th>Activities</th></tr></thead>
   <tr><td>Planning and review</td><td>Requirements, literature review, verification against the 2025 AHA guidelines</td></tr>
   <tr><td>Design</td><td>Architecture, database, interface, CPR sequence checklist, prop design</td></tr>
   <tr><td>Development</td><td>Vision pipeline, scoring and coaching, API, dashboard, security and offline saving; analytics, knowledge quiz, competency and refresher tracking, practice assignments and administrative tools</td></tr>
