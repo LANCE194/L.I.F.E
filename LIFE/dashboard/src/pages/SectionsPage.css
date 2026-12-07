@@ -3,6 +3,8 @@
 .section-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .section-card { display: flex; flex-direction: column; }
 .section-card.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-50); }
+.section-card .card-header { flex-wrap: nowrap; align-items: flex-start; }
+.section-card .card-header > div:first-child { flex: 1 1 auto; }
 .section-card .card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .section-card-actions { display: flex; gap: 2px; flex-shrink: 0; }
 .section-card-body { display: flex; flex-direction: column; gap: 6px; }
@@ -20,3 +22,11 @@
 .section-assign tbody tr { cursor: pointer; }
 .section-assign tr.row-selected td { background: var(--primary-50); }
 .section-assign input[type='checkbox'] { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+.section-load { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13.5px; color: var(--text-muted); }
+.section-load-note { margin: 0 0 14px; font-size: 13.5px; color: var(--text-muted); }
+.section-load-note strong { color: var(--text); }
+.section-trainer-load { display: flex; align-items: center; gap: 8px; }
+.load-meter { position: relative; display: inline-block; width: 64px; height: 6px; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--border); overflow: hidden; flex-shrink: 0; }
+.load-meter > span { position: absolute; inset: 0 auto 0 0; background: var(--success); border-radius: 999px; }
+.load-meter.near > span { background: #d97706; }
+.load-meter.full > span { background: var(--accent); }

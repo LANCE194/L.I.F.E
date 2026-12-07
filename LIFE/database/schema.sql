@@ -94,7 +94,8 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
     ('visibility_threshold', '0.5'),
     ('bpm_window_intervals', '4'),
     ('metronome_bpm', '110'),
-    ('refresher_days', '180');
+    ('refresher_days', '180'),
+    ('max_trainees_per_trainer', '30');
 
 -- Live status table (single row, id=1). No longer written: the server keeps the live status in
 -- memory (server/lib/liveStatus.js). Kept so older databases and tools still match.

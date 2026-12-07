@@ -36,6 +36,7 @@ export const SETTING_RULES = {
     camera_height: { min: 240, max: 1080, integer: true },
     camera_framerate: { min: 15, max: 60, integer: true },
     refresher_days: { min: 30, max: 730, integer: true },
+    max_trainees_per_trainer: { min: 1, max: 200, integer: true },
 };
 
 function readSettings() {

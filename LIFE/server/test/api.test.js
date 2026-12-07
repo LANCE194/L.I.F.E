@@ -1564,3 +1564,53 @@ test('sections: each trainer sees and messages only his own section; admin sees 
     const log = JSON.stringify((await api('GET', '/api/audit?search=section', { token: adminToken })).json);
     assert.ok(log.includes('section.created') && log.includes('section.trainees_assigned'));
 });
+
+test('sections: a trainer can have at most max_trainees_per_trainer active trainees (default 30)', async () => {
+    assert.equal((await api('GET', '/api/settings', { token: adminToken })).json.settings.max_trainees_per_trainer, 30);
+    assert.equal((await api('PUT', '/api/settings', { token: adminToken, body: { settings: { max_trainees_per_trainer: 0 } } })).status, 400);
+    assert.equal((await api('PUT', '/api/settings', { token: adminToken, body: { settings: { max_trainees_per_trainer: 3 } } })).status, 200);
+    const trainerFor = async name => {
+        await api('POST', '/api/users', { token: adminToken, body: { username: name, password: 'Temp-pass-1', role: 'trainer' } });
+        const login = await api('POST', '/api/auth/login', { body: { username: name, password: 'Temp-pass-1' } });
+        const token = (await api('POST', '/api/auth/change-password', { token: login.json.token, body: { currentPassword: 'Temp-pass-1', newPassword: `${name}-Pass-1` } })).json.token;
+        return { token, id: (await api('GET', '/api/auth/me', { token })).json.user.user_id };
+    };
+    const full = await trainerFor('cap.trainer1');
+    const other = await trainerFor('cap.trainer2');
+    const make = async name => (await api('POST', '/api/trainees', { token: adminToken, body: { full_name: name, consent_given: true } })).json.trainee.trainee_id;
+    const ids = [];
+    for (let i = 1; i <= 5; i++) ids.push(await make(`Cap Trainee ${i}`));
+    const sec1 = (await api('POST', '/api/sections', { token: adminToken, body: { name: 'Cap 1', trainer_id: full.id } })).json.section.section_id;
+    const sec1b = (await api('POST', '/api/sections', { token: adminToken, body: { name: 'Cap 1b', trainer_id: full.id } })).json.section.section_id;
+    const sec2 = (await api('POST', '/api/sections', { token: adminToken, body: { name: 'Cap 2', trainer_id: other.id } })).json.section.section_id;
+
+    // Moving 4 into a trainer with a limit of 3 is refused, with a clear message; 3 fit.
+    const tooMany = await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: sec1, trainee_ids: ids.slice(0, 4) } });
+    assert.equal(tooMany.status, 409);
+    assert.match(tooMany.json.error, /cap\.trainer1 already has 0 of 3 trainees; only 3 more/);
+    assert.equal((await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: sec1, trainee_ids: ids.slice(0, 3) } })).json.moved, 3);
+    // The limit is per trainer, across all his sections; moving between his own sections is fine.
+    assert.equal((await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: sec1b, trainee_ids: [ids[3]] } })).status, 409);
+    assert.equal((await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: sec1b, trainee_ids: [ids[0]] } })).status, 200);
+    // New trainee, edit into his section, and giving him another trainer's section are refused too.
+    assert.equal((await api('POST', '/api/trainees', { token: adminToken, body: { full_name: 'Cap Extra', section_id: sec1 } })).status, 409);
+    assert.equal((await api('POST', '/api/trainees', { token: full.token, body: { full_name: 'Cap Own Extra', section_id: sec1 } })).status, 409);
+    assert.equal((await api('PUT', `/api/trainees/${ids[3]}`, { token: adminToken, body: { section_id: sec1 } })).status, 409);
+    await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: sec2, trainee_ids: [ids[3]] } });
+    assert.equal((await api('PUT', `/api/sections/${sec2}`, { token: adminToken, body: { trainer_id: full.id } })).status, 409);
+    // A deactivated trainee frees a place; reactivating needs one.
+    assert.equal((await api('DELETE', `/api/trainees/${ids[1]}`, { token: adminToken })).status, 200);
+    assert.equal((await api('PUT', `/api/trainees/${ids[4]}`, { token: adminToken, body: { section_id: sec1 } })).status, 200);
+    assert.equal((await api('PUT', `/api/trainees/${ids[1]}`, { token: adminToken, body: { is_active: true } })).status, 409);
+    // Import stops at the limit, row by row.
+    const imported = (await api('POST', '/api/trainees/import', { token: adminToken, body: { section_id: sec2, rows: [{ full_name: 'Cap Imp 1' }, { full_name: 'Cap Imp 2' }, { full_name: 'Cap Imp 3' }] } })).json;
+    assert.equal(imported.created.length, 2); // trainer 2 already has 1
+    assert.match(imported.skipped[0].reason, /limit/);
+    const listing = (await api('GET', '/api/sections', { token: adminToken })).json;
+    assert.equal(listing.max_trainees_per_trainer, 3);
+    assert.equal(listing.trainers.find(t => t.user_id === full.id).trainees, 3);
+    assert.equal((await api('GET', '/api/sections', { token: full.token })).json.my_trainees, 3);
+
+    for (const s of listing.sections) await api('DELETE', `/api/sections/${s.section_id}`, { token: adminToken });
+    await api('PUT', '/api/settings', { token: adminToken, body: { settings: { max_trainees_per_trainer: 30 } } });
+});

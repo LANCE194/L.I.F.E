@@ -723,6 +723,7 @@ export interface Settings {
   bpm_window_intervals: number;
   metronome_bpm: number;
   refresher_days: number;
+  max_trainees_per_trainer: number;
 }
 
 export interface SettingsUpdateRequest {
@@ -741,6 +742,7 @@ export interface SettingsUpdateRequest {
   bpm_window_intervals?: number;
   metronome_bpm?: number;
   refresher_days?: number;
+  max_trainees_per_trainer?: number;
 }
 
 // Health
@@ -893,5 +895,10 @@ export interface SectionsResponse {
   sectioning: boolean;
   /** Admin only. */
   unassigned_trainees?: number;
-  trainers?: { user_id: number; username: string; is_active: boolean }[];
+  /** Admin only; `trainees` = active trainees across the trainer's sections. */
+  trainers?: { user_id: number; username: string; is_active: boolean; trainees: number }[];
+  /** The most active trainees one trainer may have (setting, default 30). */
+  max_trainees_per_trainer: number;
+  /** Trainer only: his active trainees across his sections. */
+  my_trainees?: number;
 }

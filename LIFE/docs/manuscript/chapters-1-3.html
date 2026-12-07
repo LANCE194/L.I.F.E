@@ -169,7 +169,7 @@
 <ol>
   <li>To develop a computer-vision module in TypeScript, using MediaPipe Tasks Vision (Pose Landmarker and Hand Landmarker), that runs in the browser, detects upper-body and hand landmarks, and computes the elbow angle, compression cadence and hand position in real time.</li>
   <li>To give real-time feedback on the live camera view: whether the elbows are locked, the current cadence (BPM), one coaching cue at a time chosen by priority (for example, "Push faster" or "Lock your elbows"), an optional metronome and optional spoken cues. Alongside this, the system guides the trainee step by step through the 2025 AHA adult CPR sequence, with breath prompts at the correct compression-to-breath ratio, a guided AED pause and the 2-minute compressor switch. A test mode hides all coaching to measure what the trainee can do without help, and the cues can be shown and spoken in English or Filipino.</li>
-  <li>To build a local web dashboard (React and TypeScript, served by Node.js and Express with an SQLite database) that works entirely offline. It stores trainee profiles and consent, sessions, per-compression data and the trainer-confirmed CPR sequence. It provides a live session monitor, a leaderboard, session history, an analytics page that compares self-practice with actual sessions using only recorded data, PDF reports with CSV exports, class reports and a Certificate of Practice Completion. It also provides administrative tools: bulk import of class lists, announcements, an activity log and the evaluation questionnaire answered in the app. Administrators, trainers and trainees each get the access their role needs, and trainees can have their own sign-in accounts to review their progress and practice on their own.</li>
+  <li>To build a local web dashboard (React and TypeScript, served by Node.js and Express with an SQLite database) that works entirely offline. It stores trainee profiles and consent, sessions, per-compression data and the trainer-confirmed CPR sequence. It provides a live session monitor, a leaderboard, session history, an analytics page that compares self-practice with actual sessions using only recorded data, PDF reports with CSV exports, class reports and a Certificate of Practice Completion. It also provides administrative tools: bulk import of class lists, announcements, an activity log and the evaluation questionnaire answered in the app. Administrators, trainers and trainees each get the access their role needs, and trainees can have their own sign-in accounts to review their progress and practice on their own. Administrators divide the trainees into sections and give each section one trainer, who then sees only the trainees in their own sections, up to 30 trainees per trainer. Trainers and administrators can edit the CPR Quiz questions and the evaluation statements, and a private messaging feature lets administrators, trainers and trainees communicate inside the system.</li>
   <li>To support learning and skill retention beyond a single session. The system computes the chest compression fraction and rescuer fatigue for each session and records the trainer's observation of compression depth, chest recoil and hand position. It provides a CPR knowledge quiz with item analysis, keeps a competency record that expires after a set refresher period, and lets trainers assign targeted practice whose progress is tracked from the trainee's sessions.</li>
   <li>To design a low-cost DIY chest prop that can stand in for a commercial manikin during practice.</li>
   <li>To evaluate how accurately the system detects posture and rate (confusion matrix, precision, recall, F1-score and BPM error), how closely trainees follow the CPR procedure, the change in knowledge between the first and the latest quiz attempt, and the overall quality of the system using the ISO/IEC 25010 software quality model.</li>
@@ -177,7 +177,7 @@
 
 <h2>1.4 Significance of the Study</h2>
 <p><strong>Trainees and students.</strong> They get immediate, objective feedback on their posture, their rhythm and the order of the CPR steps, so they can fix mistakes while practicing instead of waiting for an instructor to review them later. With their own sign-in, they can also look back at their progress and practice between supervised sessions. The quiz explains every answer, and the practice their trainer assigns updates by itself as they train.</p>
-<p><strong>Trainers and student safety clubs.</strong> They get a record of each trainee's progress over time and can rank performance. They can also see who has met the program's competency requirements and whose refresher is due, assign practice aimed at each trainee's weak points, find the quiz questions a class most often gets wrong, and print class reports for school records. This gives them data to back up decisions about who is ready for formal certification.</p>
+<p><strong>Trainers and student safety clubs.</strong> They get a record of each trainee's progress over time and can rank performance. They can also see who has met the program's competency requirements and whose refresher is due, assign practice aimed at each trainee's weak points, find the quiz questions a class most often gets wrong, and print class reports for school records. Each trainer works with their own section of at most 30 trainees, can keep the quiz questions up to date, and can answer trainees&#8217; questions through the built-in messages. This gives them data to back up decisions about who is ready for formal certification.</p>
 <p><strong>Public schools.</strong> Because the system runs on laptops the school already owns, a free web browser and inexpensive materials, cost becomes much less of a barrier. This helps schools with tight budgets and unreliable internet offer first-aid training.</p>
 <p><strong>Barangay responders and the community.</strong> Responders who are better trained make the community more ready for emergencies and may improve the survival chances of people who suffer cardiac arrest.</p>
 <p><strong>Future researchers.</strong> The study leaves behind a documented and tested starting point, including open evaluation tools, for low-cost, vision-based skills training that others can extend to different first-aid procedures.</p>
@@ -201,6 +201,9 @@
   <li>A competency record for each trainee, based on a passed test-mode session, its compression fraction, the trainer's observation and the quiz, which expires after a set refresher period (180 days by default).</li>
   <li>Practice assignments given by trainers, with progress counted from the trainee's sessions; an analytics page comparing self-practice with actual sessions; and a class report. All three are built only from the records stored in the database.</li>
   <li>Administrative tools: bulk import of trainees from a spreadsheet, announcements, an activity log of sign-ins and changes, and the evaluation questionnaire answered in the app.</li>
+  <li>Sections: the administrator groups trainees into sections (classes) and assigns one trainer to each section. A trainer can handle several sections but at most 30 active trainees in total (a limit the administrator can change), and sees only the trainees in their own sections. Administrators see every trainee.</li>
+  <li>Editable question banks: trainers and administrators can edit, add, reorder, remove and restore the CPR Quiz questions and the evaluation statements. Removed items are hidden rather than deleted, and scores already given do not change.</li>
+  <li>Private messages between an administrator and a trainer, a trainer and a trainee, or an administrator and a trainee, with a count of unread messages in the menu. Trainees cannot message one another, and a trainer can message only the trainees in their own sections.</li>
 </ul>
 <p><strong>Delimitations.</strong></p>
 <ul>
@@ -211,6 +214,9 @@
   <li>The camera evaluates adult CPR technique only. Choosing a child or infant victim changes just the compression-to-breath ratio and the cycle count used for practice. Child and infant compression technique, including the two-finger or two-thumb method for infants, is not evaluated.</li>
   <li>Accuracy can change with lighting, camera angle, clothing and anything blocking the camera's view. Testing is carried out indoors under controlled conditions.</li>
   <li>Participants come only from the selected school or organization in Iligan City, so the results may not apply to every population.</li>
+  <li>Messages are short text conversations between two accounts. There are no group chats, attachments, voice or video calls, and new messages are fetched every few seconds rather than pushed instantly. On the offline installation, only accounts that sign in on the training laptop (or on its local network, if the administrator enables it) can exchange messages; people on separate devices can do so only on the online copy.</li>
+  <li>The study's knowledge test and questionnaire use the 18 default quiz questions and the 24 default statements. Questions or statements that users edit or add have not been validated by experts, so any change made during the data gathering period is recorded and reported with the results.</li>
+  <li>The limit of 30 trainees per trainer is a rule of the training program, applied by the system when trainees are assigned; it is not a technical limit of the software.</li>
   <li>The study evaluates the offline installation on the training laptop. An online copy of the dashboard can also be hosted for demonstrations. When that copy is set up to keep its data, trainee records are stored in a cloud database service (Turso) instead of on the training computer. The online copy is not used to collect the study's data.</li>
 </ul>
 
@@ -229,17 +235,20 @@
   <li><strong>DIY chest prop.</strong> A cheap, improvised chest simulator used in place of a commercial CPR manikin.</li>
   <li><strong>Hand Landmarker.</strong> A MediaPipe model that finds 21 landmarks on each detected hand (the wrist and four points on each finger). Here it is used to check that the hands are stacked.</li>
   <li><strong>Hands-only CPR.</strong> Continuous chest compressions without rescue breaths, recommended for rescuers who are untrained or unwilling to give breaths.</li>
-  <li><strong>Knowledge quiz.</strong> An 18-item multiple-choice test on adult basic life support taken in the app. A trainee's first attempt serves as a pre-test and the latest as a post-test.</li>
+  <li><strong>Knowledge quiz.</strong> A multiple-choice test on adult basic life support taken in the app. It starts with 18 default questions, which trainers and administrators can edit. A trainee's first attempt serves as a pre-test and the latest as a post-test.</li>
   <li><strong>Leaderboard.</strong> A list of trainees ranked by average accuracy. By default it counts every recorded session, and it can be narrowed to trainer-supervised or self-practice sessions; names can be hidden when it is shown in public.</li>
   <li><strong>Locked elbows.</strong> Arms held fully straight, so the rescuer's body weight passes through them. In this system, it means an elbow angle at or above a calibrated threshold (160 degrees by default).</li>
   <li><strong>MediaPipe Pose Landmarker.</strong> An open-source Google model, available through the MediaPipe Tasks Vision library, that finds 33 body landmarks in images or video in real time, each with coordinates and a visibility score.</li>
+  <li><strong>Messages.</strong> Private text conversations between two accounts inside the system. Administrators and trainers can message each other; a trainer and a trainee can message each other when the trainee is in that trainer&#8217;s section; trainees cannot message other trainees.</li>
   <li><strong>Offline system.</strong> A system that runs entirely on local hardware and does not need an internet connection.</li>
   <li><strong>Pose estimation.</strong> A computer-vision technique that finds the main body joints in images or video.</li>
   <li><strong>Practice assignment.</strong> Practice a trainer asks a trainee to do, for example three sessions with the rate in range. Progress is counted automatically from the trainee's sessions saved after the assignment was made.</li>
   <li><strong>Procedure adherence score.</strong> The percentage of applicable CPR procedure items a trainee followed in a session (for example, doing the steps in order, giving breaths after every cycle, keeping pauses under 10 seconds). It is reported separately from the accuracy score.</li>
+  <li><strong>Question bank.</strong> The set of CPR Quiz questions or evaluation statements stored in the database, which trainers and administrators can edit in the app. It starts with the 18 default questions and the 24 default statements.</li>
   <li><strong>Refresher period.</strong> The number of days a competency assessment stays valid (180 by default) before the trainee must be assessed again, because CPR skills fade over time.</li>
   <li><strong>Rescuer fatigue.</strong> A fall in compression quality as the rescuer tires. Here it is flagged when, from the first to the last third of a session, the share of correct compressions drops by at least 10 percentage points, the share with locked elbows drops by at least 15 points, or the average rate changes by at least 10 per minute.</li>
   <li><strong>Scorable compression.</strong> A detected compression for which both the elbow angle and the cadence could be measured. Compressions where the elbow was out of view are reported separately as unscorable.</li>
+  <li><strong>Section.</strong> A group of trainees, such as one class, handled by one trainer. A trainer can handle several sections but at most 30 active trainees in total, and sees only the trainees in their own sections.</li>
   <li><strong>Self-practice session.</strong> A session a trainee starts on their own sign-in account. It is saved to the trainee's progress and to the session history, shown to the trainer, and counted on the leaderboard and in the dashboard statistics; it is flagged so that it can be separated from trainer-supervised sessions.</li>
   <li><strong>SQLite.</strong> A self-contained relational database engine that stores everything in a single file and does not need a separate database server.</li>
   <li><strong>Supervised session.</strong> A session run by a trainer or administrator. Supervised sessions are the data set analyzed in Chapter 4, and the leaderboard and dashboard statistics can be narrowed to them.</li>
@@ -488,7 +497,7 @@
 <path class="b" d="M414,322 v46 a68,9 0 0,0 136,0 v-46"/>
 <ellipse class="b" cx="482" cy="322" rx="68" ry="9"/>
 <text x="482" y="345" class="c t">SQLite: life.db (WAL)</text>
-<text x="482" y="359" class="c xs">11 tables; each session saved</text>
+<text x="482" y="359" class="c xs">15 tables; each session saved</text>
 <text x="482" y="371" class="c xs">in one transaction</text>
 <text x="482" y="397" class="c xs i">Listens on 127.0.0.1 only</text>
 <circle class="skin" cx="50" cy="452" r="6.0"/><path class="b" d="M39.0,477.0 q0,-15 11.0,-15 q11.0,0 11.0,15 z"/>
@@ -512,6 +521,7 @@
 <p><strong>2. Feedback layer (React dashboard).</strong> The Live Session page shows the camera view with a skeleton drawn over the evaluated arm (green when it is locked, red when it is bent), the elbow angle, the current BPM, and the trainee's fingers (gold when the hands are stacked). It also shows a large coaching cue in color, the readiness checks, an optional Web Audio metronome and optional spoken cues, the session timer and the step-by-step CPR panel. When the session ends, a summary appears with a timeline of the compressions and the procedure checklist.</p>
 <p><strong>3. Data and dashboard layer (Node.js, Express, SQLite).</strong> Each finished session is saved in the browser first (IndexedDB) and then sent to the local REST API, which checks it and writes it to an SQLite database in a single transaction (better-sqlite3, write-ahead logging). Any session that could not be sent is uploaded automatically once the server is available again. The dashboard shows statistics, a live monitor that refreshes every 2.5 seconds, the leaderboard, session history, trainee progress, exports and settings.</p>
 <p>Around the sessions, the dashboard provides the functions a training program needs (Table 4 lists the tables behind them). The Analytics page compares self-practice with actual sessions over a chosen period. It covers accuracy, pass rate, rate on target, compression fraction, fatigue, coached versus test-mode results and the trainer's observations, for all trainees or one organization. Every figure on it is computed by the server from the sessions stored in the database. The page uses no sample or generated data, and it shows an empty state when there are no sessions in the chosen period. The CPR Quiz, the competency record, practice assignments and the class report are described in Section 3.6.6. Administrators can also import a class list from a spreadsheet, post announcements to trainees or staff, review an activity log of sign-ins and changes, and see the results of the evaluation questionnaire answered in the app (Section 3.9).</p>
+<p>Three functions organize the people who use the system. <strong>Sections.</strong> The administrator creates sections (for example, one per class), assigns one trainer to each, and moves trainees into them. From the first section on, every page, report and export a trainer opens is limited to the trainees in their own sections, including the live monitor, the leaderboard, quiz results, the competency records and practice assignments; a trainee's own leaderboard ranks only the trainees in the same section. A trainer may have at most 30 active trainees across their sections. The administrator can change this number, and any move, new trainee or reactivation that would go over it is refused with a message saying how many places are left. <strong>Editable question banks.</strong> Trainers and administrators can change the CPR Quiz questions and the evaluation statements in the app (Sections 3.6.6 and 3.9). <strong>Messages.</strong> A Messages page lets two accounts exchange private text messages. The open conversation is refreshed every 4 seconds, the menu shows the number of unread messages, and each message is marked as sent or seen. Messages are stored in the same database and never leave the training computer.</p>
 <p>Figure 4 shows how a finished session is saved. The session stays in the browser until the server confirms that it has been written to the database, so stopping the server or an expired sign-in does not lose any data, and sending the same session twice never creates a duplicate.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 318" role="img" aria-label="Saving a session">
@@ -547,57 +557,63 @@
 </svg>
 <figcaption>Figure 4. Saving a finished session</figcaption>
 </figure>
-<p>Access is controlled through user accounts with three roles. Trainers manage trainees, run sessions, record observations and assign practice, and they see the analytics, competency records, quiz results and class reports. Administrators can do the same and also manage settings, staff accounts, per-compression data exports, the deletion of sessions, bulk imports, announcements, the activity log and the questionnaire results. When an administrator adds a trainee, the system can create a sign-in account for that trainee. The username is generated from the trainee's name, and a random temporary password is shown once to the administrator, who hands it to the trainee.</p>
-<p>A trainee account can see that trainee's own progress (sessions, leaderboard rank, accuracy trend, procedure results, trainer observations, coaching tips, badges, competency status and assigned practice), the leaderboard, the CPR guide, the CPR quiz and the evaluation questionnaire. It can also start practice sessions or record an actual session. In that case the Live Session opens locked to the trainee's own profile, and the server accepts sessions only for that trainee and marks them as self-practice or as an actual session recorded by the trainee. Each self-practice session is recorded for both sides: it appears on the trainer's live monitor while it runs, and once saved it shows up in the trainee's progress, in the trainer's session history and recent-activity list, and on the leaderboard. The leaderboard and the dashboard statistics (sessions today, totals, average accuracy and rate, pass rate, the 30-day accuracy trend and the top-five ranking) count all sessions by default and can be switched to trainer-supervised or self-practice sessions only. On the leaderboard, a trainee sees their own row marked and other trainees by first name and initial only. Trainees can download their own data (a complete personal record, a PDF progress report, a CSV of their sessions and a certificate for each session), and the administrator can download a full backup of the database or an export of all records. All other staff functions are closed to trainee accounts, and deactivating a trainee disables the account.</p>
+<p>Access is controlled through user accounts with three roles. Trainers manage trainees, run sessions, record observations and assign practice, and they see the analytics, competency records, quiz results and class reports. Administrators can do the same and also manage settings, staff accounts, per-compression data exports, the deletion of sessions, bulk imports, announcements, the activity log and the questionnaire results. When an administrator adds a trainee, the system can create a sign-in account for that trainee. The username is generated from the trainee's name, and a random temporary password is shown once to the administrator, who hands it to the trainee. Only the administrator creates sections, chooses each section&#8217;s trainer and decides which section a trainee belongs to. A trainer can edit the quiz and the questionnaire, message the administrators, other trainers and their own trainees, and add trainees only to their own sections.</p>
+<p>A trainee account can see that trainee's own progress (sessions, leaderboard rank, accuracy trend, procedure results, trainer observations, coaching tips, badges, competency status and assigned practice), the leaderboard, the CPR guide, the CPR quiz and the evaluation questionnaire. It can also start practice sessions or record an actual session. In that case the Live Session opens locked to the trainee's own profile, and the server accepts sessions only for that trainee and marks them as self-practice or as an actual session recorded by the trainee. Each self-practice session is recorded for both sides: it appears on the trainer's live monitor while it runs, and once saved it shows up in the trainee's progress, in the trainer's session history and recent-activity list, and on the leaderboard. The leaderboard and the dashboard statistics (sessions today, totals, average accuracy and rate, pass rate, the 30-day accuracy trend and the top-five ranking) count all sessions by default and can be switched to trainer-supervised or self-practice sessions only. On the leaderboard, a trainee sees their own row marked and other trainees by first name and initial only. Trainees can download their own data (a complete personal record, a PDF progress report, a CSV of their sessions and a certificate for each session), and the administrator can download a full backup of the database or an export of all records. All other staff functions are closed to trainee accounts, and deactivating a trainee disables the account. A trainee can also message their own trainer and the administrators, but not other trainees.</p>
 <p>Passwords are hashed with bcrypt, and usernames are matched without regard to letter case. Sign-in uses signed tokens that can be revoked, repeated failed sign-ins lead to a temporary lockout, and any initial or temporary password must be changed at first sign-in. Figure 5 summarizes what each role can do.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 420" role="img" aria-label="Roles and access">
+<svg class="dg" viewBox="0 0 600 474" role="img" aria-label="Roles and access">
   <!-- Administrator -->
   <g class="actor"><circle cx="48" cy="38" r="9"/><path d="M48,47 V74 M34,56 H62 M48,74 L37,92 M48,74 L59,92"/></g>
   <text x="48" y="108" class="c t">Administrator</text>
   <path class="ln" d="M74,66 H100"/>
-  <rect class="b" x="100" y="6" width="492" height="119" rx="4"/>
-  <text x="114" y="30" class="m t i">All trainer functions, plus:</text>
+  <rect class="b" x="100" y="6" width="492" height="138" rx="4"/>
+  <text x="114" y="30" class="m"><tspan class="i">All trainer functions, plus:</tspan></text>
   <text x="114" y="49" class="m">&#8226; Create trainee sign-in accounts</text>
   <text x="114" y="68" class="m">&#8226; Reset trainee passwords</text>
   <text x="114" y="87" class="m">&#8226; Import class lists (CSV)</text>
   <text x="114" y="106" class="m">&#8226; Manage staff accounts</text>
-  <text x="354" y="30" class="m">&#8226; Change settings and refresher period</text>
-  <text x="354" y="49" class="m">&#8226; Per-compression data; delete sessions</text>
-  <text x="354" y="68" class="m">&#8226; Announcements and activity log</text>
-  <text x="354" y="87" class="m">&#8226; Survey results; database backups</text>
-  <text x="354" y="106" class="m">&#8226; Export all records (JSON)</text>
+  <text x="114" y="125" class="m">&#8226; Create sections, choose their trainer</text>
+  <text x="354" y="30" class="m">&#8226; Put trainees in sections (30 per trainer)</text>
+  <text x="354" y="49" class="m">&#8226; Change settings and refresher period</text>
+  <text x="354" y="68" class="m">&#8226; Per-compression data; delete sessions</text>
+  <text x="354" y="87" class="m">&#8226; Announcements and activity log</text>
+  <text x="354" y="106" class="m">&#8226; Survey results; database backups</text>
+  <text x="354" y="125" class="m">&#8226; Sees every trainee; export all (JSON)</text>
   <!-- Trainer -->
-  <g class="actor"><circle cx="48" cy="171" r="9"/><path d="M48,180 V207 M34,189 H62 M48,207 L37,225 M48,207 L59,225"/></g>
-  <text x="48" y="241" class="c t">Trainer</text>
-  <path class="ln" d="M74,199 H100"/>
-  <rect class="b" x="100" y="139" width="492" height="119" rx="4"/>
-  <text x="114" y="163" class="m">&#8226; Add and edit trainees; record consent</text>
-  <text x="114" y="182" class="m">&#8226; Live Sessions (coached or test mode)</text>
-  <text x="114" y="201" class="m">&#8226; Watch the live session monitor</text>
-  <text x="114" y="220" class="m">&#8226; Record trainer observations</text>
-  <text x="114" y="239" class="m">&#8226; Assign practice to trainees</text>
-  <text x="354" y="163" class="m">&#8226; Dashboard, analytics, leaderboard</text>
-  <text x="354" y="182" class="m">&#8226; Session history and competency status</text>
-  <text x="354" y="201" class="m">&#8226; Quiz results and item analysis</text>
-  <text x="354" y="220" class="m">&#8226; Reports, class report, certificates</text>
-  <text x="354" y="239" class="m">&#8226; CPR Guide, CPR Quiz, survey</text>
+  <g class="actor"><circle cx="48" cy="188" r="9"/><path d="M48,197 V224 M34,206 H62 M48,224 L37,242 M48,224 L59,242"/></g>
+  <text x="48" y="258" class="c t">Trainer</text>
+  <path class="ln" d="M74,216 H100"/>
+  <rect class="b" x="100" y="156" width="492" height="138" rx="4"/>
+  <text x="114" y="180" class="m">&#8226; Only the trainees in their own sections</text>
+  <text x="114" y="199" class="m">&#8226; Add and edit trainees; record consent</text>
+  <text x="114" y="218" class="m">&#8226; Live Sessions (coached or test mode)</text>
+  <text x="114" y="237" class="m">&#8226; Live monitor; trainer observations</text>
+  <text x="114" y="256" class="m">&#8226; Assign practice to trainees</text>
+  <text x="114" y="275" class="m">&#8226; Edit quiz questions and survey items</text>
+  <text x="354" y="180" class="m">&#8226; Dashboard, analytics, leaderboard</text>
+  <text x="354" y="199" class="m">&#8226; Session history and competency status</text>
+  <text x="354" y="218" class="m">&#8226; Quiz results and item analysis</text>
+  <text x="354" y="237" class="m">&#8226; Reports, class report, certificates</text>
+  <text x="354" y="256" class="m">&#8226; Messages: admins, trainers, own trainees</text>
+  <text x="354" y="275" class="m">&#8226; CPR Guide, CPR Quiz, survey</text>
   <!-- Trainee -->
-  <g class="actor"><circle cx="48" cy="304" r="9"/><path d="M48,313 V340 M34,322 H62 M48,340 L37,358 M48,340 L59,358"/></g>
-  <text x="48" y="374" class="c t">Trainee</text>
-  <path class="ln" d="M74,332 H100"/>
-  <rect class="hl" x="100" y="272" width="492" height="119" rx="4"/>
-  <text x="114" y="296" class="m">&#8226; Own progress, rank and accuracy trend</text>
-  <text x="114" y="315" class="m">&#8226; Self-practice or actual sessions</text>
-  <text x="114" y="334" class="m">&#8226; Competency, coaching tips, badges</text>
-  <text x="114" y="353" class="m">&#8226; Practice assigned by the trainer</text>
-  <text x="114" y="372" class="m">&#8226; Leaderboard, others shown as &#8220;Ana R.&#8221;</text>
-  <text x="354" y="296" class="m">&#8226; CPR Guide, CPR Quiz, evaluation survey</text>
-  <text x="354" y="315" class="m">&#8226; Download own data (JSON, PDF, CSV)</text>
-  <text x="354" y="334" class="m">&#8226; Certificate for each own session</text>
-  <text x="354" y="353" class="m">&#8226; Must replace the temporary password</text>
-  <text x="354" y="372" class="m">&#8226; No access to staff pages</text>
-  <text x="300" y="414" class="c s i">The server checks the signed-in role on every request; deactivating an account signs it out everywhere.</text>
+  <g class="actor"><circle cx="48" cy="338" r="9"/><path d="M48,347 V374 M34,356 H62 M48,374 L37,392 M48,374 L59,392"/></g>
+  <text x="48" y="408" class="c t">Trainee</text>
+  <path class="ln" d="M74,366 H100"/>
+  <rect class="hl" x="100" y="306" width="492" height="138" rx="4"/>
+  <text x="114" y="330" class="m">&#8226; Own progress, rank and accuracy trend</text>
+  <text x="114" y="349" class="m">&#8226; Self-practice or actual sessions</text>
+  <text x="114" y="368" class="m">&#8226; Competency, coaching tips, badges</text>
+  <text x="114" y="387" class="m">&#8226; Practice assigned by the trainer</text>
+  <text x="114" y="406" class="m">&#8226; Leaderboard of own section (&#8220;Ana R.&#8221;)</text>
+  <text x="114" y="425" class="m">&#8226; Messages: own trainer and the admins</text>
+  <text x="354" y="330" class="m">&#8226; CPR Guide, CPR Quiz, evaluation survey</text>
+  <text x="354" y="349" class="m">&#8226; Download own data (JSON, PDF, CSV)</text>
+  <text x="354" y="368" class="m">&#8226; Certificate for each own session</text>
+  <text x="354" y="387" class="m">&#8226; Must replace the temporary password</text>
+  <text x="354" y="406" class="m">&#8226; Cannot message other trainees</text>
+  <text x="354" y="425" class="m">&#8226; No access to staff pages</text>
+  <text x="300" y="466" class="c s i">The server checks the signed-in role and section on every request; deactivating an account signs it out everywhere.</text>
 </svg>
 <figcaption>Figure 5. User roles and what each role can access</figcaption>
 </figure>
@@ -1301,7 +1317,8 @@
 </figure>
 
 <h3>3.6.6 Knowledge Quiz, Competency Record and Practice Assignments</h3>
-<p><strong>Knowledge quiz.</strong> The CPR Quiz has 18 multiple-choice questions, each with four choices, on adult basic life support as described in Section 2.1.1. It covers scene safety, recognizing cardiac arrest, calling 911, hand position, rate, depth, recoil, technique, breaths, hands-only CPR, interruptions, the AED, team CPR, children and when to stop. The questions and their choices are shuffled at every attempt, and the correct answers stay on the server until the quiz is submitted. The score is the percentage of correct answers, and 80% or more passes. After submitting, the trainee sees every answer with an explanation and can take the quiz again. For trainers, the system shows each trainee's first, latest and best score, and the average first attempt (pre-test) and latest attempt (post-test). For each question it shows the share of attempts answered correctly and the wrong answer chosen most often (item analysis). The attempts can be downloaded as CSV, with one row per attempt and a column per question marking it correct or not.</p>
+<p><strong>Knowledge quiz.</strong> The CPR Quiz starts with 18 multiple-choice questions, each with four choices, on adult basic life support as described in Section 2.1.1. It covers scene safety, recognizing cardiac arrest, calling 911, hand position, rate, depth, recoil, technique, breaths, hands-only CPR, interruptions, the AED, team CPR, children and when to stop. The questions and their choices are shuffled at every attempt, and the correct answers stay on the server until the quiz is submitted. The score is the percentage of correct answers, and 80% or more passes. After submitting, the trainee sees every answer with an explanation and can take the quiz again. For trainers, the system shows each trainee's first, latest and best score, and the average first attempt (pre-test) and latest attempt (post-test). For each question it shows the share of attempts answered correctly and the wrong answer chosen most often (item analysis). The attempts can be downloaded as CSV, with one row per attempt and a column per question marking it correct or not.</p>
+<p><strong>Editing the quiz.</strong> Trainers and administrators can change the questions on the quiz page&#8217;s <em>Edit questions</em> tab: the topic, the wording, two to six choices, which choice is correct and the explanation. They can also add questions, change their order, remove a question and restore it. A removed question is hidden rather than deleted and question codes are never reused, so earlier attempts keep their meaning, and the score stored with each attempt never changes. Editing a question that has already been answered shows a warning, because the item analysis uses the current correct answer. <em>Restore defaults</em> brings back the 18 original questions and keeps any added ones, and every change is recorded in the activity log. For the study, the 18 default questions are used without changes (Section 1.5).</p>
 <p><strong>Competency record.</strong> A trainee is recorded as competent when all four requirements are met:</p>
 <ol>
   <li>an actual session in test mode with a Pass result;</li>
@@ -1406,232 +1423,319 @@
 <p>It can be downloaded as a PDF, which adds a table of what each trainee still needs, or as CSV.</p>
 
 <h2>3.7 Database Design</h2>
-<p>The SQLite database (file <em>database/life.db</em>) uses write-ahead logging, so a crash or a power interruption cannot corrupt it. It is also backed up automatically once a day, and the last 14 copies are kept. When the system is updated, a migration step adds new columns and tables to an existing database without losing data (the current schema is version 6). It also fills in values for sessions recorded earlier, such as the fatigue measures. Table 4 lists the tables.</p>
+<p>The SQLite database (file <em>database/life.db</em>) uses write-ahead logging, so a crash or a power interruption cannot corrupt it. It is also backed up automatically once a day, and the last 14 copies are kept. When the system is updated, a migration step adds new columns and tables to an existing database without losing data (the current schema is version 8). It also fills in values for sessions recorded earlier, such as the fatigue measures. Table 4 lists the tables.</p>
 <table>
   <caption>Table 4. Database tables</caption>
   <tr><th style="width:22%">Table</th><th>Main fields</th></tr>
-  <tr><td>trainees</td><td>trainee_id, full_name, organization, notes, consent_given, is_active, weekly_goal (practice sessions per week), date_registered</td></tr>
+  <tr><td>trainees</td><td>trainee_id, full_name, organization, notes, consent_given, is_active, weekly_goal (practice sessions per week), date_registered, section_id (the trainee&#8217;s section)</td></tr>
   <tr><td>sessions</td><td>session_id, client_session_id (prevents duplicate uploads), trainee_id, date_time, duration_sec, total_compressions, avg_bpm, elbow_lock_pct, accuracy_pct, counts (correct, incorrect, unscorable, average FPS and inference time, hands-stacked percentage, cycles completed, compressions per cycle, victim type, number of rescuers, skipped breaths, pauses over 10 seconds, AED shocks, hands-only flag, procedure score, compression fraction, test-mode flag, self-practice or trainee-recorded flag, fatigue measures), procedure_steps (trainer-confirmed CPR sequence), observation (trainer's judgment of depth, recoil and hand position, and a note), result</td></tr>
   <tr><td>session_details</td><td>detail_id, session_id, ts (milliseconds), bpm, elbow_angle, elbow_locked: one row per compression, used for charts and accuracy evaluation</td></tr>
   <tr><td>users</td><td>user_id, username, password_hash, role (admin, trainer, trainee), trainee_id (links a trainee account to its trainee profile), is_active, must_change_password, token_version, created_at</td></tr>
-  <tr><td>settings</td><td>key, value: calibration and session parameters (thresholds, BPM range, session length, pass mark, metronome speed, camera mode, refresher period)</td></tr>
+  <tr><td>settings</td><td>key, value: calibration and session parameters (thresholds, BPM range, session length, pass mark, metronome speed, camera mode, refresher period, trainees per trainer)</td></tr>
   <tr><td>live_status</td><td>trainee_id, status, accuracy_pct, bpm, elbow_lock_pct, compressions, elapsed_sec, updated_at: the session in progress, read by the live monitor</td></tr>
   <tr><td>quiz_attempts</td><td>attempt_id, user_id, trainee_id, score_pct, correct, total, answers (question and chosen answer), created_at</td></tr>
   <tr><td>assignments</td><td>assignment_id, trainee_id, title, focus (which sessions count), target_sessions, target_accuracy, due_date, note, status (open or cancelled), created_by, created_at</td></tr>
   <tr><td>survey_responses</td><td>response_id, user_id, respondent_group (trainee or trainer), answers (FS1 to PO4, scores 1 to 5), comment, created_at, updated_at</td></tr>
   <tr><td>announcements</td><td>announcement_id, title, body, audience (all, trainees or staff), pinned, expires_at, created_by, created_at</td></tr>
   <tr><td>audit_log</td><td>log_id, created_at, user_id, username, action, target, details: the activity log (the latest 20,000 entries are kept)</td></tr>
+  <tr><td>sections</td><td>section_id, name (unique), description, trainer_id (the trainer account handling the section), created_at</td></tr>
+  <tr><td>messages</td><td>message_id, sender_id, recipient_id (both user accounts), body (up to 2,000 characters), created_at, read_at</td></tr>
+  <tr><td>quiz_questions</td><td>question_id (Q1, Q2 and so on), topic, text, choices, answer (the correct choice), explanation, position, is_active, updated_by, updated_at</td></tr>
+  <tr><td>survey_items</td><td>code (for example FS1 or US5), section (one of the six quality characteristics), text, position, is_active, updated_by, updated_at</td></tr>
 </table>
-<p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete.</p>
+<p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete. A trainee belongs to at most one section and each section has at most one trainer; deleting a section keeps its trainees, who are simply left without a section. Each message has a sender and a recipient account and is deleted with either of them. The question and statement tables are not linked by foreign keys: quiz attempts and survey responses store answers by question code, so removing or editing an item never changes a stored record.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 531" role="img" aria-label="Entity relationship diagram">
-<rect class="nt" x="4" y="6" width="124" height="49"/>
+<svg class="dg" viewBox="0 0 600 723" role="img" aria-label="Entity relationship diagram">
+<rect class="b" x="4" y="6" width="124" height="99"/>
 <rect class="eh" x="4" y="6" width="124" height="18"/>
-<text x="66" y="19" class="c w">settings</text>
-<text x="10" y="35" class="fld">key</text>
+<text x="66" y="19" class="c w">survey_responses</text>
+<text x="10" y="35" class="fld">response_id</text>
 <text x="122" y="35" class="e k">PK</text>
-<text x="10" y="47.5" class="fld">value</text>
-<rect class="b" x="160" y="6" width="124" height="124"/>
+<text x="10" y="47.5" class="fld">user_id</text>
+<text x="122" y="47.5" class="e k">FK</text>
+<text x="10" y="60" class="fld">respondent_group</text>
+<text x="10" y="72.5" class="fld">answers (JSON)</text>
+<text x="10" y="85" class="fld">comment</text>
+<text x="10" y="97.5" class="fld">created_at, updated_at</text>
+<rect class="b" x="160" y="6" width="124" height="86.5"/>
 <rect class="eh" x="160" y="6" width="124" height="18"/>
-<text x="222" y="19" class="c w">live_status</text>
-<text x="166" y="35" class="fld">id (always 1)</text>
+<text x="222" y="19" class="c w">sections</text>
+<text x="280" y="18.5" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="166" y="35" class="fld">section_id</text>
 <text x="278" y="35" class="e k">PK</text>
-<text x="166" y="47.5" class="fld">trainee_id</text>
-<text x="278" y="47.5" class="e k">FK</text>
-<text x="166" y="60" class="fld">status</text>
-<text x="166" y="72.5" class="fld">accuracy_pct, bpm</text>
-<text x="166" y="85" class="fld">elbow_lock_pct</text>
-<text x="166" y="97.5" class="fld">compressions</text>
-<text x="166" y="110" class="fld">elapsed_sec</text>
-<text x="166" y="122.5" class="fld">updated_at</text>
-<rect class="nt" x="316" y="6" width="124" height="124"/>
+<text x="166" y="47.5" class="fld">name (unique)</text>
+<text x="166" y="60" class="fld">description</text>
+<text x="166" y="72.5" class="fld">trainer_id</text>
+<text x="278" y="72.5" class="e k">FK</text>
+<text x="166" y="85" class="fld">created_at</text>
+<rect class="b" x="316" y="6" width="124" height="124"/>
 <rect class="eh" x="316" y="6" width="124" height="18"/>
-<text x="378" y="19" class="c w">announcements</text>
-<text x="322" y="35" class="fld">announcement_id</text>
+<text x="378" y="19" class="c w">live_status</text>
+<text x="322" y="35" class="fld">id (always 1)</text>
 <text x="434" y="35" class="e k">PK</text>
-<text x="322" y="47.5" class="fld">title</text>
-<text x="322" y="60" class="fld">body</text>
-<text x="322" y="72.5" class="fld">audience</text>
-<text x="322" y="85" class="fld">pinned</text>
-<text x="322" y="97.5" class="fld">expires_at</text>
-<text x="322" y="110" class="fld">created_by</text>
-<text x="322" y="122.5" class="fld">created_at</text>
-<rect class="nt" x="472" y="6" width="124" height="111.5"/>
+<text x="322" y="47.5" class="fld">trainee_id</text>
+<text x="434" y="47.5" class="e k">FK</text>
+<text x="322" y="60" class="fld">status</text>
+<text x="322" y="72.5" class="fld">accuracy_pct, bpm</text>
+<text x="322" y="85" class="fld">elbow_lock_pct</text>
+<text x="322" y="97.5" class="fld">compressions</text>
+<text x="322" y="110" class="fld">elapsed_sec</text>
+<text x="322" y="122.5" class="fld">updated_at</text>
+<rect class="nt" x="472" y="6" width="124" height="124"/>
 <rect class="eh" x="472" y="6" width="124" height="18"/>
-<text x="534" y="19" class="c w">audit_log</text>
-<text x="478" y="35" class="fld">log_id</text>
+<text x="534" y="19" class="c w">announcements</text>
+<text x="478" y="35" class="fld">announcement_id</text>
 <text x="590" y="35" class="e k">PK</text>
-<text x="478" y="47.5" class="fld">created_at</text>
-<text x="478" y="60" class="fld">user_id (no FK)</text>
-<text x="478" y="72.5" class="fld">username</text>
-<text x="478" y="85" class="fld">action</text>
-<text x="478" y="97.5" class="fld">target</text>
-<text x="478" y="110" class="fld">details</text>
-<rect class="b" x="4" y="164.0" width="124" height="136.5"/>
-<rect class="eh" x="4" y="164.0" width="124" height="18"/>
-<text x="66" y="177" class="c w">users</text>
-<text x="10" y="193" class="fld">user_id</text>
-<text x="122" y="193" class="e k">PK</text>
-<text x="10" y="205.5" class="fld">username (unique)</text>
-<text x="10" y="218" class="fld">password_hash (bcrypt)</text>
-<text x="10" y="230.5" class="fld">role</text>
-<text x="10" y="243" class="fld">trainee_id</text>
-<text x="122" y="243" class="e k">FK</text>
-<text x="10" y="255.5" class="fld">is_active</text>
-<text x="10" y="268" class="fld">must_change_password</text>
-<text x="10" y="280.5" class="fld">token_version</text>
-<text x="10" y="293" class="fld">created_at</text>
-<rect class="b" x="160" y="164.0" width="124" height="124"/>
-<rect class="eh" x="160" y="164.0" width="124" height="18"/>
-<text x="222" y="177" class="c w">trainees</text>
-<text x="166" y="193" class="fld">trainee_id</text>
-<text x="278" y="193" class="e k">PK</text>
-<text x="166" y="205.5" class="fld">full_name</text>
-<text x="166" y="218" class="fld">organization</text>
-<text x="166" y="230.5" class="fld">notes</text>
-<text x="166" y="243" class="fld">consent_given</text>
-<text x="166" y="255.5" class="fld">is_active</text>
-<text x="166" y="268" class="fld">weekly_goal</text>
-<text x="166" y="280.5" class="fld">date_registered</text>
-<rect class="b" x="316" y="164.0" width="124" height="161.5"/>
-<rect class="eh" x="316" y="164.0" width="124" height="18"/>
-<text x="378" y="177" class="c w">sessions</text>
-<text x="322" y="193" class="fld">session_id</text>
-<text x="434" y="193" class="e k">PK</text>
-<text x="322" y="205.5" class="fld">client_session_id</text>
-<text x="322" y="218" class="fld">trainee_id</text>
-<text x="434" y="218" class="e k">FK</text>
-<text x="322" y="230.5" class="fld">date_time, duration_sec</text>
-<text x="322" y="243" class="fld">total_compressions</text>
-<text x="322" y="255.5" class="fld">avg_bpm, elbow_lock_pct</text>
-<text x="322" y="268" class="fld">accuracy_pct</text>
-<text x="322" y="280.5" class="fld">counts (JSON)</text>
-<text x="322" y="293" class="fld">procedure_steps (JSON)</text>
-<text x="322" y="305.5" class="fld">observation (JSON)</text>
-<text x="322" y="318" class="fld">result</text>
-<rect class="b" x="472" y="164.0" width="124" height="99"/>
-<rect class="eh" x="472" y="164.0" width="124" height="18"/>
-<text x="534" y="177" class="c w">session_details</text>
-<text x="478" y="193" class="fld">detail_id</text>
-<text x="590" y="193" class="e k">PK</text>
-<text x="478" y="205.5" class="fld">session_id</text>
-<text x="590" y="205.5" class="e k">FK</text>
-<text x="478" y="218" class="fld">ts (milliseconds)</text>
-<text x="478" y="230.5" class="fld">bpm</text>
-<text x="478" y="243" class="fld">elbow_angle</text>
-<text x="478" y="255.5" class="fld">elbow_locked</text>
-<rect class="b" x="4" y="365.5" width="124" height="99"/>
-<rect class="eh" x="4" y="365.5" width="124" height="18"/>
-<text x="66" y="378.5" class="c w">survey_responses</text>
-<text x="10" y="394.5" class="fld">response_id</text>
-<text x="122" y="394.5" class="e k">PK</text>
-<text x="10" y="407" class="fld">user_id</text>
-<text x="122" y="407" class="e k">FK</text>
-<text x="10" y="419.5" class="fld">respondent_group</text>
-<text x="10" y="432" class="fld">answers (JSON)</text>
-<text x="10" y="444.5" class="fld">comment</text>
-<text x="10" y="457" class="fld">created_at, updated_at</text>
-<rect class="b" x="160" y="365.5" width="124" height="111.5"/>
-<rect class="eh" x="160" y="365.5" width="124" height="18"/>
-<text x="222" y="378.5" class="c w">quiz_attempts</text>
-<text x="166" y="394.5" class="fld">attempt_id</text>
-<text x="278" y="394.5" class="e k">PK</text>
-<text x="166" y="407" class="fld">user_id</text>
-<text x="278" y="407" class="e k">FK</text>
-<text x="166" y="419.5" class="fld">trainee_id</text>
-<text x="278" y="419.5" class="e k">FK</text>
-<text x="166" y="432" class="fld">score_pct</text>
-<text x="166" y="444.5" class="fld">correct, total</text>
-<text x="166" y="457" class="fld">answers (JSON)</text>
-<text x="166" y="469.5" class="fld">created_at</text>
-<rect class="b" x="316" y="365.5" width="124" height="124"/>
-<rect class="eh" x="316" y="365.5" width="124" height="18"/>
-<text x="378" y="378.5" class="c w">assignments</text>
-<text x="322" y="394.5" class="fld">assignment_id</text>
-<text x="434" y="394.5" class="e k">PK</text>
-<text x="322" y="407" class="fld">trainee_id</text>
-<text x="434" y="407" class="e k">FK</text>
-<text x="322" y="419.5" class="fld">title, focus</text>
-<text x="322" y="432" class="fld">target_sessions</text>
-<text x="322" y="444.5" class="fld">target_accuracy</text>
-<text x="322" y="457" class="fld">due_date</text>
-<text x="322" y="469.5" class="fld">note, status</text>
-<text x="322" y="482" class="fld">created_by, created_at</text>
-<path class="ln" d="M128.0,239.0 L160.0,239.0"/>
-<path class="ln" d="M133.0,234.0 L133.0,244.0"/>
-<circle cx="141.0" cy="239.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M155.0,244.0 L155.0,234.0"/>
-<path class="ln" d="M151.0,244.0 L151.0,234.0"/>
-<path class="ln" d="M284.0,214.0 L316.0,214.0"/>
-<path class="ln" d="M289.0,209.0 L289.0,219.0"/>
-<path class="ln" d="M293.0,209.0 L293.0,219.0"/>
-<path class="ln" d="M306.0,214.0 L316.0,220.0"/>
-<path class="ln" d="M306.0,214.0 L316.0,208.0"/>
-<path class="ln" d="M306.0,214.0 L316.0,214.0"/>
-<circle cx="301.0" cy="214.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M440.0,201.5 L472.0,201.5"/>
-<path class="ln" d="M445.0,196.5 L445.0,206.5"/>
-<path class="ln" d="M449.0,196.5 L449.0,206.5"/>
-<path class="ln" d="M462.0,201.5 L472.0,207.5"/>
-<path class="ln" d="M462.0,201.5 L472.0,195.5"/>
-<path class="ln" d="M462.0,201.5 L472.0,201.5"/>
-<circle cx="457.0" cy="201.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M222.0,164.0 L222.0,130.0"/>
-<path class="ln" d="M217.0,159.0 L227.0,159.0"/>
-<circle cx="222.0" cy="151.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M227.0,135.0 L217.0,135.0"/>
-<circle cx="222.0" cy="143.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M44.0,300.5 L44.0,365.5"/>
-<path class="ln" d="M49.0,305.5 L39.0,305.5"/>
-<path class="ln" d="M49.0,309.5 L39.0,309.5"/>
-<path class="ln" d="M39.0,360.5 L49.0,360.5"/>
-<circle cx="44.0" cy="352.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M108.0,300.5 L108.0,339.5 L194.0,339.5 L194.0,365.5"/>
-<path class="ln" d="M113.0,305.5 L103.0,305.5"/>
-<path class="ln" d="M113.0,309.5 L103.0,309.5"/>
-<path class="ln" d="M194.0,355.5 L188.0,365.5"/>
-<path class="ln" d="M194.0,355.5 L200.0,365.5"/>
-<path class="ln" d="M194.0,355.5 L194.0,365.5"/>
-<circle cx="194.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M248.0,288.0 L248.0,365.5"/>
-<path class="ln" d="M253.0,293.0 L243.0,293.0"/>
-<circle cx="248.0" cy="301.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M248.0,355.5 L242.0,365.5"/>
-<path class="ln" d="M248.0,355.5 L254.0,365.5"/>
-<path class="ln" d="M248.0,355.5 L248.0,365.5"/>
-<circle cx="248.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<path class="ln" d="M272.0,288.0 L272.0,349.5 L356.0,349.5 L356.0,365.5"/>
-<path class="ln" d="M277.0,293.0 L267.0,293.0"/>
-<path class="ln" d="M277.0,297.0 L267.0,297.0"/>
-<path class="ln" d="M356.0,355.5 L350.0,365.5"/>
-<path class="ln" d="M356.0,355.5 L362.0,365.5"/>
-<path class="ln" d="M356.0,355.5 L356.0,365.5"/>
-<circle cx="356.0" cy="350.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<rect class="cf" x="472" y="365.5" width="124" height="160" rx="3"/>
-<text x="480" y="381.5" class="t">Legend</text>
-<text x="480" y="395.5" class="xs"><tspan class="k">PK</tspan> primary key</text>
-<text x="480" y="407.5" class="xs"><tspan class="k">FK</tspan> foreign key</text>
-<path class="ln" d="M480,423.5 H512"/>
-<path class="ln" d="M507.0,428.5 L507.0,418.5"/>
-<path class="ln" d="M503.0,428.5 L503.0,418.5"/>
-<text x="520" y="427.5" class="xs">exactly one</text>
-<path class="ln" d="M480,440.5 H512"/>
-<path class="ln" d="M507.0,445.5 L507.0,435.5"/>
-<circle cx="499.0" cy="440.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<text x="520" y="444.5" class="xs">zero or one</text>
-<path class="ln" d="M480,457.5 H512"/>
-<path class="ln" d="M502.0,457.5 L512.0,463.5"/>
-<path class="ln" d="M502.0,457.5 L512.0,451.5"/>
-<path class="ln" d="M502.0,457.5 L512.0,457.5"/>
-<circle cx="497.0" cy="457.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
-<text x="520" y="461.5" class="xs">zero or many</text>
-<rect class="nt" x="480" y="471.5" width="12" height="9"/>
-<text x="498" y="479.5" class="xs">not linked</text>
-<text x="480" y="495.5" class="xs i">Deleting a trainee or</text>
-<text x="480" y="506.5" class="xs i">account also deletes</text>
-<text x="480" y="517.5" class="xs i">its linked rows.</text>
+<text x="478" y="47.5" class="fld">title</text>
+<text x="478" y="60" class="fld">body</text>
+<text x="478" y="72.5" class="fld">audience</text>
+<text x="478" y="85" class="fld">pinned</text>
+<text x="478" y="97.5" class="fld">expires_at</text>
+<text x="478" y="110" class="fld">created_by</text>
+<text x="478" y="122.5" class="fld">created_at</text>
+<rect class="b" x="4" y="182.0" width="124" height="136.5"/>
+<rect class="eh" x="4" y="182.0" width="124" height="18"/>
+<text x="66" y="195" class="c w">users</text>
+<text x="10" y="211" class="fld">user_id</text>
+<text x="122" y="211" class="e k">PK</text>
+<text x="10" y="223.5" class="fld">username (unique)</text>
+<text x="10" y="236" class="fld">password_hash (bcrypt)</text>
+<text x="10" y="248.5" class="fld">role</text>
+<text x="10" y="261" class="fld">trainee_id</text>
+<text x="122" y="261" class="e k">FK</text>
+<text x="10" y="273.5" class="fld">is_active</text>
+<text x="10" y="286" class="fld">must_change_password</text>
+<text x="10" y="298.5" class="fld">token_version</text>
+<text x="10" y="311" class="fld">created_at</text>
+<rect class="b" x="160" y="182.0" width="124" height="136.5"/>
+<rect class="eh" x="160" y="182.0" width="124" height="18"/>
+<text x="222" y="195" class="c w">trainees</text>
+<text x="166" y="211" class="fld">trainee_id</text>
+<text x="278" y="211" class="e k">PK</text>
+<text x="166" y="223.5" class="fld">full_name</text>
+<text x="166" y="236" class="fld">organization</text>
+<text x="166" y="248.5" class="fld">notes</text>
+<text x="166" y="261" class="fld">consent_given</text>
+<text x="166" y="273.5" class="fld">is_active</text>
+<text x="166" y="286" class="fld">weekly_goal</text>
+<text x="166" y="298.5" class="fld">date_registered</text>
+<text x="166" y="311" class="fld">section_id</text>
+<text x="278" y="311" class="e k">FK</text>
+<rect class="b" x="316" y="182.0" width="124" height="161.5"/>
+<rect class="eh" x="316" y="182.0" width="124" height="18"/>
+<text x="378" y="195" class="c w">sessions</text>
+<text x="322" y="211" class="fld">session_id</text>
+<text x="434" y="211" class="e k">PK</text>
+<text x="322" y="223.5" class="fld">client_session_id</text>
+<text x="322" y="236" class="fld">trainee_id</text>
+<text x="434" y="236" class="e k">FK</text>
+<text x="322" y="248.5" class="fld">date_time, duration_sec</text>
+<text x="322" y="261" class="fld">total_compressions</text>
+<text x="322" y="273.5" class="fld">avg_bpm, elbow_lock_pct</text>
+<text x="322" y="286" class="fld">accuracy_pct</text>
+<text x="322" y="298.5" class="fld">counts (JSON)</text>
+<text x="322" y="311" class="fld">procedure_steps (JSON)</text>
+<text x="322" y="323.5" class="fld">observation (JSON)</text>
+<text x="322" y="336" class="fld">result</text>
+<rect class="b" x="472" y="182.0" width="124" height="99"/>
+<rect class="eh" x="472" y="182.0" width="124" height="18"/>
+<text x="534" y="195" class="c w">session_details</text>
+<text x="478" y="211" class="fld">detail_id</text>
+<text x="590" y="211" class="e k">PK</text>
+<text x="478" y="223.5" class="fld">session_id</text>
+<text x="590" y="223.5" class="e k">FK</text>
+<text x="478" y="236" class="fld">ts (milliseconds)</text>
+<text x="478" y="248.5" class="fld">bpm</text>
+<text x="478" y="261" class="fld">elbow_angle</text>
+<text x="478" y="273.5" class="fld">elbow_locked</text>
+<rect class="b" x="4" y="383.5" width="124" height="99"/>
+<rect class="eh" x="4" y="383.5" width="124" height="18"/>
+<text x="66" y="396.5" class="c w">messages</text>
+<text x="124" y="396" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="10" y="412.5" class="fld">message_id</text>
+<text x="122" y="412.5" class="e k">PK</text>
+<text x="10" y="425" class="fld">sender_id</text>
+<text x="122" y="425" class="e k">FK</text>
+<text x="10" y="437.5" class="fld">recipient_id</text>
+<text x="122" y="437.5" class="e k">FK</text>
+<text x="10" y="450" class="fld">body</text>
+<text x="10" y="462.5" class="fld">created_at</text>
+<text x="10" y="475" class="fld">read_at</text>
+<rect class="b" x="160" y="383.5" width="124" height="111.5"/>
+<rect class="eh" x="160" y="383.5" width="124" height="18"/>
+<text x="222" y="396.5" class="c w">quiz_attempts</text>
+<text x="166" y="412.5" class="fld">attempt_id</text>
+<text x="278" y="412.5" class="e k">PK</text>
+<text x="166" y="425" class="fld">user_id</text>
+<text x="278" y="425" class="e k">FK</text>
+<text x="166" y="437.5" class="fld">trainee_id</text>
+<text x="278" y="437.5" class="e k">FK</text>
+<text x="166" y="450" class="fld">score_pct</text>
+<text x="166" y="462.5" class="fld">correct, total</text>
+<text x="166" y="475" class="fld">answers (JSON)</text>
+<text x="166" y="487.5" class="fld">created_at</text>
+<rect class="b" x="316" y="383.5" width="124" height="124"/>
+<rect class="eh" x="316" y="383.5" width="124" height="18"/>
+<text x="378" y="396.5" class="c w">assignments</text>
+<text x="322" y="412.5" class="fld">assignment_id</text>
+<text x="434" y="412.5" class="e k">PK</text>
+<text x="322" y="425" class="fld">trainee_id</text>
+<text x="434" y="425" class="e k">FK</text>
+<text x="322" y="437.5" class="fld">title, focus</text>
+<text x="322" y="450" class="fld">target_sessions</text>
+<text x="322" y="462.5" class="fld">target_accuracy</text>
+<text x="322" y="475" class="fld">due_date</text>
+<text x="322" y="487.5" class="fld">note, status</text>
+<text x="322" y="500" class="fld">created_by, created_at</text>
+<path class="ln" d="M44.0,105.0 L44.0,182.0"/>
+<path class="ln" d="M49.0,110.0 L39.0,110.0"/>
+<circle cx="44.0" cy="118.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M39.0,177.0 L49.0,177.0"/>
+<path class="ln" d="M39.0,173.0 L49.0,173.0"/>
+<path class="ln" d="M200.0,92.5 L200.0,182.0"/>
+<path class="ln" d="M205.0,97.5 L195.0,97.5"/>
+<circle cx="200.0" cy="105.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M200.0,172.0 L194.0,182.0"/>
+<path class="ln" d="M200.0,172.0 L206.0,182.0"/>
+<path class="ln" d="M200.0,172.0 L200.0,182.0"/>
+<circle cx="200.0" cy="167.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="205" y="144" class="xs i">section_id</text>
+<path class="ln" d="M172.0,92.5 L172.0,152.0 L104.0,152.0 L104.0,182.0"/>
+<path class="ln" d="M172.0,102.5 L178.0,92.5"/>
+<path class="ln" d="M172.0,102.5 L166.0,92.5"/>
+<path class="ln" d="M172.0,102.5 L172.0,92.5"/>
+<circle cx="172.0" cy="107.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M99.0,177.0 L109.0,177.0"/>
+<circle cx="104.0" cy="169.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="108" y="148" class="xs i">trainer_id</text>
+<path class="ln" d="M264.0,182.0 L264.0,164.0 L346.0,164.0 L346.0,130.0"/>
+<path class="ln" d="M259.0,177.0 L269.0,177.0"/>
+<circle cx="264.0" cy="169.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M351.0,135.0 L341.0,135.0"/>
+<circle cx="346.0" cy="143.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M128.0,257.0 L160.0,257.0"/>
+<path class="ln" d="M133.0,252.0 L133.0,262.0"/>
+<circle cx="141.0" cy="257.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M155.0,262.0 L155.0,252.0"/>
+<path class="ln" d="M151.0,262.0 L151.0,252.0"/>
+<path class="ln" d="M284.0,232.0 L316.0,232.0"/>
+<path class="ln" d="M289.0,227.0 L289.0,237.0"/>
+<path class="ln" d="M293.0,227.0 L293.0,237.0"/>
+<path class="ln" d="M306.0,232.0 L316.0,238.0"/>
+<path class="ln" d="M306.0,232.0 L316.0,226.0"/>
+<path class="ln" d="M306.0,232.0 L316.0,232.0"/>
+<circle cx="301.0" cy="232.0" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M440.0,219.5 L472.0,219.5"/>
+<path class="ln" d="M445.0,214.5 L445.0,224.5"/>
+<path class="ln" d="M449.0,214.5 L449.0,224.5"/>
+<path class="ln" d="M462.0,219.5 L472.0,225.5"/>
+<path class="ln" d="M462.0,219.5 L472.0,213.5"/>
+<path class="ln" d="M462.0,219.5 L472.0,219.5"/>
+<circle cx="457.0" cy="219.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M26.0,318.5 L26.0,383.5"/>
+<path class="ln" d="M31.0,323.5 L21.0,323.5"/>
+<path class="ln" d="M31.0,327.5 L21.0,327.5"/>
+<path class="ln" d="M26.0,373.5 L20.0,383.5"/>
+<path class="ln" d="M26.0,373.5 L32.0,383.5"/>
+<path class="ln" d="M26.0,373.5 L26.0,383.5"/>
+<circle cx="26.0" cy="368.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="30" y="365.5" class="xs i">sender</text>
+<path class="ln" d="M70.0,318.5 L70.0,383.5"/>
+<path class="ln" d="M75.0,323.5 L65.0,323.5"/>
+<path class="ln" d="M75.0,327.5 L65.0,327.5"/>
+<path class="ln" d="M70.0,373.5 L64.0,383.5"/>
+<path class="ln" d="M70.0,373.5 L76.0,383.5"/>
+<path class="ln" d="M70.0,373.5 L70.0,383.5"/>
+<circle cx="70.0" cy="368.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="74" y="365.5" class="xs i">recipient</text>
+<path class="ln" d="M112.0,318.5 L112.0,355.5 L194.0,355.5 L194.0,383.5"/>
+<path class="ln" d="M117.0,323.5 L107.0,323.5"/>
+<path class="ln" d="M117.0,327.5 L107.0,327.5"/>
+<path class="ln" d="M194.0,373.5 L188.0,383.5"/>
+<path class="ln" d="M194.0,373.5 L200.0,383.5"/>
+<path class="ln" d="M194.0,373.5 L194.0,383.5"/>
+<circle cx="194.0" cy="368.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M248.0,318.5 L248.0,383.5"/>
+<path class="ln" d="M253.0,323.5 L243.0,323.5"/>
+<circle cx="248.0" cy="331.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M248.0,373.5 L242.0,383.5"/>
+<path class="ln" d="M248.0,373.5 L254.0,383.5"/>
+<path class="ln" d="M248.0,373.5 L248.0,383.5"/>
+<circle cx="248.0" cy="368.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<path class="ln" d="M272.0,318.5 L272.0,367.5 L356.0,367.5 L356.0,383.5"/>
+<path class="ln" d="M277.0,323.5 L267.0,323.5"/>
+<path class="ln" d="M277.0,327.5 L267.0,327.5"/>
+<path class="ln" d="M356.0,373.5 L350.0,383.5"/>
+<path class="ln" d="M356.0,373.5 L362.0,383.5"/>
+<path class="ln" d="M356.0,373.5 L356.0,383.5"/>
+<circle cx="356.0" cy="368.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<rect class="cf" x="472" y="383.5" width="124" height="176" rx="3"/>
+<text x="480" y="399.5" class="t">Legend</text>
+<text x="480" y="413.5" class="xs"><tspan class="k">PK</tspan> primary key</text>
+<text x="480" y="425.5" class="xs"><tspan class="k">FK</tspan> foreign key</text>
+<path class="ln" d="M480,441.5 H512"/>
+<path class="ln" d="M507.0,446.5 L507.0,436.5"/>
+<path class="ln" d="M503.0,446.5 L503.0,436.5"/>
+<text x="520" y="445.5" class="xs">exactly one</text>
+<path class="ln" d="M480,458.5 H512"/>
+<path class="ln" d="M507.0,463.5 L507.0,453.5"/>
+<circle cx="499.0" cy="458.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="520" y="462.5" class="xs">zero or one</text>
+<path class="ln" d="M480,475.5 H512"/>
+<path class="ln" d="M502.0,475.5 L512.0,481.5"/>
+<path class="ln" d="M502.0,475.5 L512.0,469.5"/>
+<path class="ln" d="M502.0,475.5 L512.0,475.5"/>
+<circle cx="497.0" cy="475.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="520" y="479.5" class="xs">zero or many</text>
+<rect class="nt" x="480" y="489.5" width="12" height="9"/>
+<text x="498" y="497.5" class="xs">not linked</text>
+<text x="480" y="513.5" class="xs"><tspan font-style="italic">new</tspan> added for sections,</text>
+<text x="480" y="524.5" class="xs">messages and editing</text>
+<text x="480" y="540.5" class="xs i">Deleting an owner also</text>
+<text x="480" y="551.5" class="xs i">deletes its linked rows.</text>
+<text x="4" y="583.5" class="xs i">Not linked by foreign keys: quiz and survey answers store question codes (Q1, FS1 ...), so editing a question never changes a stored record.</text>
+<rect class="nt" x="4" y="593.5" width="124" height="124"/>
+<rect class="eh" x="4" y="593.5" width="124" height="18"/>
+<text x="66" y="606.5" class="c w">quiz_questions</text>
+<text x="124" y="606" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="10" y="622.5" class="fld">question_id</text>
+<text x="122" y="622.5" class="e k">PK</text>
+<text x="10" y="635" class="fld">topic</text>
+<text x="10" y="647.5" class="fld">text</text>
+<text x="10" y="660" class="fld">choices (JSON)</text>
+<text x="10" y="672.5" class="fld">answer</text>
+<text x="10" y="685" class="fld">explanation</text>
+<text x="10" y="697.5" class="fld">position, is_active</text>
+<text x="10" y="710" class="fld">updated_by, updated_at</text>
+<rect class="nt" x="160" y="593.5" width="124" height="86.5"/>
+<rect class="eh" x="160" y="593.5" width="124" height="18"/>
+<text x="222" y="606.5" class="c w">survey_items</text>
+<text x="280" y="606" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="166" y="622.5" class="fld">code</text>
+<text x="278" y="622.5" class="e k">PK</text>
+<text x="166" y="635" class="fld">section (FS to PO)</text>
+<text x="166" y="647.5" class="fld">text</text>
+<text x="166" y="660" class="fld">position, is_active</text>
+<text x="166" y="672.5" class="fld">updated_by, updated_at</text>
+<rect class="nt" x="316" y="593.5" width="124" height="49"/>
+<rect class="eh" x="316" y="593.5" width="124" height="18"/>
+<text x="378" y="606.5" class="c w">settings</text>
+<text x="322" y="622.5" class="fld">key</text>
+<text x="434" y="622.5" class="e k">PK</text>
+<text x="322" y="635" class="fld">value</text>
+<rect class="nt" x="472" y="593.5" width="124" height="111.5"/>
+<rect class="eh" x="472" y="593.5" width="124" height="18"/>
+<text x="534" y="606.5" class="c w">audit_log</text>
+<text x="478" y="622.5" class="fld">log_id</text>
+<text x="590" y="622.5" class="e k">PK</text>
+<text x="478" y="635" class="fld">created_at</text>
+<text x="478" y="647.5" class="fld">user_id (no FK)</text>
+<text x="478" y="660" class="fld">username</text>
+<text x="478" y="672.5" class="fld">action</text>
+<text x="478" y="685" class="fld">target</text>
+<text x="478" y="697.5" class="fld">details</text>
 </svg>
-<figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 11 tables)</figcaption>
+<figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 15 tables)</figcaption>
 </figure>
 
 <h2>3.8 Data Gathering Procedure and Participants</h2>
@@ -1655,7 +1759,7 @@
   <tr><td>2</td><td>1.81 to 2.60</td><td>Disagree (Fair)</td></tr>
   <tr><td>1</td><td>1.00 to 1.80</td><td>Strongly Disagree (Poor)</td></tr>
 </table>
-<p>The draft questionnaire, included with the project as <em>Project_LIFE_Evaluation_Questionnaire.pdf</em>, has 24 statements, four for each characteristic: functional suitability (FS1&ndash;FS4, e.g. &ldquo;The system correctly shows whether my elbows are locked during compressions&rdquo;), performance efficiency (PE1&ndash;PE4, e.g. &ldquo;The feedback on the screen appears without noticeable delay&rdquo;), usability (US1&ndash;US4), reliability (RE1&ndash;RE4), security (SE1&ndash;SE4, e.g. &ldquo;Trainees can see only their own results&rdquo;) and portability (PO1&ndash;PO4, e.g. &ldquo;The system works without an internet connection once installed&rdquo;). Each respondent also says whether they are a trainee or a trainer, so the two groups can be compared. Before it is used, the questionnaire will be validated by experts, for example an IT instructor and a first-aid trainer. The same 24 statements can be answered in the app on the Evaluation Survey page, with one response per account. Administrators see the results scored as described in Section 3.10 and can download the responses in the format the evaluation script reads.</p>
+<p>The draft questionnaire, included with the project as <em>Project_LIFE_Evaluation_Questionnaire.pdf</em>, has 24 statements, four for each characteristic: functional suitability (FS1&ndash;FS4, e.g. &ldquo;The system correctly shows whether my elbows are locked during compressions&rdquo;), performance efficiency (PE1&ndash;PE4, e.g. &ldquo;The feedback on the screen appears without noticeable delay&rdquo;), usability (US1&ndash;US4), reliability (RE1&ndash;RE4), security (SE1&ndash;SE4, e.g. &ldquo;Trainees can see only their own results&rdquo;) and portability (PO1&ndash;PO4, e.g. &ldquo;The system works without an internet connection once installed&rdquo;). Each respondent also says whether they are a trainee or a trainer, so the two groups can be compared. Before it is used, the questionnaire will be validated by experts, for example an IT instructor and a first-aid trainer. The same 24 statements can be answered in the app on the Evaluation Survey page, with one response per account. Administrators see the results scored as described in Section 3.10 and can download the responses in the format the evaluation script reads. Trainers and administrators can also edit, add, reorder, remove and restore statements on the <em>Edit statements</em> tab, but the six characteristics stay fixed because the results are scored by characteristic. A removed statement is left out of the results and the export, and its answers are kept. For the study, the 24 validated statements are used unchanged.</p>
 
 <h2>3.10 Statistical Treatment</h2>
 <ul>
@@ -1749,8 +1853,8 @@
   <caption>Table 6. Testing plan</caption>
   <tr><th style="width:24%">Test</th><th>Description</th></tr>
   <tr><td>Unit testing</td><td>Automated calibration tests of the detection defaults on a physical camera model (distances, depths, rates, frame rates, jitter, elbow angles), automated tests of the compression-to-breath ratio rules and cycle timing (5 cycles of 30:2 in about 2 minutes), the step order and procedure adherence evaluation, the stacked-hands check, the angle function, elbow smoothing and visibility gaps, cadence detection on synthetic signals at 90, 110 and 130 BPM (with noise, pauses, rate changes and 15 to 60 FPS), scoring rules, arm locking, coaching cues and settings validation, compression fraction, fatigue detection, the quiz question bank and its scoring, the analytics summaries, coaching tips and badges, and the English and Filipino cue wording</td></tr>
-  <tr><td>Integration and API testing</td><td>Automated tests against a temporary database: sign-in (including case-insensitive usernames) and lockout, role permissions for administrators, trainers and trainees, trainee account creation and password reset, self-practice limited to the trainee's own profile and flagged by the server, counted in rankings and dashboard statistics by default and left out when they are narrowed to supervised sessions, session saving and duplicate prevention, settings validation, date filters, export escaping, automatic backups, and the database upgrade from the earlier schemas; trainer observations, the fatigue measures computed by the server, the quiz (answers hidden until submitted, scoring, item analysis and CSV export), competency and refresher status, practice assignments, the class report, analytics, bulk import, announcements, the activity log, the in-app survey, and both data exports</td></tr>
-  <tr><td>End-to-end testing</td><td>Browser tests of sign-in, every page, camera start-up and loading of both models under the security policy, the step-by-step panel, adding a trainee with a sign-in account, the trainee's first sign-in, progress page and self-practice, taking the quiz and viewing its results, the competency panel and trainee list, assigning practice from a coaching tip, the fatigue analysis in Session History, the class report, the Analytics page with real records only, and the phone-width layout</td></tr>
+  <tr><td>Integration and API testing</td><td>Automated tests against a temporary database: sign-in (including case-insensitive usernames) and lockout, role permissions for administrators, trainers and trainees, trainee account creation and password reset, self-practice limited to the trainee's own profile and flagged by the server, counted in rankings and dashboard statistics by default and left out when they are narrowed to supervised sessions, session saving and duplicate prevention, settings validation, date filters, export escaping, automatic backups, and the database upgrade from the earlier schemas; trainer observations, the fatigue measures computed by the server, the quiz (answers hidden until submitted, scoring, item analysis and CSV export), competency and refresher status, practice assignments, the class report, analytics, bulk import, announcements, the activity log, the in-app survey, and both data exports; editing, removing and restoring quiz questions and survey statements; sections (each trainer limited to their own sections, the administrator seeing everyone, and the limit of trainees per trainer); and messages (allowed and refused pairs of roles, unread counts and read receipts)</td></tr>
+  <tr><td>End-to-end testing</td><td>Browser tests of sign-in, every page, camera start-up and loading of both models under the security policy, the step-by-step panel, adding a trainee with a sign-in account, the trainee's first sign-in, progress page and self-practice, taking the quiz and viewing its results, the competency panel and trainee list, assigning practice from a coaching tip, the fatigue analysis in Session History, the class report, the Analytics page with real records only, creating sections and moving trainees into them, each trainer&#8217;s view of their own section, a message sent in one browser window arriving in another without reloading, and the phone-width layout</td></tr>
   <tr><td>Accuracy testing</td><td>System against the observer and metronome reference for elbow state and BPM (Section 3.8)</td></tr>
   <tr><td>Robustness testing</td><td>Lighting, distance, camera angle, clothing, background and occlusion</td></tr>
   <tr><td>Reliability testing</td><td>Stopping the server mid-session (the session must upload later without loss), expired sign-in, power interruption (the database must open intact)</td></tr>
@@ -1768,6 +1872,7 @@
   <li>The system is presented plainly as a practice aid and not a replacement for accredited CPR certification. Certificates state that they confirm completion of a practice session only, and the competency status is described everywhere as the program's own record, not a certification.</li>
   <li>Quiz scores, competency status, trainer observations and practice assignments are visible only to the trainee concerned and to staff. All analytics, charts and reports are computed from the records actually stored; the system contains no sample or generated data that could be mistaken for real results.</li>
   <li>An activity log records who signed in and who added, changed, deleted or exported records, so that every change to participants' data can be accounted for.</li>
+  <li>Sections limit what each trainer sees to the trainees they are responsible for. Messages can be read only by their sender and recipient, trainees cannot contact other trainees through the system, and messages are kept on the training computer and included in each trainee&#8217;s own data download.</li>
   <li>All sources are properly cited, and the open-source licenses of MediaPipe and the other libraries are respected.</li>
 </ul>
 

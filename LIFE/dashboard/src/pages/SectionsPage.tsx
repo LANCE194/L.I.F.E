@@ -46,13 +46,13 @@ export default function SectionsPage() {
       ) : isAdmin ? (
         <AdminSections data={data} trainees={trainees} reload={load} onNotice={setNotice} onError={setError} />
       ) : (
-        <TrainerSections sections={data.sections} trainees={trainees} sectioning={data.sectioning} />
+        <TrainerSections sections={data.sections} trainees={trainees} sectioning={data.sectioning} limit={data.max_trainees_per_trainer} mine={data.my_trainees ?? 0} />
       )}
     </div>
   );
 }
 
-function TrainerSections({ sections, trainees, sectioning }: { sections: Section[]; trainees: Trainee[]; sectioning: boolean }) {
+function TrainerSections({ sections, trainees, sectioning, limit, mine }: { sections: Section[]; trainees: Trainee[]; sectioning: boolean; limit: number; mine: number }) {
   if (!sectioning) {
     return <Banner kind="info">The administrator has not made any sections yet, so you can see every trainee.</Banner>;
   }
@@ -64,6 +64,8 @@ function TrainerSections({ sections, trainees, sectioning }: { sections: Section
     );
   }
   return (
+    <>
+    <p className="section-load"><LoadMeter value={mine} limit={limit} /> You have {mine} of {limit} trainees (the most one trainer can have).</p>
     <div className="section-grid">
       {sections.map(section => {
         const members = trainees.filter(t => t.section_id === section.section_id);
@@ -85,7 +87,15 @@ function TrainerSections({ sections, trainees, sectioning }: { sections: Section
         );
       })}
     </div>
+    </>
   );
+}
+
+/** A small bar: how full a trainer is (amber from 90%, red when full). */
+function LoadMeter({ value, limit }: { value: number; limit: number }) {
+  const pct = Math.min(100, Math.round((value / Math.max(1, limit)) * 100));
+  const tone = value >= limit ? 'full' : pct >= 90 ? 'near' : '';
+  return <span className={`load-meter ${tone}`} aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>;
 }
 
 function AdminSections({ data, trainees, reload, onNotice, onError }: {
@@ -96,6 +106,9 @@ function AdminSections({ data, trainees, reload, onNotice, onError }: {
   onError: (message: string) => void;
 }) {
   const trainers = data.trainers ?? [];
+  const limit = data.max_trainees_per_trainer;
+  const trainerLabel = (t: { username: string; is_active: boolean; trainees: number }) =>
+    `${t.username} (${t.trainees}/${limit})${t.trainees >= limit ? ' full' : ''}${t.is_active ? '' : ' (disabled)'}`;
   const [form, setForm] = useState<{ id: number | null; name: string; description: string; trainer_id: string } | null>(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -199,6 +212,7 @@ function AdminSections({ data, trainees, reload, onNotice, onError }: {
           {data.unassigned_trainees} active trainee{data.unassigned_trainees === 1 ? ' has' : 's have'} no section. Only administrators can see {data.unassigned_trainees === 1 ? 'this trainee' : 'them'}; no trainer can.
         </Banner>
       ) : null}
+      <p className="section-load-note">Each trainer can have at most <strong>{limit}</strong> active trainees across his sections (change it in Settings &amp; Backup → Session). The numbers next to each trainer show how many he has now.</p>
       {trainers.length === 0 && (
         <Banner kind="info">There are no trainer accounts yet. Create them in Settings &amp; Backup → User accounts (Role: Trainer), then give each a section here.</Banner>
       )}
@@ -226,9 +240,13 @@ function AdminSections({ data, trainees, reload, onNotice, onError }: {
                 <label className="form-label" htmlFor={`trainer-${section.section_id}`}>Trainer</label>
                 <select id={`trainer-${section.section_id}`} className="form-select" value={section.trainer_id ?? ''} onChange={event => void changeTrainer(section, event.target.value)}>
                   <option value="">No trainer yet</option>
-                  {trainers.map(t => <option key={t.user_id} value={t.user_id}>{t.username}{t.is_active ? '' : ' (disabled)'}</option>)}
+                  {trainers.map(t => <option key={t.user_id} value={t.user_id}>{trainerLabel(t)}</option>)}
                 </select>
                 {section.trainer_active === false && <p className="form-help text-danger">This trainer's account is disabled.</p>}
+                {(() => {
+                  const t = trainers.find(x => x.user_id === section.trainer_id);
+                  return t ? <p className="form-help section-trainer-load"><LoadMeter value={t.trainees} limit={limit} /> {t.username} has {t.trainees} of {limit} trainees</p> : null;
+                })()}
                 <button type="button" className="section-count" onClick={() => setFilter(filter === section.section_id ? 'all' : section.section_id)}>
                   <UsersIcon size={15} /> {section.trainees} trainee{section.trainees === 1 ? '' : 's'}
                   <span className="text-muted">{filter === section.section_id ? ' · showing below' : ' · show'}</span>
@@ -264,7 +282,10 @@ function AdminSections({ data, trainees, reload, onNotice, onError }: {
               <label className="form-label" htmlFor="sec-target">Move selected to</label>
               <select id="sec-target" className="form-select" value={target} onChange={event => setTarget(event.target.value)}>
                 <option value="">Choose a section...</option>
-                {data.sections.map(s => <option key={s.section_id} value={s.section_id}>{s.name}{s.trainer_username ? ` (${s.trainer_username})` : ''}</option>)}
+                {data.sections.map(s => {
+                  const t = trainers.find(x => x.user_id === s.trainer_id);
+                  return <option key={s.section_id} value={s.section_id}>{s.name}{t ? ` (${t.username}, ${t.trainees}/${limit})` : s.trainer_username ? ` (${s.trainer_username})` : ''}</option>;
+                })}
                 <option value="none">No section</option>
               </select>
             </div>
@@ -330,7 +351,7 @@ function AdminSections({ data, trainees, reload, onNotice, onError }: {
               <label className="form-label" htmlFor="section-trainer">Trainer</label>
               <select id="section-trainer" className="form-select" value={form.trainer_id} onChange={event => setForm({ ...form, trainer_id: event.target.value })}>
                 <option value="">No trainer yet</option>
-                {trainers.map(t => <option key={t.user_id} value={t.user_id}>{t.username}{t.is_active ? '' : ' (disabled)'}</option>)}
+                {trainers.map(t => <option key={t.user_id} value={t.user_id}>{trainerLabel(t)}</option>)}
               </select>
               <p className="form-help">One trainer per section. A trainer can handle several sections.</p>
             </div>

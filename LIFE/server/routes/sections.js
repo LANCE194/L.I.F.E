@@ -6,6 +6,10 @@
  *   PUT    /api/sections/:id             (admin) { name?, description?, trainer_id? }
  *   DELETE /api/sections/:id             (admin) its trainees are kept, without a section
  *   POST   /api/sections/assign          (admin) { section_id | null, trainee_ids: [] } move trainees
+ *
+ * A trainer may have at most max_trainees_per_trainer active trainees (setting, default 30) across
+ * all his sections; a move, trainer change, new trainee or reactivation that would go over it is
+ * refused with 409 (code TRAINER_FULL).
  */
 
 import express from 'express';
@@ -14,7 +18,7 @@ import { authenticate } from '../middleware/auth.js';
 import { adminOnly, trainerOrAdmin } from '../middleware/roles.js';
 import { fail, handle, optionalString, requiredId } from '../lib/validate.js';
 import { audit } from '../lib/audit.js';
-import { SECTION_NAME_MAX, listSections, sectioningOn } from '../lib/sections.js';
+import { SECTION_NAME_MAX, assertTrainerRoom, listSections, maxTraineesPerTrainer, newToTrainer, sectioningOn, trainerLoad } from '../lib/sections.js';
 
 const router = express.Router();
 router.use(authenticate);
@@ -37,9 +41,13 @@ router.get('/', trainerOrAdmin, (req, res) => {
         : undefined;
     const trainers = admin
         ? prepare("SELECT user_id, username, is_active FROM users WHERE role = 'trainer' ORDER BY username COLLATE NOCASE").all()
-            .map(row => ({ ...row, is_active: Boolean(row.is_active) }))
+            .map(row => ({ ...row, is_active: Boolean(row.is_active), trainees: trainerLoad(row.user_id) }))
         : undefined;
-    res.json({ sections, sectioning: sectioningOn(), unassigned_trainees: unassigned, trainers });
+    res.json({
+        sections, sectioning: sectioningOn(), unassigned_trainees: unassigned, trainers,
+        max_trainees_per_trainer: maxTraineesPerTrainer(),
+        my_trainees: admin ? undefined : trainerLoad(req.user.userId),
+    });
 });
 
 router.post('/', adminOnly, handle(async (req, res) => {
@@ -71,6 +79,8 @@ router.put('/:id', adminOnly, handle(async (req, res) => {
     if (name.toLowerCase() !== before.name.toLowerCase() && prepare('SELECT 1 AS x FROM sections WHERE name = ? AND section_id <> ?').get(name, id)) {
         fail(`There is already a section named "${name}"`);
     }
+    // The new trainer takes over this section's active trainees.
+    if (trainerId && trainerId !== before.trainer_id) assertTrainerRoom(trainerId, before.trainees);
     prepare('UPDATE sections SET name = ?, description = ?, trainer_id = ? WHERE section_id = ?').run(name, description, trainerId, id);
     const section = findSection(id);
     const changes = [
@@ -102,6 +112,10 @@ router.post('/assign', adminOnly, handle(async (req, res) => {
     if (!Array.isArray(body.trainee_ids) || body.trainee_ids.length === 0) fail('Choose at least one trainee');
     if (body.trainee_ids.length > 1000) fail('At most 1000 trainees at once');
     const ids = [...new Set(body.trainee_ids.map(value => requiredId(value, 'Trainee')))];
+    if (sectionId) {
+        const { trainerId, adding } = newToTrainer(sectionId, ids);
+        assertTrainerRoom(trainerId, adding);
+    }
     const update = prepare('UPDATE trainees SET section_id = ? WHERE trainee_id = ?');
     const moved = transaction(() => ids.reduce((n, traineeId) => n + update.run(sectionId, traineeId).changes, 0));
     audit(req.user, 'section.trainees_assigned', section ? `Section ${section.name}` : 'No section', `${moved} trainee(s) moved`);

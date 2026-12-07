@@ -125,3 +125,63 @@ export function parseSectionFilter(value) {
     }
     return id;
 }
+
+// ------------------------------------------------------------------ trainees per trainer
+
+export const DEFAULT_MAX_TRAINEES_PER_TRAINER = 30;
+
+/** The most active trainees one trainer may have across all his sections (setting, default 30). */
+export function maxTraineesPerTrainer() {
+    const value = Number(prepare("SELECT value FROM settings WHERE key = 'max_trainees_per_trainer'").get()?.value);
+    return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_TRAINEES_PER_TRAINER;
+}
+
+/** Active trainees in a trainer's sections. */
+export function trainerLoad(trainerId) {
+    return prepare(`
+        SELECT COUNT(*) AS n FROM trainees t JOIN sections s ON s.section_id = t.section_id
+        WHERE s.trainer_id = ? AND t.is_active = 1
+    `).get(trainerId).n;
+}
+
+const trainerName = trainerId => prepare('SELECT username FROM users WHERE user_id = ?').get(trainerId)?.username ?? 'This trainer';
+
+/**
+ * Refuses (409) when giving a trainer `adding` more active trainees would go over the limit.
+ * `adding` counts only trainees not already in one of his sections.
+ */
+export function assertTrainerRoom(trainerId, adding) {
+    if (!trainerId || adding <= 0) return;
+    const limit = maxTraineesPerTrainer();
+    const load = trainerLoad(trainerId);
+    if (load + adding > limit) {
+        const room = Math.max(0, limit - load);
+        const err = new Error(`${trainerName(trainerId)} already has ${load} of ${limit} trainees${room
+            ? `; only ${room} more can be added (you tried ${adding})`
+            : '; no more can be added'}. Choose another section or trainer, or raise the limit in Settings.`);
+        err.status = 409;
+        err.code = 'TRAINER_FULL';
+        throw err;
+    }
+}
+
+/** The trainer of a section (or null). */
+export function sectionTrainer(sectionId) {
+    if (!sectionId) return null;
+    return prepare('SELECT trainer_id FROM sections WHERE section_id = ?').get(sectionId)?.trainer_id ?? null;
+}
+
+/**
+ * How many of these trainees would be new to the trainer of `sectionId` (active, and not
+ * already in one of that trainer's sections).
+ */
+export function newToTrainer(sectionId, traineeIds) {
+    const trainerId = sectionTrainer(sectionId);
+    if (!trainerId || traineeIds.length === 0) return { trainerId, adding: 0 };
+    const placeholders = traineeIds.map(() => '?').join(',');
+    const adding = prepare(`
+        SELECT COUNT(*) AS n FROM trainees t LEFT JOIN sections s ON s.section_id = t.section_id
+        WHERE t.trainee_id IN (${placeholders}) AND t.is_active = 1 AND (s.trainer_id IS NULL OR s.trainer_id <> ?)
+    `).get(...traineeIds, trainerId).n;
+    return { trainerId, adding };
+}

@@ -9,7 +9,7 @@ import { trainerOrAdmin, adminOnly } from '../middleware/roles.js';
 import { fail, optionalString, optionalBoolean, requiredId, handle } from '../lib/validate.js';
 import { audit, traineeLabel } from '../lib/audit.js';
 import { createTraineeAccount, newTemporaryCredentials, resetTraineePassword, setTraineeAccountActive, traineeAccount } from '../lib/accounts.js';
-import { assignableSectionIds, requireVisibleTrainee, sectioningOn, traineeScope } from '../lib/sections.js';
+import { assertTrainerRoom, assignableSectionIds, maxTraineesPerTrainer, requireVisibleTrainee, sectionTrainer, sectioningOn, trainerLoad, traineeScope } from '../lib/sections.js';
 
 const router = express.Router();
 
@@ -150,6 +150,7 @@ router.post('/', trainerOrAdmin, handle(async (req, res) => {
     const notes = optionalString(body.notes, 'Notes', { maxLength: 1000 }) || null;
     const consent = optionalBoolean(body.consent_given, 'consent_given') ?? false;
     const sectionId = chooseSection(req.user, body.section_id);
+    assertTrainerRoom(sectionTrainer(sectionId), 1);
     // Hashed before the transaction (it runs on a worker thread and cannot be awaited inside one).
     const credentials = createAccount ? await newTemporaryCredentials() : null;
 
@@ -188,6 +189,7 @@ router.post('/import', adminOnly, handle(async (req, res) => {
     const createAccounts = optionalBoolean(body.create_accounts, 'create_accounts') ?? false;
     const defaultSection = body.section_id === undefined || body.section_id === null || body.section_id === ''
         ? null : chooseSection(req.user, body.section_id);
+    const planned = new Map(); // trainer -> trainees after this import, for the per-trainer limit
     const sectionByName = new Map(prepare('SELECT section_id, name FROM sections').all().map(s => [s.name.trim().toLowerCase(), s.section_id]));
 
     const key = (name, org) => `${String(name).trim().toLowerCase()}|${String(org || '').trim().toLowerCase()}`;
@@ -208,6 +210,13 @@ router.post('/import', adminOnly, handle(async (req, res) => {
             const id = key(fullName, organization);
             if (existing.has(id)) throw new Error('Already registered (same name and organization)');
             existing.add(id);
+            const trainerId = sectionTrainer(sectionId);
+            if (trainerId) {
+                const limit = maxTraineesPerTrainer();
+                const taken = (planned.get(trainerId) ?? trainerLoad(trainerId)) + 1;
+                if (taken > limit) throw new Error(`The section's trainer already has ${limit} trainees (the limit)`);
+                planned.set(trainerId, taken);
+            }
             valid.push({ line, fullName, organization, notes, consent, sectionId: sectionId ?? null });
         } catch (err) {
             skipped.push({ row: line, name: typeof row?.full_name === 'string' ? row.full_name.slice(0, 120) : '', reason: err.message });
@@ -287,6 +296,13 @@ router.put('/:id', trainerOrAdmin, handle(async (req, res) => {
 
     if (active !== undefined && Boolean(trainee.is_active) !== active && req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Only admins can activate or deactivate trainees' });
+    }
+    // The per-trainer limit: moving to another trainer's section, or reactivating, adds one trainee.
+    const willBeActive = active === undefined ? Boolean(trainee.is_active) : active;
+    if (willBeActive) {
+        const newTrainer = sectionTrainer(sectionId);
+        const oldTrainer = trainee.is_active ? sectionTrainer(trainee.section_id) : null;
+        if (newTrainer && newTrainer !== oldTrainer) assertTrainerRoom(newTrainer, 1);
     }
 
     prepare(`
