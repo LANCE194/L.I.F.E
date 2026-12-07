@@ -40,6 +40,10 @@ services:
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
+      # With Turso on, photos and files attached to messages are kept there too, up to this many MB
+      # in total (default 4096). Keep it below your Turso plan's storage limit.
+      # - key: LIFE_CLOUD_FILES_MB
+      #   value: "4096"
       # Paid plan with a disk: store the database on the disk.
       # - key: LIFE_DB_PATH
       #   value: /var/data/life.db

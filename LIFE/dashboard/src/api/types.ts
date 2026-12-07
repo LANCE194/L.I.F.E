@@ -876,6 +876,11 @@ export interface ChatAttachment {
   image: boolean;
   /** False when the file is no longer on the server (e.g. the online copy restarted). */
   available: boolean;
+  /**
+   * Online copy (only when the server keeps files in cloud storage): 'saved' (stays after a
+   * restart), 'saving', 'not_saved' (the online space for files is full), 'checking'.
+   */
+  online?: 'saved' | 'saving' | 'not_saved' | 'checking' | null;
   /** Signed link for this viewer; add &download=1 to save a photo instead of showing it. */
   url: string;
 }

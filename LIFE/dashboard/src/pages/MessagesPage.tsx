@@ -658,6 +658,11 @@ function Attachment({ file }: { file: ChatAttachment }) {
     );
   }
   const downloadUrl = `${file.url}&download=1`;
+  const onlineNote = file.online === 'saving'
+    ? <span className="chat-online saving"><Spinner size={11} /> Saving an online copy...</span>
+    : file.online === 'not_saved'
+      ? <span className="chat-online warn">Not kept online (the online space for files is full). Download it to keep it.</span>
+      : null;
   if (file.image && !broken) {
     return (
       <div className="chat-photo">
@@ -665,15 +670,19 @@ function Attachment({ file }: { file: ChatAttachment }) {
           <img src={file.url} alt={file.name} loading="lazy" onError={() => setBroken(true)} />
         </a>
         <a className="chat-photo-save" href={downloadUrl} download={file.name}><DownloadIcon size={13} /> {file.name} · {formatBytes(file.size)}</a>
+        {onlineNote}
       </div>
     );
   }
   return (
-    <a className="chat-file" href={downloadUrl} download={file.name} title={`Download ${file.name}`}>
-      <FileIcon size={22} />
-      <span className="chat-file-text"><span className="chat-file-name">{file.name}</span><small>{formatBytes(file.size)} · Download</small></span>
-      <DownloadIcon size={16} />
-    </a>
+    <>
+      <a className="chat-file" href={downloadUrl} download={file.name} title={`Download ${file.name}`}>
+        <FileIcon size={22} />
+        <span className="chat-file-text"><span className="chat-file-name">{file.name}</span><small>{formatBytes(file.size)} · Download</small></span>
+        <DownloadIcon size={16} />
+      </a>
+      {onlineNote}
+    </>
   );
 }
 

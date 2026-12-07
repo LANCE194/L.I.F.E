@@ -27,7 +27,8 @@
  *   POST   /api/messages/:id/forward       { to: [user_id, ...] } send a copy to other people
  *
  * Messages are stored on the training laptop's database only; they are never sent anywhere else.
- * Attached files are kept in database/attachments/ next to the database.
+ * Attached files are kept in database/attachments/ next to the database, and with cloud storage on
+ * also in Turso, from where a file erased by a restart is brought back when it is opened.
  */
 
 import express from 'express';
@@ -41,13 +42,14 @@ import {
     INLINE_IMAGE_TYPES, assertRoomFor, attachmentFor, cleanFileName, cleanFileType, receiveFile,
     removeStoredFile, storedPath, verifyFileLink,
 } from '../lib/attachments.js';
+import { cloudFileState, ensureLocalFile, forgetCloudFile, queueFileUpload } from '../lib/fileVault.js';
 import { notifyPair, notifyUser, openStream } from '../lib/messageEvents.js';
 
 const router = express.Router();
 
 // Downloads come from <img> tags and download links, which cannot send the sign-in header, so they
 // are checked with the signed link instead (registered before the sign-in check below).
-router.get('/files/:id', (req, res) => {
+router.get('/files/:id', handle(async (req, res) => {
     const id = Number(req.params.id);
     const viewer = Number(req.query.u);
     if (!Number.isInteger(id) || !Number.isInteger(viewer) || !verifyFileLink(id, viewer, req.query.exp, req.query.sig)) {
@@ -61,7 +63,15 @@ router.get('/files/:id', (req, res) => {
         return res.status(404).json({ error: 'File not found' });
     }
     const file = storedPath(message.attachment_path);
-    if (!file || !fs.existsSync(file)) {
+    let present;
+    try {
+        present = await ensureLocalFile(message.attachment_path); // brings it back from Turso if needed
+    } catch (err) {
+        if (err.status) throw err; // e.g. 507: no room on the disk
+        console.error('Attachments: could not bring a file back from cloud storage:', err.message);
+        return res.status(503).json({ error: 'The file could not be fetched from online storage right now. Try again in a minute.' });
+    }
+    if (!file || !present) {
         return res.status(410).json({ error: 'This file is no longer on the server.' });
     }
     const inline = INLINE_IMAGE_TYPES.has(message.attachment_type) && req.query.download !== '1';
@@ -75,7 +85,7 @@ router.get('/files/:id', (req, res) => {
     res.sendFile(file, { dotfiles: 'allow', lastModified: false }, err => {
         if (err && !res.headersSent) res.status(err.statusCode || 500).json({ error: 'The file could not be sent' });
     });
-});
+}));
 
 router.use(authenticate, practiceAccess);
 
@@ -173,7 +183,10 @@ const otherOf = (row, me) => (row.sender_id === me ? row.recipient_id : row.send
 /** Deletes a stored file once no message (original or forwarded copy) uses it any more. */
 function releaseFile(storedName) {
     if (!storedName) return;
-    if (!prepare('SELECT 1 AS x FROM messages WHERE attachment_path = ? LIMIT 1').get(storedName)) removeStoredFile(storedName);
+    if (!prepare('SELECT 1 AS x FROM messages WHERE attachment_path = ? LIMIT 1').get(storedName)) {
+        removeStoredFile(storedName);
+        forgetCloudFile(storedName);
+    }
 }
 
 router.get('/stream', (req, res) => {
@@ -327,6 +340,7 @@ router.post('/with/:userId/file', handle(async (req, res) => {
         removeStoredFile(storedName);
         throw err;
     }
+    queueFileUpload(storedName); // copied to Turso in the background when cloud storage is on
     const message = prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages m WHERE m.message_id = ?`).get(insert.lastInsertRowid);
     notifyPair(req.user.userId, contact.user_id, 'message');
     res.status(201).json({ message: toClient(message, req.user.userId) });
@@ -401,7 +415,10 @@ router.post('/:id/forward', handle(async (req, res) => {
     const contacts = to.map(id => contactFor(req, id));
     if (row.attachment_path) {
         const file = storedPath(row.attachment_path);
-        if (!file || !fs.existsSync(file)) fail('This file is no longer on the server, so it cannot be forwarded');
+        const online = cloudFileState(row.attachment_path);
+        if (!file || !(fs.existsSync(file) || online === 'saved' || online === 'checking')) {
+            fail('This file is no longer on the server, so it cannot be forwarded');
+        }
     }
     const insert = prepare(`INSERT INTO messages (sender_id, recipient_id, body, forwarded, attachment_name, attachment_type, attachment_size, attachment_path)
         VALUES (?, ?, ?, 1, ?, ?, ?, ?)`);

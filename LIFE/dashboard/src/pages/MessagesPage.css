@@ -174,3 +174,7 @@ a.chat-file:hover { border-color: var(--primary); }
   .chat-shell:not(.has-selection) .chat-main { display: none; }
   .chat-back { display: inline-flex; }
 }
+
+/* Online copy of an attached file (cloud storage) */
+.chat-online { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 0 4px; font-size: 11.5px; opacity: 0.85; }
+.chat-online.warn { opacity: 1; color: #8a6420; background: #fbf3dc; border-radius: 6px; padding: 4px 8px; }

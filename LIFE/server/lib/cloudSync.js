@@ -19,6 +19,7 @@
 
 import crypto from 'crypto';
 import fs from 'fs';
+import path from 'path';
 import zlib from 'zlib';
 import { promisify } from 'util';
 
@@ -196,6 +197,161 @@ export function createSnapshotStore(execute, { chunkBytes = DEFAULT_CHUNK_BYTES 
     };
 }
 
+// --- File store (message attachments) ------------------------------------------------------
+
+const FILE_SETUP_SQL = [
+    `CREATE TABLE IF NOT EXISTS life_files (
+        name TEXT PRIMARY KEY,
+        bytes INTEGER NOT NULL,
+        chunks INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        saved_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS life_file_chunks (
+        name TEXT NOT NULL,
+        idx INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (name, idx)
+    )`,
+];
+
+async function fileSha256(filePath) {
+    const hash = crypto.createHash('sha256');
+    for await (const piece of fs.createReadStream(filePath, { highWaterMark: 1024 * 1024 })) hash.update(piece);
+    return hash.digest('hex');
+}
+
+/**
+ * Attached files kept in Turso, each split into parts of chunkBytes (sent `parallel` at a time).
+ * A file counts as saved only once its row in life_files is written, after every part; parts of
+ * an unfinished upload are removed by removeIncomplete(). Files are stored as they are (photos
+ * and videos are already compressed). Reading and writing go through the local disk in parts, so
+ * a file of several GB never has to fit in memory.
+ */
+export function createFileStore(execute, { chunkBytes = DEFAULT_CHUNK_BYTES, parallel = 4, attempts = 3 } = {}) {
+    let ready = null;
+    const ensureTables = () => {
+        ready ??= execute(FILE_SETUP_SQL.map(sql => ({ sql }))).catch(err => { ready = null; throw err; });
+        return ready;
+    };
+    // One part can fail on a bad moment of the network; try it again before giving up.
+    const executeRetrying = async statements => {
+        for (let attempt = 1; ; attempt += 1) {
+            try {
+                return await execute(statements);
+            } catch (err) {
+                if (attempt >= attempts) throw err;
+                await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+            }
+        }
+    };
+    const eachPart = async (count, work) => {
+        let next = 0;
+        const worker = async () => {
+            while (next < count) {
+                const idx = next;
+                next += 1;
+                await work(idx);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(parallel, count) }, worker));
+    };
+
+    return {
+        /** [{ name, bytes }] of every complete file. */
+        async list() {
+            await ensureTables();
+            const [{ rows }] = await execute([{ sql: 'SELECT name, bytes FROM life_files' }]);
+            return rows;
+        },
+
+        /** Upload a file from disk. isCancelled() is checked before every part. */
+        async put(name, filePath, { isCancelled = () => false } = {}) {
+            await ensureTables();
+            const { size } = await fs.promises.stat(filePath);
+            const digest = await fileSha256(filePath);
+            const chunks = Math.max(1, Math.ceil(size / chunkBytes));
+            await execute([
+                { sql: 'DELETE FROM life_files WHERE name = ?', args: [name] },
+                { sql: 'DELETE FROM life_file_chunks WHERE name = ?', args: [name] },
+            ]);
+            const handle = await fs.promises.open(filePath, 'r');
+            try {
+                await eachPart(chunks, async idx => {
+                    if (isCancelled()) throw Object.assign(new Error('cancelled'), { code: 'CANCELLED' });
+                    const length = Math.max(0, Math.min(chunkBytes, size - idx * chunkBytes));
+                    const data = Buffer.alloc(length);
+                    const { bytesRead } = await handle.read(data, 0, length, idx * chunkBytes);
+                    if (bytesRead !== length) throw new Error('The file changed while it was being saved');
+                    await executeRetrying([{
+                        sql: 'INSERT OR REPLACE INTO life_file_chunks (name, idx, data) VALUES (?, ?, ?)',
+                        args: [name, idx, data],
+                    }]);
+                });
+            } finally {
+                await handle.close();
+            }
+            await executeRetrying([{
+                sql: 'INSERT OR REPLACE INTO life_files (name, bytes, chunks, sha256, saved_at) VALUES (?, ?, ?, ?, ?)',
+                args: [name, size, chunks, digest, new Date().toISOString()],
+            }]);
+            return { bytes: size, chunks };
+        },
+
+        /**
+         * Download a file to destPath (written as destPath.restore, checked, then renamed).
+         * Returns the number of bytes, or null if the file is not in Turso.
+         */
+        async get(name, destPath) {
+            await ensureTables();
+            const [{ rows }] = await execute([{ sql: 'SELECT bytes, chunks, sha256 FROM life_files WHERE name = ?', args: [name] }]);
+            const head = rows[0];
+            if (!head) return null;
+            const part = `${destPath}.restore`;
+            const handle = await fs.promises.open(part, 'w');
+            try {
+                await eachPart(head.chunks, async idx => {
+                    const [{ rows: found }] = await executeRetrying([{
+                        sql: 'SELECT data FROM life_file_chunks WHERE name = ? AND idx = ?',
+                        args: [name, idx],
+                    }]);
+                    if (!found[0]) throw new Error(`Part ${idx + 1} of ${head.chunks} is missing in cloud storage`);
+                    const data = found[0].data;
+                    await handle.write(data, 0, data.length, idx * chunkBytes);
+                });
+                await handle.close();
+                const { size } = await fs.promises.stat(part);
+                if (size !== head.bytes || (await fileSha256(part)) !== head.sha256) {
+                    throw new Error('The copy in cloud storage failed its checksum');
+                }
+                await fs.promises.rename(part, destPath);
+                return head.bytes;
+            } catch (err) {
+                await handle.close().catch(() => {});
+                await fs.promises.rm(part, { force: true });
+                throw err;
+            }
+        },
+
+        async remove(name) {
+            await ensureTables();
+            await execute([
+                { sql: 'DELETE FROM life_files WHERE name = ?', args: [name] },
+                { sql: 'DELETE FROM life_file_chunks WHERE name = ?', args: [name] },
+            ]);
+        },
+
+        /** Removes parts of uploads that never finished. Only call it while nothing is uploading. */
+        async removeIncomplete() {
+            await ensureTables();
+            const [{ changes }] = await execute([{
+                sql: 'DELETE FROM life_file_chunks WHERE name NOT IN (SELECT name FROM life_files)',
+            }]);
+            return changes;
+        },
+    };
+}
+
 // --- Startup restore and background upload -------------------------------------------------
 
 /**
@@ -212,6 +368,7 @@ export async function restoreFromCloud(dbPath, store, { attempts = 3, retryDelay
         try {
             const snapshot = await store.load();
             if (!snapshot) return { status: 'empty' };
+            fs.mkdirSync(path.dirname(dbPath), { recursive: true });
             for (const suffix of ['-wal', '-shm', '.restore']) fs.rmSync(`${dbPath}${suffix}`, { force: true });
             fs.writeFileSync(`${dbPath}.restore`, snapshot.buffer);
             fs.renameSync(`${dbPath}.restore`, dbPath);

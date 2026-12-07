@@ -7,7 +7,8 @@
  *   damage the database; an upload that would go below it is refused or stopped.
  * - Files are kept in database/attachments/ (next to the database file) under random names; the
  *   original name and type are stored in the messages table. They are not inside the database, so
- *   the database backup and the online Turso copy stay small.
+ *   the database backup and the online Turso copy of it stay small. With cloud storage on, each
+ *   file is also copied to Turso on its own and brought back after a restart (lib/fileVault.js).
  * - Downloads use signed links bound to the viewer's account, because <img> and download links
  *   cannot send the sign-in header. Only the sender and the recipient can open a file.
  * - Photos (JPEG, PNG, GIF, WebP) are shown in the chat; every other file is only ever downloaded,
@@ -21,6 +22,7 @@ import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { prepare, resolveDbPath } from '../db.js';
 import { getJwtSecret } from './secret.js';
+import { cloudFileState } from './fileVault.js';
 
 export const INLINE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 const STORED_NAME = /^[0-9a-f]{32}$/;
@@ -161,19 +163,23 @@ export function attachmentFor(message, viewerId) {
     if (!message.attachment_path) return null;
     const file = storedPath(message.attachment_path);
     const type = message.attachment_type || 'application/octet-stream';
+    // With cloud storage on: 'saved' | 'saving' | 'not_saved' | 'checking' | null (see fileVault.js).
+    const online = cloudFileState(message.attachment_path);
     return {
         name: message.attachment_name,
         size: message.attachment_size,
         type,
         image: INLINE_IMAGE_TYPES.has(type),
-        available: Boolean(file && fs.existsSync(file)),
+        // A file erased from this disk is still available when it can be brought back from Turso.
+        available: Boolean(file && fs.existsSync(file)) || online === 'saved' || online === 'checking',
+        online,
         url: fileUrl(message.message_id, viewerId),
     };
 }
 
 /**
  * Removes files no message points to any more (left when an account and its messages were deleted)
- * and unfinished uploads older than a day. Returns how many files were removed.
+ * and unfinished uploads or restores older than a day. Returns how many files were removed.
  */
 export function removeOrphanFiles(now = Date.now()) {
     const dir = attachmentsDir();
@@ -186,7 +192,7 @@ export function removeOrphanFiles(now = Date.now()) {
         try { stats = fs.statSync(full); } catch { continue; }
         if (!stats.isFile()) continue;
         const orphan = STORED_NAME.test(name) && !used.has(name) && now - stats.mtimeMs > 60 * 60 * 1000;
-        const stalePart = name.endsWith('.part') && now - stats.mtimeMs > 24 * 60 * 60 * 1000;
+        const stalePart = (name.endsWith('.part') || name.endsWith('.restore')) && now - stats.mtimeMs > 24 * 60 * 60 * 1000;
         if (orphan || stalePart) {
             fs.rmSync(full, { force: true });
             removed += 1;

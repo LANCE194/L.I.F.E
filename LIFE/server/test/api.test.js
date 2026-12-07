@@ -1710,6 +1710,97 @@ test('messages: live events, unsend, remove for you, pin, forward and delete con
     assert.deepEqual(fresh.map(m => m.body), ['See you Friday!']);
 });
 
+test('messages: with cloud storage on, attached files are kept in Turso and come back after the disk is erased', async () => {
+    const { fakeTurso } = await import('./helpers/fakeTurso.js');
+    const { createFileStore, createHttpTransport } = await import('../lib/cloudSync.js');
+    const vault = await import('../lib/fileVault.js');
+    const turso = fakeTurso();
+    const files = createFileStore(createHttpTransport({ url: 'https://life-test.turso.io', token: 'secret-token' }, turso.fetch), { chunkBytes: 4096 });
+    const onlineNames = () => turso.remote.prepare('SELECT name FROM life_files').all().map(row => row.name);
+    const until = async (check, what) => {
+        for (let i = 0; i < 100; i += 1) {
+            if (await check()) return;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        assert.fail(`timed out waiting for: ${what}`);
+    };
+    await vault.startFileVault(files);
+    try {
+        const a = await traineeWithAccount('Cloud Trainee', 'Cloud Class');
+        const toA = (await api('GET', '/api/messages/contacts', { token: trainerToken })).json.contacts.find(c => c.name === 'Cloud Trainee').user_id;
+        const trainerMe = (await api('GET', '/api/auth/me', { token: trainerToken })).json;
+        const trainerId = trainerMe.user?.user_id ?? trainerMe.user?.id ?? trainerMe.user_id ?? trainerMe.id;
+        const upload = (name, body) => api('POST', `/api/messages/with/${toA}/file?name=${encodeURIComponent(name)}&type=application%2Fpdf`, {
+            token: trainerToken, headers: { 'Content-Type': 'application/octet-stream' }, rawBody: body,
+        });
+        const content = Buffer.alloc(20_000);
+        for (let i = 0; i < content.length; i += 1) content[i] = (i * 13) % 256;
+
+        // Sent: first "saving", then "saved" once every part is in Turso.
+        const sent = await upload('Week 3 drill.pdf', content);
+        assert.equal(sent.status, 201, sent.text);
+        assert.ok(['saving', 'saved'].includes(sent.json.message.attachment.online));
+        const id = sent.json.message.message_id;
+        const stored = prepare('SELECT attachment_path FROM messages WHERE message_id = ?').get(id).attachment_path;
+        const traineeView = async () => (await api('GET', `/api/messages/with/${trainerId}`, { token: a.token })).json.messages.find(m => m.message_id === id);
+        await until(async () => (await traineeView()).attachment.online === 'saved', 'the file to be saved online');
+        assert.ok(onlineNames().includes(stored));
+
+        // The disk is erased (as on a Render restart): the file is still offered and comes back when opened.
+        const local = path.join(tempDir, 'attachments', stored);
+        fs.rmSync(local);
+        const shown = (await traineeView()).attachment;
+        assert.equal(shown.available, true);
+        const fetched = await fetch(`${baseUrl}${shown.url}`);
+        assert.equal(fetched.status, 200);
+        assert.deepEqual(Buffer.from(await fetched.arrayBuffer()), content);
+        assert.deepEqual(fs.readFileSync(local), content, 'the file is back on the disk for later views');
+
+        // A real restart: the list of online files is read again, then the file is brought back.
+        vault.stopFileVault();
+        fs.rmSync(local);
+        await vault.startFileVault(files);
+        const again = await fetch(`${baseUrl}${(await traineeView()).attachment.url}`);
+        assert.equal(again.status, 200);
+        assert.deepEqual(Buffer.from(await again.arrayBuffer()), content);
+
+        // A file that does not fit in the online space is sent, but marked as not kept online.
+        process.env.LIFE_CLOUD_FILES_MB = '0';
+        const big = await upload('Too big.pdf', Buffer.from('does not fit'));
+        assert.equal(big.status, 201);
+        const bigView = async () => (await api('GET', `/api/messages/with/${toA}`, { token: trainerToken })).json.messages.find(m => m.message_id === big.json.message.message_id);
+        await until(async () => (await bigView()).attachment.online === 'not_saved', 'the file to be marked as not kept online');
+        assert.equal((await bigView()).attachment.available, true, 'still on this disk');
+        delete process.env.LIFE_CLOUD_FILES_MB;
+
+        // Unsend removes the online copy too.
+        assert.equal((await api('POST', `/api/messages/${id}/unsend`, { token: trainerToken })).status, 200);
+        await until(() => !onlineNames().includes(stored), 'the online copy to be removed');
+
+        // At startup, online files no message uses and parts of unfinished uploads are removed.
+        const spare = path.join(tempDir, 'spare.bin');
+        fs.writeFileSync(spare, content);
+        await files.put('f'.repeat(32), spare);
+        turso.remote.prepare("INSERT INTO life_file_chunks (name, idx, data) VALUES ('e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0', 0, x'00')").run();
+        vault.stopFileVault();
+        await vault.startFileVault(files);
+        assert.equal(onlineNames().includes('f'.repeat(32)), false, 'unused online file removed');
+        const parts = name => Number(turso.remote.prepare('SELECT COUNT(*) AS n FROM life_file_chunks WHERE name = ?').get(name).n);
+        assert.equal(parts('f'.repeat(32)) + parts('e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0'), 0);
+        // Files from earlier messages that were only on this disk are saved online as well (the
+        // one that did not fit too, now that the online space is back to its default).
+        const used = prepare('SELECT DISTINCT attachment_path AS name FROM messages WHERE attachment_path IS NOT NULL').all()
+            .map(row => row.name).filter(name => fs.existsSync(path.join(tempDir, 'attachments', name)));
+        await until(() => used.every(name => onlineNames().includes(name)), 'earlier files to be saved online');
+
+        const health = (await api('GET', '/api/health')).json;
+        assert.equal(health.status, 'ok');
+    } finally {
+        vault.stopFileVault();
+        delete process.env.LIFE_CLOUD_FILES_MB;
+    }
+});
+
 test('sections: each trainer sees and messages only his own section; admin sees everyone', async () => {
     const newTrainer = async name => {
         const created = await api('POST', '/api/users', { token: adminToken, body: { username: name, password: 'Temp-pass-1', role: 'trainer' } });

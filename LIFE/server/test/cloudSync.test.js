@@ -13,71 +13,17 @@ import os from 'os';
 import path from 'path';
 import {
     cloudSyncConfig,
+    createFileStore,
     createHttpTransport,
     createSnapshotStore,
     isCloudSyncConfigured,
     restoreFromCloud,
     startCloudSync,
 } from '../lib/cloudSync.js';
+import { fakeTurso } from './helpers/fakeTurso.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-cloudsync-'));
 after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
-
-function decode(value) {
-    switch (value.type) {
-        case 'null': return null;
-        case 'integer': return BigInt(value.value);
-        case 'float': return value.value;
-        case 'text': return value.value;
-        case 'blob': return Buffer.from(value.base64, 'base64');
-        default: throw new Error(`unknown value type ${value.type}`);
-    }
-}
-
-function encode(value) {
-    if (value === null) return { type: 'null' };
-    if (Buffer.isBuffer(value)) return { type: 'blob', base64: value.toString('base64').replace(/=+$/, '') };
-    if (typeof value === 'bigint' || Number.isInteger(value)) return { type: 'integer', value: String(value) };
-    if (typeof value === 'number') return { type: 'float', value };
-    return { type: 'text', value };
-}
-
-/** A fake Turso: returns { fetch, calls, remote, failing } where remote is the cloud database. */
-function fakeTurso({ token = 'secret-token' } = {}) {
-    const remote = new Database(':memory:');
-    remote.defaultSafeIntegers(true);
-    const state = { calls: 0, failing: false, remote };
-    state.fetch = async (url, options) => {
-        state.calls += 1;
-        if (state.failing) throw new Error('getaddrinfo ENOTFOUND');
-        assert.match(url, /^https:\/\/life-test\.turso\.io\/v2\/pipeline$/);
-        if (options.headers.Authorization !== `Bearer ${token}`) {
-            return new Response('{"error":"Unauthorized"}', { status: 401 });
-        }
-        const { requests } = JSON.parse(options.body);
-        const results = requests.map(request => {
-            if (request.type === 'close') return { type: 'ok', response: { type: 'close' } };
-            try {
-                const statement = remote.prepare(request.stmt.sql);
-                const args = request.stmt.args.map(decode);
-                if (statement.reader) {
-                    const cols = statement.columns().map(col => ({ name: col.name, decltype: col.type }));
-                    const rows = statement.raw(true).all(...args).map(row => row.map(encode));
-                    return { type: 'ok', response: { type: 'execute', result: { cols, rows, affected_row_count: 0 } } };
-                }
-                const info = statement.run(...args);
-                return { type: 'ok', response: { type: 'execute', result: { cols: [], rows: [], affected_row_count: Number(info.changes) } } };
-            } catch (err) {
-                return { type: 'error', error: { message: err.message } };
-            }
-        });
-        return new Response(JSON.stringify({ baton: null, base_url: null, results }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-        });
-    };
-    return state;
-}
 
 const config = { url: 'https://life-test.turso.io', token: 'secret-token' };
 const storeFor = (turso, options) => createSnapshotStore(createHttpTransport(config, turso.fetch), options);
@@ -282,4 +228,40 @@ test('online with Turso, storage counts as permanent (admin password is no longe
             else process.env[key] = saved[key];
         }
     }
+});
+
+test('file store: a file is saved in parts, comes back byte for byte, and can be removed', async () => {
+    const turso = fakeTurso();
+    const files = createFileStore(createHttpTransport(config, turso.fetch), { chunkBytes: 1000, parallel: 3 });
+    const source = path.join(tempDir, 'video.bin');
+    const content = Buffer.alloc(10_500);
+    for (let i = 0; i < content.length; i += 1) content[i] = (i * 37) % 251;
+    fs.writeFileSync(source, content);
+
+    const info = await files.put('a'.repeat(32), source);
+    assert.deepEqual(info, { bytes: 10_500, chunks: 11 });
+    assert.deepEqual((await files.list()).map(row => ({ ...row, bytes: Number(row.bytes) })), [{ name: 'a'.repeat(32), bytes: 10_500 }]);
+
+    const back = path.join(tempDir, 'back.bin');
+    assert.equal(await files.get('a'.repeat(32), back), 10_500);
+    assert.deepEqual(fs.readFileSync(back), content);
+    assert.equal(fs.existsSync(`${back}.restore`), false);
+    assert.equal(await files.get('b'.repeat(32), path.join(tempDir, 'none.bin')), null, 'a file never saved');
+
+    // A damaged part is caught by the checksum and leaves nothing behind.
+    turso.remote.prepare("UPDATE life_file_chunks SET data = zeroblob(1000) WHERE idx = 4").run();
+    const damaged = path.join(tempDir, 'damaged.bin');
+    await assert.rejects(files.get('a'.repeat(32), damaged), /checksum/);
+    assert.equal(fs.existsSync(damaged) || fs.existsSync(`${damaged}.restore`), false);
+
+    // A cancelled upload leaves only parts without a head row; removeIncomplete() cleans them.
+    let partsSent = 0;
+    await assert.rejects(files.put('c'.repeat(32), source, { isCancelled: () => (partsSent += 1) > 4 }), /cancelled/);
+    assert.equal((await files.list()).some(row => row.name === 'c'.repeat(32)), false);
+    assert.ok(await files.removeIncomplete() > 0);
+    assert.equal(Number(turso.remote.prepare("SELECT COUNT(*) AS n FROM life_file_chunks WHERE name = ?").get('c'.repeat(32)).n), 0);
+
+    await files.remove('a'.repeat(32));
+    assert.equal((await files.list()).length, 0);
+    assert.equal(Number(turso.remote.prepare('SELECT COUNT(*) AS n FROM life_file_chunks').get().n), 0);
 });

@@ -12,7 +12,8 @@ to build and run the app in the `LIFE` folder.
 | | Free, no Turso | Free + Turso (recommended) | Paid (Starter + disk) |
 |---|---|---|---|
 | Cost | US$0 | US$0 (Turso free plan) | about US$7/month + about US$0.25/GB/month |
-| Data (trainees, accounts, sessions, passwords) | **Erased** on every restart, redeploy or sleep | **Kept** until deleted in the app | Kept on a persistent disk |
+| Data (trainees, accounts, sessions, passwords, messages) | **Erased** on every restart, redeploy or sleep | **Kept** until deleted in the app | Kept on a persistent disk |
+| Photos and files attached to messages | **Erased** on every restart, redeploy or sleep | **Kept**, up to `LIFE_CLOUD_FILES_MB` in total (default 4096 MB) | Kept on a persistent disk |
 | Sleeps when idle | After ~15 minutes; the next visit takes about a minute to wake | Same | No |
 | Good for | Quick demonstrations | Real use at no cost | Real use |
 
@@ -45,7 +46,9 @@ anything; data goes away only when someone deletes it in the app.
    Because data is now kept, you are asked to choose a new admin password, and it stays.
 
 Check it at any time: open `https://<your-site>/api/health`. `"storage": {"mode": "turso", ...}`
-shows when the data was last saved and whether any change is still waiting to be uploaded.
+shows when the data was last saved and whether any change is still waiting to be uploaded;
+`"files"` shows how many attached files are kept online, how much space they use, and how many
+are still being saved.
 
 Notes:
 
@@ -57,7 +60,15 @@ Notes:
   `Could not read the saved data from cloud storage` instead of starting empty, so the saved
   data is never overwritten. Render retries automatically; check the URL and token if it keeps
   failing.
-- Turso holds trainee records and password hashes: keep the token secret (only in Render's
+- Attached photos and files are copied to Turso in the background after they are sent (the chat
+  shows *Saving an online copy* meanwhile; a large file takes a while). After a restart, a file
+  is brought back the first time someone opens it, so the first view is slower. A file sent just
+  before a restart, whose copy had not finished, is lost.
+- Turso's free plan has a storage limit (see turso.tech/pricing). Files may use at most
+  `LIFE_CLOUD_FILES_MB` (default 4096 MB); set it in Render's **Environment** to stay below the
+  limit with room left for the database. A file that does not fit is still sent, but the chat
+  marks it *Not kept online* and it lasts only until the next restart.
+- Turso holds trainee records, messages, attached files and password hashes: keep the token secret (only in Render's
   Environment, never in the repository).
 
 ## Admin sign-in

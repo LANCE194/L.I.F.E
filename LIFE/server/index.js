@@ -10,7 +10,8 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { initializeDatabase, closeDatabase, resolveDbPath, databaseIsNew, getDatabase } from './db.js';
 import { startAutoBackups } from './lib/autoBackup.js';
-import { cloudSyncConfig, createHttpTransport, createSnapshotStore, restoreFromCloud, startCloudSync } from './lib/cloudSync.js';
+import { cloudSyncConfig, createFileStore, createHttpTransport, createSnapshotStore, restoreFromCloud, startCloudSync } from './lib/cloudSync.js';
+import { fileVaultStatus, reconcile as reconcileCloudFiles, startFileVault } from './lib/fileVault.js';
 import { getJwtSecret } from './lib/secret.js';
 import { removeOrphanFiles } from './lib/attachments.js';
 import { closeAllStreams } from './lib/messageEvents.js';
@@ -177,7 +178,8 @@ async function startServer() {
     try {
         // Permanent online storage (Turso): bring back the saved data before opening the database.
         const cloud = cloudSyncConfig();
-        const cloudStore = cloud ? createSnapshotStore(createHttpTransport(cloud)) : null;
+        const cloudTransport = cloud ? createHttpTransport(cloud) : null;
+        const cloudStore = cloudTransport ? createSnapshotStore(cloudTransport) : null;
         if (cloudStore) {
             const restored = await restoreFromCloud(resolveDbPath(), cloudStore);
             if (restored.status === 'restored') console.log(`Cloud storage: saved data restored from Turso (copy of ${restored.updatedAt}).`);
@@ -203,12 +205,15 @@ async function startServer() {
             } catch (err) {
                 console.error('Attachments cleanup failed:', err.message || err);
             }
+            if (fileVaultStatus()?.ready) reconcileCloudFiles().catch(err => console.error('Cloud storage: file check failed:', err.message));
         };
         sweepAttachments();
         setInterval(sweepAttachments, 6 * 60 * 60 * 1000).unref();
         if (cloudStore) {
             cloudSync = startCloudSync(getDatabase, cloudStore);
             await cloudSync.flush().catch(() => {}); // retried automatically in the background
+            // Attached photos and files: kept in Turso too, brought back after a restart.
+            void startFileVault(createFileStore(cloudTransport));
         }
     } catch (err) {
         console.error('Failed to start server:', err.message || err);
@@ -254,6 +259,8 @@ async function startServer() {
                 new Promise(resolve => setTimeout(() => resolve(false), 20_000)),
             ]);
             console.log(saved ? 'Cloud storage: final changes saved.' : 'Cloud storage: final save did not finish.');
+            const waiting = fileVaultStatus()?.waiting;
+            if (waiting) console.log(`Cloud storage: ${waiting} attached file(s) were still being saved online and may be lost.`);
         }
         closeDatabase();
         process.exit(0);

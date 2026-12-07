@@ -6,6 +6,7 @@
 import express from 'express';
 import { prepare } from '../db.js';
 import { cloudSyncStatus } from '../lib/cloudSync.js';
+import { fileVaultStatus } from '../lib/fileVault.js';
 
 const router = express.Router();
 
@@ -13,7 +14,7 @@ const router = express.Router();
 function storageStatus() {
     const cloud = cloudSyncStatus();
     if (!cloud) return { mode: 'local' };
-    return { mode: 'turso', last_saved_at: cloud.lastSavedAt, unsaved_changes: cloud.pending, error: cloud.lastError };
+    return { mode: 'turso', last_saved_at: cloud.lastSavedAt, unsaved_changes: cloud.pending, error: cloud.lastError, files: fileVaultStatus() };
 }
 
 /**
