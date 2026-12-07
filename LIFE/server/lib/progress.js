@@ -29,7 +29,7 @@ function streaks(days, today) {
     }
     // The current streak is still alive if the last session was today or yesterday.
     let current = 0;
-    if (unique.length && unique.at(-1) >= today - 1) {
+    if (unique.length && unique[unique.length - 1] >= today - 1) {
         current = 1;
         for (let i = unique.length - 1; i > 0 && unique[i - 1] === unique[i] - 1; i -= 1) current += 1;
     }

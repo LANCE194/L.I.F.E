@@ -49,7 +49,7 @@ describe('buildAnalytics', () => {
     // 23:30 UTC on Dec 6 is Dec 7 in Manila (UTC+8, getTimezoneOffset() = -480).
     const late = session({ date_time: '2026-12-06T23:30:00Z' });
     const manila = buildAnalytics([late], { days: 7, now: NOW, tzOffsetMin: -480 });
-    expect(manila.trend.at(-1)).toMatchObject({ start: '2026-12-07', actual_sessions: 1 });
+    expect(manila.trend[manila.trend.length - 1]).toMatchObject({ start: '2026-12-07', actual_sessions: 1 });
     expect(manila.weekdays[0].actual).toBe(1);
   });
 
