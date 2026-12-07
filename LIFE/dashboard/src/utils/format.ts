@@ -39,6 +39,16 @@ export function formatNumber(value: number | null | undefined, decimals = 1): st
   return value.toFixed(decimals);
 }
 
+/** File size for people: 950 bytes, 12.5 KB, 3.4 MB, 2.1 GB. */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '—';
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return unit === 0 ? `${value} bytes` : `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`;
+}
+
 export function accuracyClass(accuracy: number, passMark = 80): 'success' | 'warning' | 'danger' {
   if (accuracy >= passMark) return 'success';
   if (accuracy >= passMark - 20) return 'warning';

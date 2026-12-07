@@ -92,7 +92,12 @@ function runMigrations() {
     seedQuestionBanks();
     // Schema v8: sections (trainees.section_id, sections table); nothing to convert, sectioning
     // stays off until the admin creates the first section.
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '8')").run();
+    // Schema v9: files attached to messages (the files themselves are in database/attachments/).
+    addColumnIfMissing('messages', 'attachment_name', 'TEXT');
+    addColumnIfMissing('messages', 'attachment_type', 'TEXT');
+    addColumnIfMissing('messages', 'attachment_size', 'INTEGER');
+    addColumnIfMissing('messages', 'attachment_path', 'TEXT');
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '9')").run();
 }
 
 /** Fill the quiz and survey banks with the default questions the first time (never overwrites edits). */

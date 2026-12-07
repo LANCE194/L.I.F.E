@@ -12,6 +12,7 @@ import { initializeDatabase, closeDatabase, resolveDbPath, databaseIsNew, getDat
 import { startAutoBackups } from './lib/autoBackup.js';
 import { cloudSyncConfig, createHttpTransport, createSnapshotStore, restoreFromCloud, startCloudSync } from './lib/cloudSync.js';
 import { getJwtSecret } from './lib/secret.js';
+import { removeOrphanFiles } from './lib/attachments.js';
 
 import authRoutes from './routes/auth.js';
 import traineesRoutes from './routes/trainees.js';
@@ -150,11 +151,12 @@ export function createApp() {
         });
     });
 
-    // Validation errors and malformed JSON become 4xx; everything else is a logged 500.
+    // Validation errors and malformed JSON become 4xx (and a full disk 507); everything else is a logged 500.
     // eslint-disable-next-line no-unused-vars
     app.use((err, req, res, next) => {
         const status = Number(err.status || err.statusCode) || 500;
-        if (status >= 400 && status < 500) {
+        // 507: not enough disk space for a message attachment; the message says how much is free.
+        if ((status >= 400 && status < 500) || status === 507) {
             const message = err.type === 'entity.parse.failed'
                 ? 'Request body is not valid JSON'
                 : err.type === 'entity.too.large'
@@ -192,6 +194,17 @@ async function startServer() {
         getJwtSecret();
         seedAdmin();
         startAutoBackups(resolveDbPath());
+        // Files left behind by deleted accounts or interrupted uploads: at start and every 6 hours.
+        const sweepAttachments = () => {
+            try {
+                const removed = removeOrphanFiles();
+                if (removed) console.log(`Attachments: removed ${removed} file(s) no message uses.`);
+            } catch (err) {
+                console.error('Attachments cleanup failed:', err.message || err);
+            }
+        };
+        sweepAttachments();
+        setInterval(sweepAttachments, 6 * 60 * 60 * 1000).unref();
         if (cloudStore) {
             cloudSync = startCloudSync(getDatabase, cloudStore);
             await cloudSync.flush().catch(() => {}); // retried automatically in the background
@@ -210,6 +223,10 @@ async function startServer() {
         console.log(`  Listening on ${HOST}${HOST === '127.0.0.1' ? ' (this computer only)' : ''}`);
         console.log('');
     });
+
+    // Message attachments have no size limit, so a large upload may take longer than Node's default
+    // 5 minutes for a whole request; stalled uploads are stopped after 2 minutes without data instead.
+    server.requestTimeout = 0;
 
     server.on('error', (err) => {
         if (err.code === 'EADDRINUSE') {

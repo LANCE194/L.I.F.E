@@ -209,9 +209,13 @@ CREATE TABLE IF NOT EXISTS messages (
     message_id INTEGER PRIMARY KEY AUTOINCREMENT,
     sender_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     recipient_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    body TEXT NOT NULL,
+    body TEXT NOT NULL,                   -- '' for a message that is only a file
     created_at TEXT DEFAULT (datetime('now')),
-    read_at TEXT                          -- NULL until the recipient opens the conversation
+    read_at TEXT,                         -- NULL until the recipient opens the conversation
+    attachment_name TEXT,                 -- original file name (shown to the users)
+    attachment_type TEXT,                 -- MIME type, e.g. image/jpeg
+    attachment_size INTEGER,              -- bytes
+    attachment_path TEXT                  -- random name of the file in database/attachments/
 );
 
 -- Indexes for performance

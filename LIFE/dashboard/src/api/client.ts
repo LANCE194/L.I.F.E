@@ -58,6 +58,7 @@ import type {
   SurveySectionCode,
   ChatContact,
   ChatMessage,
+  ChatAttachment,
   Section,
   SectionsResponse
 } from './types';
@@ -117,6 +118,7 @@ export type {
   SurveySectionCode,
   ChatContact,
   ChatMessage,
+  ChatAttachment,
   Section,
   SectionsResponse
 };
@@ -515,6 +517,38 @@ class ApiClient {
 
   async sendMessage(userId: number, body: string): Promise<{ message: ChatMessage }> {
     return this.request(`/messages/with/${userId}`, { method: 'POST', body: JSON.stringify({ body }) });
+  }
+
+  /** Asks the server whether this file may be sent (permission and free disk space) before uploading it. */
+  async checkMessageFile(userId: number, file: { name: string; size: number }): Promise<{ ok: boolean }> {
+    return this.request(`/messages/with/${userId}/file-check`, { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size }) });
+  }
+
+  /**
+   * Uploads one file as a message. There is no size limit: the browser streams the file from disk.
+   * XMLHttpRequest is used because fetch cannot report upload progress.
+   */
+  uploadMessageFile(userId: number, file: File, onProgress: (loaded: number, total: number) => void): { done: Promise<{ message: ChatMessage }>; cancel: () => void } {
+    const xhr = new XMLHttpRequest();
+    const done = new Promise<{ message: ChatMessage }>((resolve, reject) => {
+      const query = `name=${encodeURIComponent(file.name)}&type=${encodeURIComponent(file.type || 'application/octet-stream')}`;
+      xhr.open('POST', `${API_BASE}/messages/with/${userId}/file?${query}`);
+      if (this.token) xhr.setRequestHeader('Authorization', `Bearer ${this.token}`);
+      // Always raw bytes: a .json file must not be read as a JSON request body.
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = event => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+      xhr.onload = () => {
+        let data: { message?: ChatMessage; error?: string; code?: string } = {};
+        try { data = JSON.parse(xhr.responseText || '{}'); } catch { /* not JSON */ }
+        if (xhr.status >= 200 && xhr.status < 300 && data.message) resolve({ message: data.message });
+        else if (xhr.status === 401) reject(new ApiError('Your sign-in has expired. Please sign in again.', 401));
+        else reject(new ApiError(data.error || `Upload failed (HTTP ${xhr.status})`, xhr.status, data.code));
+      };
+      xhr.onerror = () => reject(new ApiError('The upload stopped. Check the connection to the L.I.F.E. server and try again.', 0));
+      xhr.onabort = () => reject(new ApiError('Upload cancelled', 0, 'CANCELLED'));
+      xhr.send(file);
+    });
+    return { done, cancel: () => xhr.abort() };
   }
 
   async deleteMessage(messageId: number): Promise<{ deleted: boolean }> {

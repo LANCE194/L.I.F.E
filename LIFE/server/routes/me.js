@@ -204,7 +204,7 @@ router.get('/export', (req, res) => {
         assignments: traineeAssignments(req.user.traineeId, undefined, { includeCancelled: true }),
         quiz_attempts: traineeQuizAttempts(req.user.traineeId),
         messages: prepare(`
-            SELECT m.message_id, s.username AS sender, r.username AS recipient, m.body, m.created_at, m.read_at
+            SELECT m.message_id, s.username AS sender, r.username AS recipient, m.body, m.attachment_name, m.attachment_type, m.attachment_size, m.created_at, m.read_at
             FROM messages m JOIN users s ON s.user_id = m.sender_id JOIN users r ON r.user_id = m.recipient_id
             WHERE m.sender_id = ? OR m.recipient_id = ? ORDER BY m.message_id
         `).all(req.user.userId, req.user.userId),

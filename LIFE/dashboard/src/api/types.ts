@@ -865,7 +865,19 @@ export interface ChatContact {
   /** The trainee's section, if any. */
   section?: string | null;
   unread: number;
-  last_message: { body: string; created_at: string; from_me: boolean } | null;
+  last_message: { body: string; attachment?: { name: string; image: boolean } | null; created_at: string; from_me: boolean } | null;
+}
+/** A file attached to a message (photos are shown in the chat; other files are downloaded). */
+export interface ChatAttachment {
+  name: string;
+  /** Bytes. */
+  size: number;
+  type: string;
+  image: boolean;
+  /** False when the file is no longer on the server (e.g. the online copy restarted). */
+  available: boolean;
+  /** Signed link for this viewer; add &download=1 to save a photo instead of showing it. */
+  url: string;
 }
 export interface ChatMessage {
   message_id: number;
@@ -875,6 +887,7 @@ export interface ChatMessage {
   created_at: string;
   read_at: string | null;
   from_me: boolean;
+  attachment?: ChatAttachment | null;
 }
 
 // Sections (classes): one trainer each; a trainer sees only his sections' trainees

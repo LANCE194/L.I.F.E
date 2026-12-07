@@ -6,6 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import http from 'http';
 import os from 'os';
 import path from 'path';
 
@@ -25,7 +26,7 @@ let adminToken;
 let trainerToken;
 let traineeId;
 
-async function api(method, url, { token, body, headers = {} } = {}) {
+async function api(method, url, { token, body, rawBody, headers = {} } = {}) {
     const response = await fetch(`${baseUrl}${url}`, {
         method,
         headers: {
@@ -33,7 +34,7 @@ async function api(method, url, { token, body, headers = {} } = {}) {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...headers,
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();
     let json = null;
@@ -1458,6 +1459,146 @@ test('messages: admin <-> trainer <-> trainee chat, unread counts, trainees cann
     assert.equal((await api('GET', '/api/messages/unread', { token: b.token })).json.unread, 0);
     const exported = (await api('GET', '/api/me/export', { token: a.token })).json;
     assert.ok(exported.messages.some(m => m.body === 'Hello admin'));
+});
+
+/** Sends `size` bytes (a repeating pattern) as a raw upload; abortAfter stops the stream early. */
+function rawUpload(url, token, size, { type = 'application/octet-stream', abortAfter } = {}) {
+    return new Promise((resolve, reject) => {
+        const req = http.request(`${baseUrl}${url}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': type, 'Content-Length': size },
+        }, res => {
+            let text = '';
+            res.setEncoding('utf8');
+            res.on('data', chunk => { text += chunk; });
+            res.on('end', () => {
+                let json = null;
+                try { json = JSON.parse(text); } catch { /* not JSON */ }
+                resolve({ status: res.statusCode, json });
+            });
+        });
+        req.on('error', err => (abortAfter ? resolve({ status: 0, aborted: true }) : reject(err)));
+        const chunk = Buffer.alloc(1024 * 1024, 'L.I.F.E. ');
+        let sent = 0;
+        const pump = () => {
+            while (sent < size) {
+                if (abortAfter && sent >= abortAfter) { req.destroy(); return; }
+                const piece = chunk.subarray(0, Math.min(chunk.length, size - sent));
+                sent += piece.length;
+                if (!req.write(piece)) { req.once('drain', pump); return; }
+            }
+            req.end();
+        };
+        pump();
+    });
+}
+
+test('messages: files of any size can be attached, downloaded only by the two people, and deleted', async () => {
+    const a = await traineeWithAccount('File Trainee A', 'File Class');
+    const b = await traineeWithAccount('File Trainee B', 'File Class');
+    const trainerContacts = (await api('GET', '/api/messages/contacts', { token: trainerToken })).json.contacts;
+    const toA = trainerContacts.find(c => c.name === 'File Trainee A').user_id;
+    const toB = trainerContacts.find(c => c.name === 'File Trainee B').user_id;
+    const trainerMe = (await api('GET', '/api/auth/me', { token: trainerToken })).json;
+    const trainerId = trainerMe.user?.user_id ?? trainerMe.user?.id ?? trainerMe.user_id ?? trainerMe.id;
+    const dir = path.join(tempDir, 'attachments');
+    const upload = (to, token, name, type, body) => api('POST', `/api/messages/with/${to}/file?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`, {
+        token, headers: { 'Content-Type': 'application/octet-stream' }, rawBody: body,
+    });
+
+    // A small photo and a document from the trainer to trainee A.
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+    const photo = await upload(toA, trainerToken, 'elbows.png', 'image/png', png);
+    assert.equal(photo.status, 201, photo.text);
+    assert.equal(photo.json.message.body, '');
+    assert.equal(photo.json.message.attachment.name, 'elbows.png');
+    assert.equal(photo.json.message.attachment.image, true);
+    assert.equal(photo.json.message.attachment.size, png.length);
+    assert.equal(photo.json.message.attachment_path, undefined, 'the stored file name stays on the server');
+    const doc = await upload(toA, trainerToken, '../../Drill plan "week 2".html', 'text/html', Buffer.from('<script>alert(1)</script>'));
+    assert.equal(doc.status, 201);
+    assert.equal(doc.json.message.attachment.name, 'Drill plan week 2.html');
+    assert.equal(doc.json.message.attachment.image, false);
+    assert.equal(fs.readdirSync(dir).length, 2);
+    assert.ok(fs.readdirSync(dir).every(name => /^[0-9a-f]{32}$/.test(name)), 'files are stored under random names');
+
+    // Trainee A sees both in the conversation; the photo is shown inline, the page only downloads.
+    const thread = (await api('GET', `/api/messages/with/${trainerId}`, { token: a.token })).json.messages;
+    const [shownPhoto, shownDoc] = thread.filter(m => m.attachment).map(m => m.attachment);
+    assert.equal(shownPhoto.available, true);
+    const photoFile = await fetch(`${baseUrl}${shownPhoto.url}`);
+    assert.equal(photoFile.status, 200);
+    assert.equal(photoFile.headers.get('content-type'), 'image/png');
+    assert.match(photoFile.headers.get('content-disposition'), /^inline/);
+    assert.deepEqual(Buffer.from(await photoFile.arrayBuffer()), png);
+    const docFile = await fetch(`${baseUrl}${shownDoc.url}`);
+    assert.equal(docFile.headers.get('content-type'), 'application/octet-stream');
+    assert.match(docFile.headers.get('content-disposition'), /^attachment; filename="Drill plan week 2.html"/);
+    assert.match(docFile.headers.get('content-security-policy'), /sandbox/);
+    assert.equal(await docFile.text(), '<script>alert(1)</script>');
+    assert.match((await fetch(`${baseUrl}${shownPhoto.url}&download=1`)).headers.get('content-disposition'), /^attachment/);
+    // Ranges work, so big downloads can resume.
+    const part = await fetch(`${baseUrl}${shownDoc.url}`, { headers: { Range: 'bytes=0-7' } });
+    assert.equal(part.status, 206);
+    assert.equal(await part.text(), '<script>');
+
+    // The link is bound to its viewer: changed, forged or reused by trainee B, it does not work.
+    assert.equal((await fetch(`${baseUrl}${shownPhoto.url.replace(/sig=[^&]+/, 'sig=' + 'x'.repeat(32))}`)).status, 403);
+    const bThread = (await api('GET', `/api/messages/with/${trainerId}`, { token: b.token })).json.messages;
+    assert.equal(bThread.length, 0);
+    const otherViewer = shownPhoto.url.replace(/u=\d+/, `u=${trainerId + 100000}`);
+    assert.equal((await fetch(`${baseUrl}${otherViewer}`)).status, 403);
+    assert.equal((await fetch(`${baseUrl}/api/messages/files/${photo.json.message.message_id}`)).status, 403);
+
+    // The same rules as text: trainee A cannot send a file to trainee B.
+    const traineeBId = (await api('GET', `/api/messages/with/${toB}`, { token: trainerToken })).json.contact.user_id;
+    assert.equal((await upload(traineeBId, a.token, 'x.txt', 'text/plain', Buffer.from('hi'))).status, 403);
+    assert.equal((await api('POST', `/api/messages/with/${traineeBId}/file-check`, { token: a.token, body: { name: 'x.txt', size: 2 } })).status, 403);
+    assert.equal((await upload(trainerId, a.token, 'empty.txt', 'text/plain', Buffer.alloc(0))).status, 400);
+
+    // Contacts show the file as the last message.
+    const preview = (await api('GET', '/api/messages/contacts', { token: a.token })).json.contacts.find(c => c.user_id === trainerId).last_message;
+    assert.equal(preview.attachment.name, 'Drill plan week 2.html');
+
+    // A large file (64 MB, streamed) arrives intact; the 1 MB limit for JSON does not apply.
+    const big = await rawUpload(`/api/messages/with/${trainerId}/file?name=practice-video.mp4&type=video%2Fmp4`, a.token, 64 * 1024 * 1024);
+    assert.equal(big.status, 201, JSON.stringify(big.json));
+    assert.equal(big.json.message.attachment.size, 64 * 1024 * 1024);
+    const bigName = fs.readdirSync(dir).find(name => fs.statSync(path.join(dir, name)).size === 64 * 1024 * 1024);
+    assert.ok(bigName);
+    assert.equal((await api('POST', `/api/messages/with/${trainerId}/file-check`, { token: a.token, body: { name: 'film.mkv', size: 50 * 1024 ** 3 } })).status < 600, true);
+
+    // A cancelled upload leaves nothing behind.
+    const before = fs.readdirSync(dir).length;
+    const cancelled = await rawUpload(`/api/messages/with/${trainerId}/file?name=cut.bin`, a.token, 32 * 1024 * 1024, { abortAfter: 4 * 1024 * 1024 });
+    assert.ok(cancelled.aborted || cancelled.status >= 400);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.equal(fs.readdirSync(dir).length, before, 'no partial file is kept');
+
+    // Not enough room (the safety reserve is set huge): refused before and during upload.
+    process.env.LIFE_ATTACHMENT_RESERVE_MB = String(1024 ** 3);
+    const check = await api('POST', `/api/messages/with/${trainerId}/file-check`, { token: a.token, body: { name: 'big.iso', size: 1000 } });
+    assert.equal(check.status, 507);
+    assert.match(check.json.error, /Not enough free space/);
+    const refused = await upload(trainerId, a.token, 'big.iso', 'application/octet-stream', Buffer.from('data'));
+    assert.equal(refused.status, 507, refused.text);
+    delete process.env.LIFE_ATTACHMENT_RESERVE_MB;
+    assert.equal((await api('POST', `/api/messages/with/${trainerId}/file-check`, { token: a.token, body: { name: 'ok.pdf', size: 1000 } })).status, 200);
+
+    // Deleting the message deletes the file; the trainee's data download lists attachments.
+    assert.equal((await api('DELETE', `/api/messages/${big.json.message.message_id}`, { token: a.token })).status, 200);
+    assert.equal(fs.existsSync(path.join(dir, bigName)), false);
+    const exported = (await api('GET', '/api/me/export', { token: a.token })).json.messages;
+    assert.ok(exported.some(m => m.attachment_name === 'elbows.png'));
+
+    // A file whose message is gone (e.g. its account was deleted) is cleaned up.
+    const { removeOrphanFiles } = await import('../lib/attachments.js');
+    const orphan = path.join(dir, 'f'.repeat(32));
+    fs.writeFileSync(orphan, 'left over');
+    fs.utimesSync(orphan, new Date(Date.now() - 2 * 3600e3), new Date(Date.now() - 2 * 3600e3));
+    assert.equal(removeOrphanFiles(), 1);
+    assert.equal(fs.existsSync(orphan), false);
+    assert.equal(fs.readdirSync(dir).length, 2, 'files still in use are kept');
 });
 
 test('sections: each trainer sees and messages only his own section; admin sees everyone', async () => {

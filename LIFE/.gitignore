@@ -11,6 +11,8 @@ dashboard/build/
 database/*.db
 database/*.db-*
 database/backups/
+# Files attached to messages (may contain personal data)
+database/attachments/
 
 # Secrets generated on first start
 server/.jwt_secret
