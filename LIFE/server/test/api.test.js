@@ -1459,3 +1459,108 @@ test('messages: admin <-> trainer <-> trainee chat, unread counts, trainees cann
     const exported = (await api('GET', '/api/me/export', { token: a.token })).json;
     assert.ok(exported.messages.some(m => m.body === 'Hello admin'));
 });
+
+test('sections: each trainer sees and messages only his own section; admin sees everyone', async () => {
+    const newTrainer = async name => {
+        const created = await api('POST', '/api/users', { token: adminToken, body: { username: name, password: 'Temp-pass-1', role: 'trainer' } });
+        assert.equal(created.status, 201);
+        const login = await api('POST', '/api/auth/login', { body: { username: name, password: 'Temp-pass-1' } });
+        const token = (await api('POST', '/api/auth/change-password', { token: login.json.token, body: { currentPassword: 'Temp-pass-1', newPassword: `${name}-Pass-1` } })).json.token;
+        const me = (await api('GET', '/api/auth/me', { token })).json.user;
+        return { token, id: me.user_id };
+    };
+    const t1 = await newTrainer('sec.trainer1');
+    const t2 = await newTrainer('sec.trainer2');
+    const a1 = await traineeWithAccount('Section A Student', 'Section Test');
+    const b1 = await traineeWithAccount('Section B Student', 'Section Test');
+    const loose = await traineeWithAccount('No Section Student', 'Section Test');
+    const names = async token => (await api('GET', '/api/trainees', { token })).json.trainees.map(t => t.full_name);
+
+    // Sectioning is off until the first section exists: trainers still see everyone.
+    assert.ok((await names(t1.token)).includes('Section B Student'));
+    assert.equal((await api('POST', '/api/sections', { token: t1.token, body: { name: 'X' } })).status, 403);
+
+    const secA = await api('POST', '/api/sections', { token: adminToken, body: { name: 'BSN 2-A', trainer_id: t1.id } });
+    assert.equal(secA.status, 201);
+    assert.match(secA.json.message, /First section/);
+    const secB = (await api('POST', '/api/sections', { token: adminToken, body: { name: 'BSN 2-B', trainer_id: t2.id } })).json.section;
+    const A = secA.json.section.section_id;
+    assert.equal((await api('POST', '/api/sections', { token: adminToken, body: { name: 'bsn 2-a' } })).status, 400);
+    const adminId = (await api('GET', '/api/auth/me', { token: adminToken })).json.user.user_id;
+    assert.equal((await api('POST', '/api/sections', { token: adminToken, body: { name: 'Bad', trainer_id: adminId } })).status, 400); // not a trainer
+    assert.equal((await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: A, trainee_ids: [a1.id] } })).json.moved, 1);
+    assert.equal((await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: secB.section_id, trainee_ids: [b1.id] } })).json.moved, 1);
+
+    // Trainer 1 sees only section A; trainer 2 only section B; the admin sees all, and can filter.
+    assert.deepEqual(await names(t1.token), ['Section A Student']);
+    assert.deepEqual(await names(t2.token), ['Section B Student']);
+    const adminNames = await names(adminToken);
+    assert.ok(['Section A Student', 'Section B Student', 'No Section Student'].every(n => adminNames.includes(n)));
+    const none = (await api('GET', '/api/trainees?section_id=none', { token: adminToken })).json.trainees.map(t => t.full_name);
+    assert.ok(none.includes('No Section Student') && !none.includes('Section A Student'));
+    assert.equal((await api('GET', `/api/trainees/${a1.id}`, { token: adminToken })).json.trainee.section_name, 'BSN 2-A');
+    const mine = (await api('GET', '/api/sections', { token: t1.token })).json;
+    assert.deepEqual(mine.sections.map(s => s.name), ['BSN 2-A']);
+    assert.equal(mine.trainers, undefined);
+
+    // Trainer 1 cannot open, edit or record for trainer 2's trainee.
+    assert.equal((await api('GET', `/api/trainees/${b1.id}`, { token: t1.token })).status, 404);
+    assert.equal((await api('PUT', `/api/trainees/${b1.id}`, { token: t1.token, body: { notes: 'x' } })).status, 404);
+    assert.equal((await api('GET', `/api/stats/trainee/${b1.id}`, { token: t1.token })).status, 404);
+    assert.equal((await api('POST', '/api/sessions', { token: t1.token, body: sessionBody(b1.id, 90) })).status, 404);
+    assert.equal((await api('POST', '/api/assignments', { token: t1.token, body: { trainee_id: b1.id, title: 'Practise' } })).status, 404);
+    assert.equal((await api('PUT', `/api/trainees/${a1.id}`, { token: t1.token, body: { section_id: secB.section_id } })).status, 400);
+
+    // Sessions and results: each trainer gets only his section's.
+    const sA = await api('POST', '/api/sessions', { token: t1.token, body: sessionBody(a1.id, 91) });
+    assert.equal(sA.status, 201);
+    const sB = await api('POST', '/api/sessions', { token: t2.token, body: sessionBody(b1.id, 72) });
+    assert.equal(sB.status, 201);
+    assert.equal((await api('GET', `/api/sessions/${sB.json.session.session_id}`, { token: t1.token })).status, 404);
+    const t1Sessions = (await api('GET', '/api/sessions', { token: t1.token })).json.sessions;
+    assert.ok(t1Sessions.length >= 1 && t1Sessions.every(s => s.trainee_id === a1.id));
+    const board = (await api('GET', '/api/leaderboard', { token: t1.token })).json.leaderboard;
+    assert.deepEqual(board.map(e => e.trainee_id), [a1.id]);
+    assert.equal((await api('GET', '/api/stats/dashboard', { token: t1.token })).json.stats.trainee_count, 1);
+    assert.deepEqual((await api('GET', '/api/stats/competency', { token: t2.token })).json.trainees.map(t => t.full_name), ['Section B Student']);
+    const exported = await (await fetch(`${baseUrl}/api/export/trainees`, { headers: { Authorization: `Bearer ${t1.token}` } })).text();
+    assert.ok(exported.includes('Section A Student') && !exported.includes('Section B Student'));
+    // A trainee's leaderboard ranks only his own section.
+    assert.deepEqual((await api('GET', '/api/leaderboard', { token: b1.token })).json.leaderboard.map(e => e.trainee_id), [b1.id]);
+
+    // A trainer's new trainee goes into his section.
+    const added = await api('POST', '/api/trainees', { token: t2.token, body: { full_name: 'Added By Trainer Two', consent_given: true } });
+    assert.equal(added.status, 201);
+    assert.equal(added.json.trainee.section_id, secB.section_id);
+
+    // Messages follow the sections.
+    const contacts = async token => (await api('GET', '/api/messages/contacts', { token })).json.contacts;
+    const a1Contacts = await contacts(a1.token);
+    assert.ok(a1Contacts.some(c => c.user_id === t1.id));
+    assert.ok(!a1Contacts.some(c => c.user_id === t2.id));
+    assert.equal((await api('POST', `/api/messages/with/${t2.id}`, { token: a1.token, body: { body: 'hi' } })).status, 403);
+    assert.equal((await api('POST', `/api/messages/with/${t1.id}`, { token: a1.token, body: { body: 'Hello trainer 1' } })).status, 201);
+    const b1User = (await contacts(t2.token)).find(c => c.name === 'Section B Student');
+    assert.ok(b1User);
+    assert.ok(!(await contacts(t1.token)).some(c => c.name === 'Section B Student'));
+    assert.equal((await api('POST', `/api/messages/with/${b1User.user_id}`, { token: t1.token, body: { body: 'hi' } })).status, 403);
+    assert.equal((await api('POST', `/api/messages/with/${b1User.user_id}`, { token: t2.token, body: { body: 'Hello B' } })).status, 201);
+    assert.equal((await api('POST', `/api/messages/with/${b1User.user_id}`, { token: adminToken, body: { body: 'Admin here' } })).status, 201);
+    assert.equal((await api('POST', `/api/messages/with/${t2.id}`, { token: t1.token, body: { body: 'Trainer to trainer' } })).status, 201);
+
+    // Moving a trainee to another section moves him to that trainer.
+    await api('POST', '/api/sections/assign', { token: adminToken, body: { section_id: A, trainee_ids: [loose.id] } });
+    assert.ok((await names(t1.token)).includes('No Section Student'));
+    const reassigned = await api('PUT', `/api/sections/${secB.section_id}`, { token: adminToken, body: { trainer_id: t1.id } });
+    assert.equal(reassigned.json.section.trainer_username, 'sec.trainer1');
+    assert.ok((await names(t1.token)).includes('Section B Student'));
+    assert.deepEqual(await names(t2.token), []);
+
+    // Deleting every section turns sectioning off again (trainees are kept).
+    for (const s of (await api('GET', '/api/sections', { token: adminToken })).json.sections) {
+        assert.equal((await api('DELETE', `/api/sections/${s.section_id}`, { token: adminToken })).status, 200);
+    }
+    assert.ok((await names(t2.token)).includes('Section A Student'));
+    const log = JSON.stringify((await api('GET', '/api/audit?search=section', { token: adminToken })).json);
+    assert.ok(log.includes('section.created') && log.includes('section.trainees_assigned'));
+});

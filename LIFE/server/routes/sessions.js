@@ -11,6 +11,7 @@ import { trainerOrAdmin, adminOnly, practiceAccess } from '../middleware/roles.j
 import { compressionFraction } from '../lib/ccf.js';
 import { fatigueAnalysis, fatigueCounts } from '../lib/fatigue.js';
 import { audit } from '../lib/audit.js';
+import { canSeeTrainee, traineeScope } from '../lib/sections.js';
 import {
     optionalNumber,
     optionalString,
@@ -141,7 +142,7 @@ router.post('/', practiceAccess, (req, res) => {
     if (clientSessionId) {
         const existing = prepare('SELECT * FROM sessions WHERE client_session_id = ?').get(clientSessionId);
         if (existing) {
-            if (traineeAccount && existing.trainee_id !== req.user.traineeId) {
+            if (!canSeeTrainee(req.user, existing.trainee_id)) {
                 return res.status(409).json({ error: 'Session ID already used' });
             }
             return res.status(200).json({ session: parseSessionRow(existing), duplicate: true });
@@ -176,7 +177,7 @@ router.post('/', practiceAccess, (req, res) => {
     // Inactive trainees are accepted so sessions recorded before a deactivation (e.g. queued
     // offline) are not lost; the Live page only offers active trainees.
     const trainee = prepare('SELECT * FROM trainees WHERE trainee_id = ?').get(traineeId);
-    if (!trainee) {
+    if (!trainee || !canSeeTrainee(req.user, traineeId)) {
         return res.status(404).json({ error: 'Trainee not found' });
     }
     if (!trainee.consent_given) {
@@ -234,8 +235,9 @@ router.get('/', trainerOrAdmin, (req, res) => {
     const { trainee_id, start_date, end_date } = req.query;
     const { limit, offset } = paginationParams(req.query);
 
-    let where = ' WHERE 1=1';
-    const params = [];
+    const scope = traineeScope(req.user, 's.trainee_id');
+    let where = ` WHERE 1=1${scope.sql}`;
+    const params = [...scope.params];
 
     if (trainee_id) {
         where += ' AND s.trainee_id = ?';
@@ -265,7 +267,7 @@ router.get('/:id', trainerOrAdmin, (req, res) => {
         WHERE s.session_id = ?
     `).get(sessionId);
 
-    if (!session) {
+    if (!session || !canSeeTrainee(req.user, session.trainee_id)) {
         return res.status(404).json({ error: 'Session not found' });
     }
 
@@ -283,9 +285,9 @@ router.get('/:id', trainerOrAdmin, (req, res) => {
 router.put('/:id/observation', trainerOrAdmin, (req, res) => {
     const sessionId = requiredId(req.params.id, 'Session ID');
     const session = prepare(`
-        SELECT s.session_id, t.full_name FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
+        SELECT s.session_id, s.trainee_id, t.full_name FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
     `).get(sessionId);
-    if (!session) return res.status(404).json({ error: 'Session not found' });
+    if (!session || !canSeeTrainee(req.user, session.trainee_id)) return res.status(404).json({ error: 'Session not found' });
 
     const observation = validateObservation(req.body);
     const judged = OBSERVATION_ITEMS.some(([key]) => observation[key] !== null);

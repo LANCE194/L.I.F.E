@@ -13,6 +13,7 @@ import { parseScope, scopeCondition, SELF_PRACTICE_COUNT } from '../lib/sessionF
 import { applyDateRange, optionalNumber } from '../lib/validate.js';
 import { authenticate } from '../middleware/auth.js';
 import { practiceAccess } from '../middleware/roles.js';
+import { viewScope } from '../lib/sections.js';
 
 const router = express.Router();
 
@@ -32,7 +33,9 @@ export function shortName(fullName) {
  * Standard competition ranking over the full result (equal averages share a rank: 1, 2, 2, 4).
  * Exported for the dashboard top 5 and the trainee's own rank.
  */
-export function rankedLeaderboard({ scope = 'all', startDate, endDate, organization } = {}) {
+/** `viewer` limits it to what that user may see (see viewScope); `section` filters by section. */
+export function rankedLeaderboard({ scope = 'all', startDate, endDate, organization, viewer, section } = {}) {
+    const visible = viewScope(viewer, 't.trainee_id', section);
     let query = `
         SELECT
             t.trainee_id,
@@ -48,9 +51,9 @@ export function rankedLeaderboard({ scope = 'all', startDate, endDate, organizat
             MAX(s.date_time) AS last_session
         FROM trainees t
         JOIN sessions s ON t.trainee_id = s.trainee_id
-        WHERE t.is_active = 1 AND ${scopeCondition(scope)}
+        WHERE t.is_active = 1 AND ${scopeCondition(scope)}${visible.sql}
     `;
-    const params = [];
+    const params = [...visible.params];
     query = applyDateRange(query, params, 's.date_time', startDate, endDate);
     if (organization) {
         query += ' AND t.organization = ?';
@@ -89,7 +92,7 @@ router.get('/', practiceAccess, (req, res) => {
     const viewerTraineeId = req.user.role === 'trainee' ? req.user.traineeId : null;
     const hideNames = hide_names === 'true';
 
-    const full = rankedLeaderboard({ scope, startDate: start_date, endDate: end_date, organization });
+    const full = rankedLeaderboard({ scope, startDate: start_date, endDate: end_date, organization, viewer: req.user, section: req.query.section });
     const present = entry => {
         const isMe = viewerTraineeId !== null && entry.trainee_id === viewerTraineeId;
         let name = entry.full_name;
@@ -116,6 +119,7 @@ router.get('/', practiceAccess, (req, res) => {
  */
 router.get('/organizations', practiceAccess, (req, res) => {
     const scope = parseScope(req.query.scope);
+    const visible = viewScope(req.user, 't.trainee_id', req.query.section);
     const orgs = prepare(`
         SELECT
             t.organization,
@@ -124,10 +128,10 @@ router.get('/organizations', practiceAccess, (req, res) => {
             AVG(s.accuracy_pct) as avg_accuracy
         FROM trainees t
         LEFT JOIN sessions s ON t.trainee_id = s.trainee_id AND ${scopeCondition(scope)}
-        WHERE t.is_active = 1 AND t.organization IS NOT NULL AND t.organization != ''
+        WHERE t.is_active = 1 AND t.organization IS NOT NULL AND t.organization != ''${visible.sql}
         GROUP BY t.organization
         ORDER BY session_count DESC
-    `).all();
+    `).all(...visible.params);
 
     res.json({ organizations: orgs });
 });

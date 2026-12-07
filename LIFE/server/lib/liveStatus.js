@@ -18,7 +18,7 @@
 
 export const LIVE_FRESH_MS = 10_000;
 
-const WAITING = Object.freeze({
+export const WAITING = Object.freeze({
     trainee_id: null,
     status: 'Waiting',
     accuracy_pct: 0,

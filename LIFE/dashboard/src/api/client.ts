@@ -57,7 +57,9 @@ import type {
   SurveyBankItem,
   SurveySectionCode,
   ChatContact,
-  ChatMessage
+  ChatMessage,
+  Section,
+  SectionsResponse
 } from './types';
 
 export type {
@@ -114,7 +116,9 @@ export type {
   SurveyBankItem,
   SurveySectionCode,
   ChatContact,
-  ChatMessage
+  ChatMessage,
+  Section,
+  SectionsResponse
 };
 
 const API_BASE = '/api';
@@ -299,9 +303,12 @@ class ApiClient {
     search?: string;
     organization?: string;
     is_active?: boolean;
+    /** A section id, or 'none' for trainees without a section. */
+    section?: number | 'none';
   }): Promise<TraineeListResponse> {
     const query = new URLSearchParams();
     if (params?.search) query.set('search', params.search);
+    if (params?.section) query.set('section_id', String(params.section));
     if (params?.organization) query.set('organization', params.organization);
     if (params?.is_active !== undefined) query.set('is_active', String(params.is_active));
 
@@ -354,8 +361,29 @@ class ApiClient {
   }
 
   // Bulk import (admin)
-  async importTrainees(rows: ImportRow[], createAccounts: boolean): Promise<ImportResult> {
-    return this.request('/trainees/import', { method: 'POST', body: JSON.stringify({ rows, create_accounts: createAccounts }) });
+  async importTrainees(rows: ImportRow[], createAccounts: boolean, sectionId?: number | null): Promise<ImportResult> {
+    return this.request('/trainees/import', { method: 'POST', body: JSON.stringify({ rows, create_accounts: createAccounts, ...(sectionId ? { section_id: sectionId } : {}) }) });
+  }
+
+  // Sections
+  async getSections(): Promise<SectionsResponse> {
+    return this.request('/sections');
+  }
+
+  async createSection(data: { name: string; description?: string; trainer_id?: number | null }): Promise<{ section: Section; message?: string }> {
+    return this.request('/sections', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateSection(id: number, data: { name?: string; description?: string | null; trainer_id?: number | null }): Promise<{ section: Section }> {
+    return this.request(`/sections/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteSection(id: number): Promise<{ message: string }> {
+    return this.request(`/sections/${id}`, { method: 'DELETE' });
+  }
+
+  async assignSection(sectionId: number | null, traineeIds: number[]): Promise<{ moved: number }> {
+    return this.request('/sections/assign', { method: 'POST', body: JSON.stringify({ section_id: sectionId, trainee_ids: traineeIds }) });
   }
 
   // Announcements
@@ -526,10 +554,11 @@ class ApiClient {
     return this.download(`/quiz/results/export${organization ? `?organization=${encodeURIComponent(organization)}` : ''}`);
   }
 
-  async exportClassReport(organization: string, format: ExportFormat): Promise<Blob> {
+  async exportClassReport(organization: string, format: ExportFormat, section = ''): Promise<Blob> {
     const query = exportQuery(format);
     if (format === 'csv') query.set('format', 'csv');
     if (organization) query.set('organization', organization);
+    if (section) query.set('section', section);
     return this.download(`/export/class-report?${query.toString()}`);
   }
 

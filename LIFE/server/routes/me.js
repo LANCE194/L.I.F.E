@@ -52,7 +52,8 @@ function ownSessions(traineeId, limit = 100) {
 
 /** The trainee's place on the overall leaderboard (all sessions), or null if not ranked yet. */
 function ownRank(traineeId) {
-    const full = rankedLeaderboard({ scope: 'all' });
+    // Ranked among the trainee's own section once sections are used (the same as their Leaderboard).
+    const full = rankedLeaderboard({ scope: 'all', viewer: { role: 'trainee', traineeId } });
     const entry = full.find(row => row.trainee_id === traineeId);
     return entry ? { rank: entry.rank, total_ranked: full.length, avg_accuracy: entry.avg_accuracy } : null;
 }

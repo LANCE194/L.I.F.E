@@ -49,7 +49,7 @@ export default function MessagesPage() {
     const term = search.trim().toLowerCase();
     return (contacts ?? []).filter(contact =>
       (roleFilter === 'all' || contact.role === roleFilter)
-      && (!term || `${contact.name} ${contact.username} ${contact.organization ?? ''}`.toLowerCase().includes(term)));
+      && (!term || `${contact.name} ${contact.username} ${contact.organization ?? ''} ${contact.section ?? ''}`.toLowerCase().includes(term)));
   }, [contacts, search, roleFilter]);
   const selected = contacts?.find(contact => contact.user_id === selectedId) ?? null;
   const select = (id: number | null) => setParams(id ? { to: String(id) } : {}, { replace: true });
@@ -99,7 +99,7 @@ export default function MessagesPage() {
                         <span className="chat-contact-preview">
                           {contact.last_message
                             ? `${contact.last_message.from_me ? 'You: ' : ''}${contact.last_message.body}`
-                            : `${ROLE_LABEL[contact.role]}${contact.organization ? ` · ${contact.organization}` : ''}`}
+                            : `${ROLE_LABEL[contact.role]}${contact.section ? ` · ${contact.section}` : contact.organization ? ` · ${contact.organization}` : ''}`}
                         </span>
                         {contact.unread > 0 && <span className="chat-unread" aria-label={`${contact.unread} unread`}>{contact.unread}</span>}
                       </span>
@@ -205,7 +205,7 @@ function Conversation({ contact, onBack, onChanged }: { contact: ChatContact; on
         <span className={`chat-avatar role-${contact.role}`} aria-hidden="true">{initials(contact.name)}</span>
         <div>
           <div className="chat-header-name">{contact.name}</div>
-          <div className="chat-header-meta">{ROLE_LABEL[contact.role]}{contact.organization ? ` · ${contact.organization}` : ''} · @{contact.username}</div>
+          <div className="chat-header-meta">{ROLE_LABEL[contact.role]}{contact.section ? ` · ${contact.section}` : ''}{contact.organization ? ` · ${contact.organization}` : ''} · @{contact.username}</div>
         </div>
       </header>
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>

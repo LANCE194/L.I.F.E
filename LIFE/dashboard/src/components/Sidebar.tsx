@@ -17,6 +17,7 @@ import {
   HeartPulseIcon,
   HistoryIcon,
   InfoIcon,
+  LayersIcon,
   LogoutIcon,
   SettingsIcon,
   ShieldIcon,
@@ -37,6 +38,8 @@ interface NavItem {
   traineeLabel?: string;
   /** Short highlight shown next to the label. */
   tag?: string;
+  /** Label shown to trainer accounts, if different. */
+  staffLabel?: string;
 }
 
 export const NAVIGATION: { section: string; items: NavItem[] }[] = [
@@ -53,6 +56,7 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
   ]},
   { section: 'Manage', items: [
     { path: '/trainees', label: 'Trainees', icon: UsersIcon },
+    { path: '/sections', label: 'Sections', icon: LayersIcon, staffLabel: 'My Sections' },
     { path: '/history', label: 'Session History', icon: HistoryIcon },
     { path: '/reports', label: 'Reports & Export', icon: FileIcon },
   ]},
@@ -139,7 +143,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                     onClick={onClose}
                   >
                     <item.icon className="nav-icon" />
-                    <span className="nav-label">{(isTrainee && item.traineeLabel) || item.label}</span>
+                    <span className="nav-label">{(isTrainee && item.traineeLabel) || (user?.role === 'trainer' && item.staffLabel) || item.label}</span>
                     {item.tag && <span className="nav-tag">{item.tag}</span>}
                     {item.path === '/messages' && unread > 0 && (
                       <span className="nav-count" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>

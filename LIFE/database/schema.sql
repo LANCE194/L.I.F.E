@@ -15,7 +15,18 @@ CREATE TABLE IF NOT EXISTS trainees (
     consent_given INTEGER DEFAULT 0,
     is_active INTEGER DEFAULT 1,
     weekly_goal INTEGER DEFAULT 3, -- practice sessions per week the trainee aims for (My Progress)
-    date_registered TEXT DEFAULT (datetime('now'))
+    date_registered TEXT DEFAULT (datetime('now')),
+    section_id INTEGER REFERENCES sections(section_id) ON DELETE SET NULL -- the trainee's section (class)
+);
+
+-- Sections (classes): each has one trainer; a trainer can handle several. A trainer sees only the
+-- trainees in his sections once at least one section exists (see server/lib/sections.js).
+CREATE TABLE IF NOT EXISTS sections (
+    section_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT,
+    trainer_id INTEGER REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TEXT DEFAULT (datetime('now'))
 );
 
 -- Sessions table

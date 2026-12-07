@@ -70,6 +70,9 @@ function runMigrations() {
     addColumnIfMissing('users', 'token_version', 'INTEGER DEFAULT 0');
     addColumnIfMissing('sessions', 'observation', "TEXT DEFAULT '{}'");
     addColumnIfMissing('trainees', 'weekly_goal', 'INTEGER DEFAULT 3');
+    addColumnIfMissing('trainees', 'section_id', 'INTEGER REFERENCES sections(section_id) ON DELETE SET NULL');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_trainees_section ON trainees(section_id)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sections_trainer ON sections(trainer_id)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_client_session_id ON sessions(client_session_id)');
     migrateUsersForTraineeAccounts();
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_trainee ON users(trainee_id) WHERE trainee_id IS NOT NULL');
@@ -87,7 +90,9 @@ function runMigrations() {
     if (version < 6) backfillFatigue();
     // Schema v7: editable quiz questions and survey statements (seeded with the defaults) and messages.
     seedQuestionBanks();
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '7')").run();
+    // Schema v8: sections (trainees.section_id, sections table); nothing to convert, sectioning
+    // stays off until the admin creates the first section.
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '8')").run();
 }
 
 /** Fill the quiz and survey banks with the default questions the first time (never overwrites edits). */

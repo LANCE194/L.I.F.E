@@ -5,6 +5,8 @@
  *   administrator <-> trainer, administrator <-> administrator, administrator <-> trainee
  *   trainer <-> trainer, trainer <-> trainee
  *   trainees cannot message other trainees (their privacy is kept, as on the leaderboard).
+ * Once sections are used, a trainer and a trainee can message each other only when the trainee is
+ * in one of that trainer's sections (administrators can still message everyone).
  *
  *   GET    /api/messages/contacts          people the caller can message, with the last message and unread count
  *   GET    /api/messages/unread            { unread } for the menu badge
@@ -20,6 +22,7 @@ import { prepare } from '../db.js';
 import { authenticate } from '../middleware/auth.js';
 import { practiceAccess } from '../middleware/roles.js';
 import { fail, handle, optionalString } from '../lib/validate.js';
+import { canSeeTrainee, sectioningOn } from '../lib/sections.js';
 
 const router = express.Router();
 router.use(authenticate, practiceAccess);
@@ -32,8 +35,19 @@ export function canMessage(from, to) {
     return ['admin', 'trainer', 'trainee'].includes(to);
 }
 
+/** canMessage plus sections: a trainer and a trainee must share a section once sections are used. */
+function allowed(user, row) {
+    if (!canMessage(user.role, row.role)) return false;
+    if (user.role === 'trainer' && row.role === 'trainee') return canSeeTrainee(user, row.trainee_id);
+    if (user.role === 'trainee' && row.role === 'trainer') {
+        return !sectioningOn() || canSeeTrainee({ role: 'trainer', userId: row.user_id }, user.traineeId);
+    }
+    return true;
+}
+
 const contactRow = `
-    SELECT u.user_id, u.username, u.role, u.is_active, t.full_name, t.organization
+    SELECT u.user_id, u.username, u.role, u.is_active, u.trainee_id, t.full_name, t.organization,
+           (SELECT name FROM sections WHERE section_id = t.section_id) AS section_name
     FROM users u LEFT JOIN trainees t ON t.trainee_id = u.trainee_id
 `;
 const toContact = row => ({
@@ -42,13 +56,14 @@ const toContact = row => ({
     role: row.role,
     name: row.full_name || row.username,
     organization: row.organization || null,
+    section: row.section_name || null,
 });
 
 function contactFor(req, userId) {
     const id = Number(userId);
     if (!Number.isInteger(id) || id <= 0) fail('Invalid account');
     const row = prepare(`${contactRow} WHERE u.user_id = ?`).get(id);
-    if (!row || id === req.user.userId || !row.is_active || !canMessage(req.user.role, row.role)) {
+    if (!row || id === req.user.userId || !row.is_active || !allowed(req.user, row)) {
         const err = new Error('You cannot send messages to this account');
         err.status = 403;
         throw err;
@@ -59,7 +74,7 @@ function contactFor(req, userId) {
 router.get('/contacts', (req, res) => {
     const me = req.user.userId;
     const rows = prepare(`${contactRow} WHERE u.is_active = 1 AND u.user_id <> ? ORDER BY u.role, COALESCE(t.full_name, u.username)`).all(me)
-        .filter(row => canMessage(req.user.role, row.role));
+        .filter(row => allowed(req.user, row));
     const last = prepare(`
         SELECT message_id, sender_id, recipient_id, body, created_at FROM messages
         WHERE message_id IN (

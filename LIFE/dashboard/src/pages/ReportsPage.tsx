@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { api, downloadBlob, type ExportFormat } from '../api/client';
+import { api, downloadBlob, type ExportFormat, type Section } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { Banner, Modal, PageHeader, Spinner } from '../components/ui';
 import { DownloadIcon, PrintIcon, WarningIcon } from '../components/icons';
@@ -63,13 +63,16 @@ export function ReportsPage() {
   const [busy, setBusy] = useState<`${ExportType}-${ExportFormat}` | 'certificate' | 'certificate-pdf' | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [exportFilters, setExportFilters] = useState({ trainee_id: '', start_date: '', end_date: '', session_id: '', organization: '' });
+  const [exportFilters, setExportFilters] = useState({ trainee_id: '', start_date: '', end_date: '', session_id: '', organization: '', section: '' });
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [certificateTrainee, setCertificateTrainee] = useState('');
   const [certificateSessionId, setCertificateSessionId] = useState('');
   const [certificate, setCertificate] = useState<{ html: string; session: SessionOption } | null>(null);
   const printFrameRef = useRef<HTMLIFrameElement | null>(null);
+
+  const [sections, setSections] = useState<Section[]>([]);
+  useEffect(() => { api.getSections().then(res => setSections(res.sections)).catch(() => undefined); }, []);
 
   useEffect(() => {
     Promise.all([api.getTrainees(), api.getSessions({ limit: 500 })])
@@ -108,7 +111,7 @@ export function ReportsPage() {
       } else if (type === 'trainees') {
         blob = await api.exportTrainees(format);
       } else if (type === 'class-report') {
-        blob = await api.exportClassReport(exportFilters.organization, format);
+        blob = await api.exportClassReport(exportFilters.organization, format, exportFilters.section);
       } else {
         blob = await api.exportTestData(exportFilters.session_id ? Number(exportFilters.session_id) : undefined, format);
       }
@@ -274,6 +277,21 @@ export function ReportsPage() {
                   ))}
                 </select>
               </div>
+              {(isAdmin ? sections.length > 0 : sections.length > 1) && (
+                <div className="filter-group" style={{ minWidth: 180 }}>
+                  <label className="form-label" htmlFor="class-section">Section</label>
+                  <select
+                    id="class-section"
+                    className="form-select"
+                    value={exportFilters.section}
+                    onChange={event => setExportFilters(previous => ({ ...previous, section: event.target.value }))}
+                  >
+                    <option value="">{isAdmin ? 'All sections' : 'All my sections'}</option>
+                    {isAdmin && <option value="none">No section</option>}
+                    {sections.map(s => <option key={s.section_id} value={s.section_id}>{s.name}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
             {exportButtons('class-report', 'class report')}
           </div>

@@ -28,6 +28,7 @@ import {
     setQuizQuestionActive, updateQuizQuestion, validateQuizQuestion,
 } from '../lib/questionBank.js';
 import { seedQuestionBanks } from '../db.js';
+import { viewScope } from '../lib/sections.js';
 import { sendCsv } from './export.js';
 
 const router = express.Router();
@@ -57,20 +58,22 @@ router.post('/attempts', practiceAccess, handle(async (req, res) => {
     res.status(201).json({ attempt, ...result, pass_pct: QUIZ_PASS_PCT, attempts: ownAttempts(req.user.userId) });
 }));
 
-function traineeAttempts(organization) {
+/** Trainee attempts the user may see (a trainer: his sections), optionally one organization/section. */
+function traineeAttempts(organization, req) {
+    const visible = viewScope(req.user, 'q.trainee_id', req.query.section);
     return prepare(`
         SELECT q.*, t.full_name, t.organization FROM quiz_attempts q
         JOIN trainees t ON t.trainee_id = q.trainee_id
-        WHERE q.trainee_id IS NOT NULL ${organization ? 'AND t.organization = ?' : ''}
+        WHERE q.trainee_id IS NOT NULL ${organization ? 'AND t.organization = ?' : ''}${visible.sql}
         ORDER BY q.created_at, q.attempt_id
-    `).all(...(organization ? [organization] : [])).map(parseAttempt);
+    `).all(...(organization ? [organization] : []), ...visible.params).map(parseAttempt);
 }
 
 const organizationParam = req => (typeof req.query.organization === 'string' ? req.query.organization.trim() : '');
 
 router.get('/results/export', trainerOrAdmin, (req, res) => {
     const organization = organizationParam(req);
-    const rows = traineeAttempts(organization);
+    const rows = traineeAttempts(organization, req);
     // Every question ever used, so earlier attempts keep their columns (removed ones are marked).
     const bank = quizBank({ includeRemoved: true });
     const total = new Map();
@@ -105,7 +108,7 @@ router.get('/results/export', trainerOrAdmin, (req, res) => {
 
 router.get('/results', trainerOrAdmin, (req, res) => {
     const organization = organizationParam(req);
-    const rows = traineeAttempts(organization);
+    const rows = traineeAttempts(organization, req);
     const byTrainee = new Map();
     for (const row of rows) {
         const entry = byTrainee.get(row.trainee_id) ?? { trainee_id: row.trainee_id, full_name: row.full_name, organization: row.organization, attempts: 0, first: null, latest: null, best: null };
@@ -134,7 +137,11 @@ router.get('/results', trainerOrAdmin, (req, res) => {
         },
         trainees,
         items: itemAnalysis(rows, activeQuizQuestions()),
-        organizations: prepare("SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization <> '' ORDER BY organization").all().map(row => row.organization),
+        organizations: (() => {
+            const visible = viewScope(req.user, 'trainee_id');
+            return prepare(`SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization <> ''${visible.sql} ORDER BY organization`)
+                .all(...visible.params).map(row => row.organization);
+        })(),
     });
 });
 

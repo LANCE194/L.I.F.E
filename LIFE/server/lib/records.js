@@ -7,6 +7,7 @@ import { prepare } from '../db.js';
 import { parseSessionRow } from '../routes/sessions.js';
 import { competencyStatus, DEFAULT_REFRESHER_DAYS } from './competency.js';
 import { assignmentProgress, ASSIGNMENT_FOCUS } from './assignments.js';
+import { viewScope } from './sections.js';
 
 export function settingNumber(key, fallback) {
     const value = Number(prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value);
@@ -55,13 +56,14 @@ export function traineeAssignments(traineeId, sessions = traineeSessions(trainee
 }
 
 /** Competency of every active trainee (optionally one organization), with a summary. */
-export function competencyOverview(organization = '') {
+export function competencyOverview(organization = '', user = null, section = null) {
     const limits = thresholds();
+    const visible = viewScope(user, 'trainee_id', section);
     const trainees = prepare(`
         SELECT trainee_id, full_name, organization FROM trainees
-        WHERE is_active = 1 ${organization ? 'AND organization = ?' : ''}
+        WHERE is_active = 1 ${organization ? 'AND organization = ?' : ''}${visible.sql}
         ORDER BY full_name
-    `).all(...(organization ? [organization] : []));
+    `).all(...(organization ? [organization] : []), ...visible.params);
     const rows = trainees.map(trainee => {
         const sessions = traineeSessions(trainee.trainee_id);
         const competency = traineeCompetency(trainee.trainee_id, sessions, limits);

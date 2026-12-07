@@ -7,6 +7,7 @@
  */
 
 import express from 'express';
+import { canSeeTrainee, traineeScope } from '../lib/sections.js';
 import { prepare } from '../db.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin } from '../middleware/roles.js';
@@ -54,14 +55,16 @@ function validate(body, current = {}) {
     return { title, focus, targetSessions, targetAccuracy, dueDate, note, status };
 }
 
+const visible = req => traineeScope(req.user, 'a.trainee_id');
 const withName = `SELECT a.*, t.full_name AS trainee_name, t.organization FROM assignments a JOIN trainees t ON t.trainee_id = a.trainee_id`;
 
 router.get('/', (req, res) => {
     const traineeId = req.query.trainee_id !== undefined ? requiredId(req.query.trainee_id, 'Trainee ID') : null;
     const state = String(req.query.state || 'all');
     if (!STATES.has(state)) fail('state must be open, completed, overdue, cancelled or all');
-    const rows = prepare(`${withName} ${traineeId ? 'WHERE a.trainee_id = ?' : ''} ORDER BY a.created_at DESC, a.assignment_id DESC LIMIT 500`)
-        .all(...(traineeId ? [traineeId] : []));
+    const scope = visible(req);
+    const rows = prepare(`${withName} WHERE 1=1 ${traineeId ? 'AND a.trainee_id = ?' : ''}${scope.sql} ORDER BY a.created_at DESC, a.assignment_id DESC LIMIT 500`)
+        .all(...(traineeId ? [traineeId] : []), ...scope.params);
     const limits = thresholds();
     const sessionsOf = new Map();
     const list = rows.map(row => {
@@ -75,7 +78,7 @@ router.post('/', (req, res) => {
     const body = req.body || {};
     const traineeId = requiredId(body.trainee_id, 'Trainee ID');
     const trainee = prepare('SELECT trainee_id, full_name, is_active FROM trainees WHERE trainee_id = ?').get(traineeId);
-    if (!trainee) return res.status(404).json({ error: 'Trainee not found' });
+    if (!trainee || !canSeeTrainee(req.user, traineeId)) return res.status(404).json({ error: 'Trainee not found' });
     if (!trainee.is_active) return res.status(409).json({ error: 'This trainee is deactivated' });
     const v = validate(body);
     const { lastInsertRowid } = prepare(`
@@ -90,7 +93,7 @@ router.post('/', (req, res) => {
 router.put('/:id', (req, res) => {
     const id = requiredId(req.params.id, 'Assignment ID');
     const current = prepare(`${withName} WHERE a.assignment_id = ?`).get(id);
-    if (!current) return res.status(404).json({ error: 'Assignment not found' });
+    if (!current || !canSeeTrainee(req.user, current.trainee_id)) return res.status(404).json({ error: 'Assignment not found' });
     const v = validate(req.body || {}, current);
     prepare(`
         UPDATE assignments SET title = ?, focus = ?, target_sessions = ?, target_accuracy = ?, due_date = ?, note = ?, status = ?
@@ -105,7 +108,7 @@ router.put('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
     const id = requiredId(req.params.id, 'Assignment ID');
     const current = prepare(`${withName} WHERE a.assignment_id = ?`).get(id);
-    if (!current) return res.status(404).json({ error: 'Assignment not found' });
+    if (!current || !canSeeTrainee(req.user, current.trainee_id)) return res.status(404).json({ error: 'Assignment not found' });
     prepare('DELETE FROM assignments WHERE assignment_id = ?').run(id);
     audit(req.user, 'assignment.deleted', `Trainee #${current.trainee_id} (${current.trainee_name})`, current.title);
     res.json({ message: 'Assignment deleted' });

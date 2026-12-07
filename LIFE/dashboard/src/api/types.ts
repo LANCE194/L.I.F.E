@@ -47,6 +47,10 @@ export interface Trainee {
   date_registered: string;
   /** Sign-in account for the trainee, if one was created. */
   account?: TraineeAccount | null;
+  /** The trainee's section (class) and its trainer, if any. */
+  section_id?: number | null;
+  section_name?: string | null;
+  section_trainer?: string | null;
 }
 
 export interface TraineeAccount {
@@ -69,6 +73,7 @@ export interface TraineeCreateRequest {
   /** Admin only: also create the trainee's sign-in account. */
   create_account?: boolean;
   username?: string;
+  section_id?: number | null;
 }
 
 export interface MyProgressResponse {
@@ -181,6 +186,8 @@ export interface ImportRow {
   organization?: string;
   notes?: string;
   consent_given?: string | boolean;
+  /** Section name (must already exist). */
+  section?: string;
 }
 
 export interface ImportResult {
@@ -194,6 +201,7 @@ export interface TraineeUpdateRequest {
   notes?: string | null;
   consent_given?: boolean;
   is_active?: boolean;
+  section_id?: number | null;
 }
 
 export interface TraineeListResponse {
@@ -852,6 +860,8 @@ export interface ChatContact {
   role: 'admin' | 'trainer' | 'trainee';
   name: string;
   organization: string | null;
+  /** The trainee's section, if any. */
+  section?: string | null;
   unread: number;
   last_message: { body: string; created_at: string; from_me: boolean } | null;
 }
@@ -863,4 +873,25 @@ export interface ChatMessage {
   created_at: string;
   read_at: string | null;
   from_me: boolean;
+}
+
+// Sections (classes): one trainer each; a trainer sees only his sections' trainees
+export interface Section {
+  section_id: number;
+  name: string;
+  description: string | null;
+  trainer_id: number | null;
+  trainer_username: string | null;
+  trainer_active: boolean | null;
+  created_at: string;
+  trainees: number;
+  inactive_trainees: number;
+}
+export interface SectionsResponse {
+  sections: Section[];
+  /** True once at least one section exists (trainers then see only their sections). */
+  sectioning: boolean;
+  /** Admin only. */
+  unassigned_trainees?: number;
+  trainers?: { user_id: number; username: string; is_active: boolean }[];
 }

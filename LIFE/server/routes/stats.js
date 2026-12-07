@@ -15,6 +15,7 @@ import { buildAnalytics } from '../lib/analytics.js';
 import { achievements, coachingTips } from '../lib/progress.js';
 import { fail } from '../lib/validate.js';
 import { competencyOverview, traineeAssignments, traineeCompetency, traineeQuizAttempts } from '../lib/records.js';
+import { requireVisibleTrainee, viewScope } from '../lib/sections.js';
 
 const router = express.Router();
 
@@ -31,14 +32,18 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
     // Day boundaries follow the client's local time zone (?tz_offset_min=getTimezoneOffset()).
     const tz = timezoneModifier(req.query);
     const scope = parseScope(req.query.scope);
-    const inScope = scopeCondition(scope);
+    const visible = viewScope(req.user, 's.trainee_id', req.query.section);
+    // Session scope (self-practice / supervised) plus the trainees this user may see.
+    const inScope = `${scopeCondition(scope)}${visible.sql}`;
+    const vp = visible.params;
+    const traineeVisible = viewScope(req.user, 'trainee_id', req.query.section);
 
-    const traineeCount = prepare('SELECT COUNT(*) as count FROM trainees WHERE is_active = 1').get().count;
+    const traineeCount = prepare(`SELECT COUNT(*) as count FROM trainees WHERE is_active = 1${traineeVisible.sql}`).get(...traineeVisible.params).count;
 
     const sessionsToday = prepare(`
         SELECT COUNT(*) as count FROM sessions s
         WHERE date(s.date_time, ?) = date('now', ?) AND ${inScope}
-    `).get(tz, tz).count;
+    `).get(tz, tz, ...vp).count;
 
     const totals = prepare(`
         SELECT
@@ -49,9 +54,9 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
             AVG(s.avg_bpm) AS avg_bpm,
             SUM(s.total_compressions) AS total_compressions
         FROM sessions s WHERE ${inScope}
-    `).get();
+    `).get(...vp);
 
-    const top5 = rankedLeaderboard({ scope }).slice(0, 5).map(entry => ({
+    const top5 = rankedLeaderboard({ scope, viewer: req.user, section: req.query.section }).slice(0, 5).map(entry => ({
         trainee_id: entry.trainee_id,
         full_name: entry.full_name,
         organization: entry.organization,
@@ -66,9 +71,10 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
         SELECT s.*, t.full_name as trainee_name, t.organization
         FROM sessions s
         JOIN trainees t ON s.trainee_id = t.trainee_id
+        WHERE 1=1${visible.sql}
         ORDER BY s.date_time DESC, s.session_id DESC
         LIMIT 10
-    `).all();
+    `).all(...vp);
 
     // Accuracy trend (last 30 local days, daily average)
     const accuracyTrend = prepare(`
@@ -80,7 +86,7 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
         WHERE date(s.date_time, ?) >= date('now', ?, '-30 days') AND ${inScope}
         GROUP BY date(s.date_time, ?)
         ORDER BY date(s.date_time, ?)
-    `).all(tz, tz, tz, tz, tz);
+    `).all(tz, tz, tz, ...vp, tz, tz);
 
     const totalSessions = totals.total_sessions || 0;
     res.json({
@@ -114,11 +120,13 @@ const settingNumber = (key, fallback) => Number(prepare('SELECT value FROM setti
  */
 router.get('/analytics', trainerOrAdmin, (req, res) => {
     const organization = req.query.organization ? String(req.query.organization).slice(0, 120) : null;
-    res.json(analyticsFor(req.query.days ?? '30', req.query, organization));
+    res.json(analyticsFor(req.query.days ?? '30', req.query, organization, req.user));
 });
 
 /** Analytics for a range ('7'...'365' or 'all') and optional organization; shared with the export. */
-export function analyticsFor(rawDays, query, organization = null) {
+export function analyticsFor(rawDays, query, organization = null, user = null) {
+    const visible = viewScope(user, 's.trainee_id', query.section);
+    const orgVisible = viewScope(user, 'trainee_id', query.section);
     const raw = rawDays;
     const days = raw === 'all' ? 0 : Number(raw);
     if (days !== 0 && !ANALYTICS_RANGES.has(days)) fail('days must be one of: 7, 30, 90, 365, all');
@@ -132,12 +140,12 @@ export function analyticsFor(rawDays, query, organization = null) {
                s.elbow_lock_pct, s.accuracy_pct, s.counts, s.procedure_steps, s.observation, s.result,
                t.full_name AS trainee_name, t.organization
         FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id
-        WHERE (? = 0 OR s.date_time >= datetime('now', ?)) AND (? IS NULL OR t.organization = ?)
-    `).all(days, `-${days + 2} days`, organization, organization).map(parseSessionRow);
+        WHERE (? = 0 OR s.date_time >= datetime('now', ?)) AND (? IS NULL OR t.organization = ?)${visible.sql}
+    `).all(days, `-${days + 2} days`, organization, organization, ...visible.params).map(parseSessionRow);
 
     const organizations = prepare(`
-        SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization != '' ORDER BY organization COLLATE NOCASE
-    `).all().map(row => row.organization);
+        SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization != ''${orgVisible.sql} ORDER BY organization COLLATE NOCASE
+    `).all(...orgVisible.params).map(row => row.organization);
 
     return {
         ...buildAnalytics(sessions, {
@@ -204,11 +212,12 @@ export function computeTraineeStats(traineeId) {
  */
 router.get('/competency', trainerOrAdmin, (req, res) => {
     const organization = typeof req.query.organization === 'string' ? req.query.organization.trim().slice(0, 200) : '';
-    res.json(competencyOverview(organization));
+    res.json(competencyOverview(organization, req.user, req.query.section));
 });
 
 router.get('/trainee/:id', trainerOrAdmin, (req, res) => {
     const traineeId = requiredId(req.params.id, 'Trainee ID');
+    requireVisibleTrainee(req.user, traineeId);
     const result = computeTraineeStats(traineeId);
     if (!result) return res.status(404).json({ error: 'Trainee not found' });
     const sessions = prepare('SELECT * FROM sessions WHERE trainee_id = ?').all(traineeId).map(parseSessionRow);

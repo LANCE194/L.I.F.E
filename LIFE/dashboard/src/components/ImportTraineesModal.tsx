@@ -1,12 +1,12 @@
 /**
  * Bulk import of trainees from a CSV file or pasted spreadsheet rows (admin).
  * Columns (header row, any order, case ignored): full_name (or name), organization, notes,
- * consent (Yes/No). Sign-in accounts can be created for everyone; their temporary passwords are
+ * consent (Yes/No), section (the name of an existing section). Sign-in accounts can be created for everyone; their temporary passwords are
  * shown once, with a printable sheet of slips and a CSV download.
  */
 
-import { useMemo, useRef, useState } from 'react';
-import { api, downloadBlob } from '../api/client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, downloadBlob, type Section } from '../api/client';
 import type { ImportResult, ImportRow } from '../api/types';
 import { errorMessage } from '../utils/format';
 import { Banner, Modal, Spinner } from './ui';
@@ -15,9 +15,10 @@ import { DownloadIcon, PrintIcon, WarningIcon } from './icons';
 const MAX_ROWS = 500;
 const HEADERS: Record<keyof ImportRow, string[]> = {
   full_name: ['full_name', 'full name', 'name', 'trainee', 'trainee name', 'pangalan'],
-  organization: ['organization', 'organisation', 'org', 'school', 'section', 'batch', 'group'],
+  organization: ['organization', 'organisation', 'org', 'school', 'batch', 'group'],
   notes: ['notes', 'note', 'remarks'],
   consent_given: ['consent', 'consent_given', 'consent given'],
+  section: ['section', 'class', 'seksyon'],
 };
 
 /** Minimal CSV parser (quotes, doubled quotes, commas/semicolons/tabs, CRLF). */
@@ -65,6 +66,7 @@ export function toImportRows(table: string[][]): { rows: ImportRow[]; columns: s
       organization: value(cells, 'organization') || undefined,
       notes: value(cells, 'notes') || undefined,
       consent_given: value(cells, 'consent_given') || undefined,
+      section: value(cells, 'section') || undefined,
     })),
     columns: (Object.keys(HEADERS) as (keyof ImportRow)[]).filter(key => index[key] >= 0),
   };
@@ -81,6 +83,9 @@ export function ImportTraineesModal({ onClose, onImported }: { onClose: () => vo
   const [error, setError] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [sectionId, setSectionId] = useState('');
+  useEffect(() => { api.getSections().then(res => setSections(res.sections)).catch(() => undefined); }, []);
 
   const parsed = useMemo(() => toImportRows(parseDelimited(text)), [text]);
   const rows = parsed.rows.filter(row => row.full_name || row.organization || row.notes);
@@ -97,7 +102,7 @@ export function ImportTraineesModal({ onClose, onImported }: { onClose: () => vo
     setBusy(true);
     setError('');
     try {
-      const res = await api.importTrainees(rows, createAccounts);
+      const res = await api.importTrainees(rows, createAccounts, sectionId ? Number(sectionId) : null);
       setResult(res);
       if (res.created.length) onImported();
     } catch (err) {
@@ -168,7 +173,7 @@ small{color:#5b6880;font-size:11px}</style></head><body>${slips}</body></html>`;
         <>
           <p className="form-help" style={{ marginBottom: 12 }}>
             Use a CSV file saved from Excel or Google Sheets, or paste the rows below. Columns: <code>full_name</code> (required),{' '}
-            <code>organization</code>, <code>consent</code> (Yes/No), <code>notes</code>. Rows that match an existing trainee (same name and organization) are skipped.{' '}
+            <code>organization</code>, <code>consent</code> (Yes/No), <code>notes</code>, <code>section</code> (the name of a section you already made). Rows that match an existing trainee (same name and organization) are skipped.{' '}
             <button type="button" className="btn-link" onClick={() => downloadBlob(new Blob([TEMPLATE], { type: 'text/csv' }), 'life_trainee_import_template.csv')}>Download a template</button>
           </p>
           <div className="form-group">
@@ -180,6 +185,16 @@ small{color:#5b6880;font-size:11px}</style></head><body>${slips}</body></html>`;
             <label className="form-label" htmlFor="import-text">…or paste rows</label>
             <textarea id="import-text" className="form-input" rows={5} value={text} onChange={event => { setText(event.target.value); setResult(null); }} placeholder={TEMPLATE} />
           </div>
+          {sections.length > 0 && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="import-section">Put everyone in section</label>
+              <select id="import-section" className="form-select" value={sectionId} onChange={event => setSectionId(event.target.value)}>
+                <option value="">No section (or use the section column)</option>
+                {sections.map(s => <option key={s.section_id} value={s.section_id}>{s.name}{s.trainer_username ? ` (trainer: ${s.trainer_username})` : ''}</option>)}
+              </select>
+              <small className="form-help">A row's <code>section</code> column, when filled in, takes the place of this choice.</small>
+            </div>
+          )}
           <label className="form-checkbox" style={{ marginBottom: 12 }}>
             <input type="checkbox" checked={createAccounts} onChange={event => setCreateAccounts(event.target.checked)} />
             <span>Create a sign-in account for each trainee (temporary passwords are shown once)</span>
@@ -194,13 +209,14 @@ small{color:#5b6880;font-size:11px}</style></head><body>${slips}</body></html>`;
               </p>
               <div className="table-container" style={{ maxHeight: 240, overflow: 'auto' }}>
                 <table className="table">
-                  <thead><tr><th>#</th><th>Name</th><th>Organization</th><th>Consent</th><th>Notes</th></tr></thead>
+                  <thead><tr><th>#</th><th>Name</th><th>Organization</th>{parsed.columns.includes('section') && <th>Section</th>}<th>Consent</th><th>Notes</th></tr></thead>
                   <tbody>
                     {rows.slice(0, 50).map((row, i) => (
                       <tr key={i}>
                         <td className="text-muted">{i + 1}</td>
                         <td>{row.full_name || <span className="text-danger">missing</span>}</td>
                         <td>{row.organization || '—'}</td>
+                        {parsed.columns.includes('section') && <td>{row.section || '—'}</td>}
                         <td>{/^(yes|y|true|1|given|oo)$/i.test(String(row.consent_given ?? '')) ? 'Yes' : 'No'}</td>
                         <td>{row.notes || ''}</td>
                       </tr>

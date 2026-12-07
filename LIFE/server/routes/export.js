@@ -23,6 +23,7 @@ import { audit } from '../lib/audit.js';
 import { OBSERVATION_ITEMS } from './sessions.js';
 import { analyticsFor } from './stats.js';
 import { competencyOverview, traineeSessions } from '../lib/records.js';
+import { canSeeTrainee, viewScope } from '../lib/sections.js';
 
 const wantsPdf = req => String(req.query.format || '').toLowerCase() === 'pdf';
 const fileDate = () => new Date().toISOString().slice(0, 10);
@@ -87,7 +88,9 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
         JOIN trainees t ON s.trainee_id = t.trainee_id
         WHERE 1=1
     `;
-    const params = [];
+    const visible = viewScope(req.user, 's.trainee_id', req.query.section);
+    query += visible.sql;
+    const params = [...visible.params];
 
     if (trainee_id) {
         query += ' AND s.trainee_id = ?';
@@ -239,7 +242,7 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
  */
 router.get('/analytics', trainerOrAdmin, (req, res) => {
     const organization = req.query.organization ? String(req.query.organization).slice(0, 120) : null;
-    const data = analyticsFor(req.query.days ?? '30', req.query, organization);
+    const data = analyticsFor(req.query.days ?? '30', req.query, organization, req.user);
     const { practice, actual } = data.summary;
     const rangeText = data.range_days ? `Last ${data.range_days} days` : 'All time';
     const pctText = value => (value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}%`);
@@ -360,9 +363,24 @@ router.get('/analytics', trainerOrAdmin, (req, res) => {
  * One row per active trainee of a class (organization): sessions, best and latest accuracy,
  * compression fraction, knowledge quiz, competency status and open practice assignments.
  */
+/** "Section: BSN 2-A" for report headers: the chosen section, or the trainer's own sections. */
+function sectionLabel(req) {
+    const filter = req.query.section;
+    if (filter === 'none') return 'Section: none';
+    if (filter && Number(filter)) {
+        const name = prepare('SELECT name FROM sections WHERE section_id = ?').get(Number(filter))?.name;
+        if (name) return `Section: ${name}`;
+    }
+    if (req.user.role === 'trainer') {
+        const names = prepare('SELECT name FROM sections WHERE trainer_id = ? ORDER BY name COLLATE NOCASE').all(req.user.userId).map(row => row.name);
+        if (names.length) return `${names.length === 1 ? 'Section' : 'Sections'}: ${names.join(', ')}`;
+    }
+    return null;
+}
+
 router.get('/class-report', trainerOrAdmin, (req, res) => {
     const organization = req.query.organization ? String(req.query.organization).trim().slice(0, 200) : '';
-    const overview = competencyOverview(organization);
+    const overview = competencyOverview(organization, req.user, req.query.section);
     const mean = list => (list.length ? Math.round((list.reduce((sum, value) => sum + value, 0) / list.length) * 10) / 10 : null);
     const rows = overview.trainees.map(trainee => {
         const sessions = traineeSessions(trainee.trainee_id);
@@ -396,7 +414,11 @@ router.get('/class-report', trainerOrAdmin, (req, res) => {
         const tz = tzOffsetFrom(req.query);
         const doc = startReport(res, {
             filename: `${stem}.pdf`, title: 'Class Report: Competency and Progress',
-            filters: [organization ? `Organization: ${organization}` : 'All organizations', `Competency valid for ${overview.refresher_days} days`],
+            filters: [
+                organization ? `Organization: ${organization}` : 'All organizations',
+                sectionLabel(req),
+                `Competency valid for ${overview.refresher_days} days`,
+            ].filter(Boolean),
             tzOffsetMin: tz,
         });
         summaryRow(doc, [
@@ -443,6 +465,7 @@ router.get('/class-report', trainerOrAdmin, (req, res) => {
  * Export trainees as CSV
  */
 router.get('/trainees', trainerOrAdmin, (req, res) => {
+    const visible = viewScope(req.user, 'trainee_id', req.query.section);
     const trainees = prepare(`
         SELECT
             trainee_id,
@@ -451,10 +474,12 @@ router.get('/trainees', trainerOrAdmin, (req, res) => {
             notes,
             consent_given,
             is_active,
-            date_registered
+            date_registered,
+            (SELECT name FROM sections WHERE sections.section_id = trainees.section_id) AS section
         FROM trainees
+        WHERE 1=1${visible.sql}
         ORDER BY date_registered DESC
-    `).all();
+    `).all(...visible.params);
 
     if (wantsPdf(req)) {
         const tz = tzOffsetFrom(req.query);
@@ -470,12 +495,13 @@ router.get('/trainees', trainerOrAdmin, (req, res) => {
         table(doc, [
             { label: 'Name', width: 1.6, bold: true, value: t => t.full_name },
             { label: 'Organization', width: 1.4, value: t => t.organization || '—' },
+            { label: 'Section', width: 0.9, value: t => t.section || '—' },
             { label: 'Consent', width: 0.7, value: t => (t.consent_given ? 'Given' : 'Pending'), color: t => (t.consent_given ? COLORS.green : COLORS.crimson) },
             { label: 'Status', width: 0.7, value: t => (t.is_active ? 'Active' : 'Inactive') },
             { label: 'Sign-in', width: 1.2, value: t => accounts.get(t.trainee_id)?.username || '—' },
             { label: 'Sessions', width: 0.7, align: 'right', value: t => String(counts.get(t.trainee_id) || 0) },
             { label: 'Registered', width: 0.9, value: t => formatDate(t.date_registered, tz) },
-            { label: 'Notes', width: 2, value: t => t.notes || '' },
+            { label: 'Notes', width: 1.6, value: t => t.notes || '' },
         ], trainees);
         return finishReport(doc);
     }
@@ -484,6 +510,7 @@ router.get('/trainees', trainerOrAdmin, (req, res) => {
         trainee_id: 'Trainee ID',
         full_name: 'Full Name',
         organization: 'Organization',
+        section: 'Section',
         notes: 'Notes',
         consent_given: 'Consent Given',
         is_active: 'Active',
@@ -600,7 +627,7 @@ router.get('/certificate/:sessionId', trainerOrAdmin, (req, res) => {
         WHERE s.session_id = ?
     `).get(requiredId(req.params.sessionId, 'Session ID'));
 
-    if (!session) {
+    if (!session || !canSeeTrainee(req.user, session.trainee_id)) {
         return res.status(404).json({ error: 'Session not found' });
     }
 
@@ -808,6 +835,7 @@ router.get('/all', adminOnly, (req, res) => {
         version: 1,
         exported_at: new Date().toISOString(),
         trainees: prepare('SELECT * FROM trainees ORDER BY trainee_id').all(),
+        sections: prepare('SELECT * FROM sections ORDER BY section_id').all(),
         accounts: prepare('SELECT user_id, username, role, trainee_id, is_active, created_at FROM users ORDER BY user_id').all(),
         settings: Object.fromEntries(prepare('SELECT key, value FROM settings ORDER BY key').all().map(row => [row.key, row.value])),
         sessions: prepare('SELECT * FROM sessions ORDER BY session_id').all().map(row => ({

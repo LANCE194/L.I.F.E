@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { api, type Trainee, type TraineeCredentials } from '../api/client';
+import { api, type Section, type Trainee, type TraineeCredentials } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { Banner, EmptyState, Modal, PageHeader, Spinner } from '../components/ui';
 import { ChartIcon, EditIcon, KeyIcon, PlusIcon, RefreshIcon, TrashIcon, UsersIcon } from '../components/icons';
@@ -25,9 +25,11 @@ interface TraineeForm {
   consent_given: boolean;
   create_account: boolean;
   username: string;
+  /** '' = no section. */
+  section_id: string;
 }
 
-const EMPTY_FORM: TraineeForm = { full_name: '', organization: '', notes: '', consent_given: false, create_account: true, username: '' };
+const EMPTY_FORM: TraineeForm = { full_name: '', organization: '', notes: '', consent_given: false, create_account: true, username: '', section_id: '' };
 
 export function TraineesPage() {
   const { isAdmin } = useAuth();
@@ -42,6 +44,9 @@ export function TraineesPage() {
   const [organizationFilter, setOrganizationFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active');
   const [organizations, setOrganizations] = useState<string[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [sectioning, setSectioning] = useState(false);
+  const [sectionFilter, setSectionFilter] = useState<'' | 'none' | number>('');
   const [editing, setEditing] = useState<Trainee | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState<TraineeForm>(EMPTY_FORM);
@@ -64,6 +69,7 @@ export function TraineesPage() {
         search: debouncedSearch || undefined,
         organization: organizationFilter || undefined,
         is_active: statusFilter === 'all' ? undefined : statusFilter === 'active',
+        section: sectionFilter || undefined,
       });
       setTrainees(res.trainees);
       // Competency is worked out from sessions, quiz attempts and observations (active trainees).
@@ -75,7 +81,7 @@ export function TraineesPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, organizationFilter, statusFilter]);
+  }, [debouncedSearch, organizationFilter, statusFilter, sectionFilter]);
 
   const loadOrganizations = useCallback(async () => {
     try {
@@ -88,12 +94,17 @@ export function TraineesPage() {
   useEffect(() => { void loadTrainees(); }, [loadTrainees]);
   useEffect(() => {
     void loadOrganizations();
+    api.getSections().then(res => { setSections(res.sections); setSectioning(res.sectioning); }).catch(() => undefined);
     api.getSettings().then(res => setPassMark(res.settings.pass_mark_pct)).catch(() => undefined);
   }, [loadOrganizations]);
 
   const openAdd = () => {
     setEditing(null);
-    setFormData(EMPTY_FORM);
+    // A trainer's new trainee goes in his section; with several, the one being shown (or the first).
+    const defaultSection = !isAdmin && sections.length
+      ? String(typeof sectionFilter === 'number' ? sectionFilter : sections[0].section_id)
+      : typeof sectionFilter === 'number' ? String(sectionFilter) : '';
+    setFormData({ ...EMPTY_FORM, section_id: sectioning ? defaultSection : '' });
     setFormError('');
     setShowForm(true);
   };
@@ -107,12 +118,13 @@ export function TraineesPage() {
       consent_given: trainee.consent_given,
       create_account: false,
       username: '',
+      section_id: trainee.section_id ? String(trainee.section_id) : '',
     });
     setFormError('');
     setShowForm(true);
   };
 
-  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = event.target;
     setFormData(previous => ({
       ...previous,
@@ -134,6 +146,7 @@ export function TraineesPage() {
         organization: formData.organization.trim() || undefined,
         notes: formData.notes.trim() || undefined,
         consent_given: formData.consent_given,
+        ...(sectioning ? { section_id: formData.section_id ? Number(formData.section_id) : null } : {}),
       };
       if (editing) {
         await api.updateTrainee(editing.trainee_id, {
@@ -208,7 +221,8 @@ export function TraineesPage() {
     }
   };
 
-  const filtered = Boolean(debouncedSearch || organizationFilter || statusFilter !== 'active');
+  const filtered = Boolean(debouncedSearch || organizationFilter || sectionFilter || statusFilter !== 'active');
+  const showSections = sectioning && (isAdmin || sections.length > 1);
 
   return (
     <div>
@@ -245,6 +259,17 @@ export function TraineesPage() {
             {organizations.map(org => <option key={org} value={org}>{org}</option>)}
           </select>
         </div>
+        {showSections && (
+          <div className="filter-group">
+            <label className="form-label" htmlFor="section-filter">Section</label>
+            <select id="section-filter" className="form-select" value={String(sectionFilter)}
+              onChange={event => setSectionFilter(event.target.value === '' || event.target.value === 'none' ? event.target.value : Number(event.target.value))}>
+              <option value="">{isAdmin ? 'All sections' : 'All my sections'}</option>
+              {isAdmin && <option value="none">No section</option>}
+              {sections.map(section => <option key={section.section_id} value={section.section_id}>{section.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="filter-group">
           <label className="form-label" htmlFor="status-filter">Status</label>
           <select id="status-filter" className="form-select" value={statusFilter} onChange={event => setStatusFilter(event.target.value as typeof statusFilter)}>
@@ -268,7 +293,7 @@ export function TraineesPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Name</th><th>Organization</th><th>Consent</th><th>Status</th><th title="Competency assessment and refresher status">Competency</th><th>Sign-in</th><th>Registered</th>
+                    <th>Name</th><th>Organization</th>{sectioning && <th>Section</th>}<th>Consent</th><th>Status</th><th title="Competency assessment and refresher status">Competency</th><th>Sign-in</th><th>Registered</th>
                     <th style={{ width: isAdmin ? 190 : 110 }}>Actions</th>
                   </tr>
                 </thead>
@@ -277,6 +302,11 @@ export function TraineesPage() {
                     <tr key={trainee.trainee_id}>
                       <td><strong>{trainee.full_name}</strong></td>
                       <td>{trainee.organization || <span className="text-muted">—</span>}</td>
+                      {sectioning && (
+                        <td style={{ whiteSpace: 'nowrap' }} title={trainee.section_trainer ? `Trainer: ${trainee.section_trainer}` : undefined}>
+                          {trainee.section_name || <span className="badge badge-warning">No section</span>}
+                        </td>
+                      )}
                       <td>
                         <span className={`badge ${trainee.consent_given ? 'badge-success' : 'badge-warning'}`}>
                           {trainee.consent_given ? 'Given' : 'Pending'}
@@ -372,6 +402,18 @@ export function TraineesPage() {
                 {organizations.map(org => <option key={org} value={org} />)}
               </datalist>
             </div>
+            {sectioning && (isAdmin || sections.length > 0) && (
+              <div className="form-group">
+                <label htmlFor="section_id" className="form-label">Section</label>
+                <select id="section_id" name="section_id" className="form-select" value={formData.section_id} onChange={handleChange}>
+                  {isAdmin && <option value="">No section (only administrators see the trainee)</option>}
+                  {sections.map(section => (
+                    <option key={section.section_id} value={section.section_id}>{section.name}{section.trainer_username ? ` (trainer: ${section.trainer_username})` : ''}</option>
+                  ))}
+                </select>
+                <p className="form-help">{isAdmin ? "The section's trainer sees this trainee." : 'You can only put trainees in your own sections.'}</p>
+              </div>
+            )}
             <div className="form-group">
               <label htmlFor="notes" className="form-label">Notes</label>
               <textarea id="notes" name="notes" className="form-input" value={formData.notes} onChange={handleChange} rows={3} maxLength={1000} />

@@ -10,7 +10,8 @@ import { prepare } from '../db.js';
 import { optionalNumber, requiredId } from '../lib/validate.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, practiceAccess } from '../middleware/roles.js';
-import { getLiveStatus, resetLiveStatus, runningSession, setLiveStatus } from '../lib/liveStatus.js';
+import { WAITING, getLiveStatus, resetLiveStatus, runningSession, setLiveStatus } from '../lib/liveStatus.js';
+import { canSeeTrainee } from '../lib/sections.js';
 
 const LIVE_STATUSES = new Set(['Waiting', 'Ready', 'In Progress', 'Completed']);
 
@@ -58,7 +59,7 @@ router.post('/', practiceAccess, (req, res) => {
     // The trainee check is only needed when the shown trainee changes (not on every 2 s update).
     if (traineeId && getLiveStatus().trainee_id !== traineeId) {
         const trainee = prepare('SELECT 1 FROM trainees WHERE trainee_id = ? AND is_active = 1').get(traineeId);
-        if (!trainee) {
+        if (!trainee || !canSeeTrainee(req.user, traineeId)) {
             return res.status(404).json({ error: 'Trainee not found or inactive' });
         }
     }
@@ -73,6 +74,10 @@ router.post('/', practiceAccess, (req, res) => {
  */
 router.get('/', trainerOrAdmin, (req, res) => {
     const live = getLiveStatus();
+    // A trainer's monitor shows only sessions of his own sections' trainees.
+    if (live.trainee_id && !canSeeTrainee(req.user, live.trainee_id)) {
+        return res.json({ live: { id: live.id, ...WAITING, trainee_name: null, updated_at: live.updated_at } });
+    }
     const name = live.trainee_id
         ? prepare('SELECT full_name FROM trainees WHERE trainee_id = ?').get(live.trainee_id)?.full_name ?? null
         : null;

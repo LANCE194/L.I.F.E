@@ -31,6 +31,7 @@ const QuizPage = lazy(() => import('./pages/QuizPage'));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
 const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const SectionsPage = lazy(() => import('./pages/SectionsPage'));
 
 function FullScreenLoading() {
   return (
@@ -94,10 +95,10 @@ function ForcedPasswordChange() {
   );
 }
 
-function pageTitle(pathname: string, isTrainee: boolean): string {
+function pageTitle(pathname: string, isTrainee: boolean, isTrainer = false): string {
   for (const section of NAVIGATION) {
     const item = section.items.find(entry => pathname.startsWith(entry.path));
-    if (item) return (isTrainee && item.traineeLabel) || item.label;
+    if (item) return (isTrainee && item.traineeLabel) || (isTrainer && item.staffLabel) || item.label;
   }
   return 'L.I.F.E.';
 }
@@ -105,8 +106,8 @@ function pageTitle(pathname: string, isTrainee: boolean): string {
 function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  const { isTrainee } = useAuth();
-  const title = pageTitle(location.pathname, isTrainee);
+  const { isTrainee, user } = useAuth();
+  const title = pageTitle(location.pathname, isTrainee, user?.role === 'trainer');
 
   useEffect(() => {
     document.title = `${title} · L.I.F.E.`;
@@ -151,6 +152,7 @@ const App = () => (
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/trainees" element={<TraineesPage />} />
+            <Route path="/sections" element={<SectionsPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route element={<AdminRoute />}>
