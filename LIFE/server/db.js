@@ -13,6 +13,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { compressionFraction } from './lib/ccf.js';
 import { fatigueAnalysis, fatigueCounts } from './lib/fatigue.js';
+import { QUIZ_QUESTIONS } from './lib/quiz.js';
+import { SURVEY_SECTIONS } from './lib/survey.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATABASE_DIR = path.join(__dirname, '..', 'database');
@@ -31,6 +33,7 @@ const UTC_DATETIME_COLUMNS = new Set([
     'updated_at',
     'last_session',
     'expires_at',
+    'read_at',
 ]);
 const SQLITE_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -82,7 +85,34 @@ function runMigrations() {
     // Schema v6: rescuer fatigue (start vs end of the session) for sessions saved before it was
     // recorded, from their stored compression records.
     if (version < 6) backfillFatigue();
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '6')").run();
+    // Schema v7: editable quiz questions and survey statements (seeded with the defaults) and messages.
+    seedQuestionBanks();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '7')").run();
+}
+
+/** Fill the quiz and survey banks with the default questions the first time (never overwrites edits). */
+export function seedQuestionBanks({ quizOnly = false, surveyOnly = false, overwrite = false } = {}, updatedBy = null) {
+    const insertQuestion = db.prepare(`
+        INSERT INTO quiz_questions (question_id, topic, text, choices, answer, explanation, position, is_active, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ON CONFLICT(question_id) DO ${overwrite ? `UPDATE SET topic = excluded.topic, text = excluded.text, choices = excluded.choices,
+            answer = excluded.answer, explanation = excluded.explanation, is_active = 1, updated_by = excluded.updated_by, updated_at = datetime('now')` : 'NOTHING'}
+    `);
+    const insertItem = db.prepare(`
+        INSERT INTO survey_items (code, section, text, position, is_active, updated_by) VALUES (?, ?, ?, ?, 1, ?)
+        ON CONFLICT(code) DO ${overwrite ? "UPDATE SET section = excluded.section, text = excluded.text, is_active = 1, updated_by = excluded.updated_by, updated_at = datetime('now')" : 'NOTHING'}
+    `);
+    db.transaction(() => {
+        if (!surveyOnly && (overwrite || !db.prepare('SELECT 1 FROM quiz_questions LIMIT 1').get())) {
+            QUIZ_QUESTIONS.forEach((q, i) => insertQuestion.run(q.id, q.topic, q.text, JSON.stringify(q.choices), q.answer, q.explanation, (i + 1) * 10, updatedBy));
+        }
+        if (!quizOnly && (overwrite || !db.prepare('SELECT 1 FROM survey_items LIMIT 1').get())) {
+            let position = 0;
+            for (const section of SURVEY_SECTIONS) {
+                section.items.forEach((text, i) => { position += 10; insertItem.run(`${section.code}${i + 1}`, section.code, text, position, updatedBy); });
+            }
+        }
+    })();
 }
 
 function backfillFatigue() {

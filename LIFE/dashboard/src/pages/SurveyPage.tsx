@@ -11,28 +11,31 @@ import { useAuth } from '../hooks/useAuth';
 import { Banner, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { CheckCircleIcon, DownloadIcon, FileIcon } from '../components/icons';
 import { errorMessage, formatDate, todayLocal } from '../utils/format';
+import { SurveyEditor } from '../components/SurveyEditor';
 import './SurveyPage.css';
 
 const num = (value: number | null) => (value === null ? '—' : value.toFixed(2));
 
 export function SurveyPage() {
-  const { isAdmin } = useAuth();
-  const [tab, setTab] = useState<'answer' | 'results'>('answer');
+  const { isAdmin, user } = useAuth();
+  const staff = user?.role === 'admin' || user?.role === 'trainer';
+  const [tab, setTab] = useState<'answer' | 'results' | 'edit'>('answer');
 
   return (
     <div className="survey-page">
       <PageHeader
         eyebrow="ISO/IEC 25010"
         title="Evaluation survey"
-        subtitle="Rate L.I.F.E. on 24 statements. Your answers are anonymous in the results and help evaluate the system."
-        actions={isAdmin && (
+        subtitle="Rate L.I.F.E. on each statement. Your answers are anonymous in the results and help evaluate the system."
+        actions={staff && (
           <div className="segmented" role="group" aria-label="Survey view">
             <button type="button" aria-pressed={tab === 'answer'} onClick={() => setTab('answer')}>My answers</button>
-            <button type="button" aria-pressed={tab === 'results'} onClick={() => setTab('results')}>Results</button>
+            {isAdmin && <button type="button" aria-pressed={tab === 'results'} onClick={() => setTab('results')}>Results</button>}
+            <button type="button" aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Edit statements</button>
           </div>
         )}
       />
-      {tab === 'answer' ? <AnswerForm /> : <Results />}
+      {tab === 'answer' ? <AnswerForm /> : tab === 'results' ? <Results /> : <SurveyEditor />}
     </div>
   );
 }

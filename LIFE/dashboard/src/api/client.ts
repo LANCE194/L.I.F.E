@@ -51,7 +51,13 @@ import type {
   AssignmentInput,
   QuizForm,
   QuizResult,
-  QuizResults
+  QuizResults,
+  QuizBankQuestion,
+  QuizQuestionInput,
+  SurveyBankItem,
+  SurveySectionCode,
+  ChatContact,
+  ChatMessage
 } from './types';
 
 export type {
@@ -102,7 +108,13 @@ export type {
   AssignmentInput,
   QuizForm,
   QuizResult,
-  QuizResults
+  QuizResults,
+  QuizBankQuestion,
+  QuizQuestionInput,
+  SurveyBankItem,
+  SurveySectionCode,
+  ChatContact,
+  ChatMessage
 };
 
 const API_BASE = '/api';
@@ -400,6 +412,85 @@ class ApiClient {
 
   async submitQuiz(answers: Record<string, number>): Promise<QuizResult> {
     return this.request('/quiz/attempts', { method: 'POST', body: JSON.stringify({ answers }) });
+  }
+
+  // Quiz question bank (trainer or admin)
+  async getQuizBank(): Promise<{ pass_pct: number; questions: QuizBankQuestion[] }> {
+    return this.request('/quiz/questions');
+  }
+
+  async createQuizQuestion(input: QuizQuestionInput): Promise<{ question: QuizBankQuestion }> {
+    return this.request('/quiz/questions', { method: 'POST', body: JSON.stringify(input) });
+  }
+
+  async updateQuizQuestion(id: string, input: QuizQuestionInput): Promise<{ question: QuizBankQuestion }> {
+    return this.request(`/quiz/questions/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) });
+  }
+
+  async removeQuizQuestion(id: string): Promise<{ message: string }> {
+    return this.request(`/quiz/questions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async restoreQuizQuestion(id: string): Promise<{ question: QuizBankQuestion }> {
+    return this.request(`/quiz/questions/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+  }
+
+  async moveQuizQuestion(id: string, direction: 'up' | 'down'): Promise<{ moved: boolean }> {
+    return this.request(`/quiz/questions/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ direction }) });
+  }
+
+  async resetQuizQuestions(): Promise<{ message: string }> {
+    return this.request('/quiz/questions/reset', { method: 'POST' });
+  }
+
+  // Survey statements (trainer or admin)
+  async getSurveyBank(): Promise<{ sections: { code: SurveySectionCode; title: string }[]; items: SurveyBankItem[] }> {
+    return this.request('/survey/items');
+  }
+
+  async createSurveyItem(section: SurveySectionCode, text: string): Promise<{ item: SurveyBankItem }> {
+    return this.request('/survey/items', { method: 'POST', body: JSON.stringify({ section, text }) });
+  }
+
+  async updateSurveyItem(code: string, text: string): Promise<{ item: SurveyBankItem }> {
+    return this.request(`/survey/items/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify({ text }) });
+  }
+
+  async removeSurveyItem(code: string): Promise<{ message: string }> {
+    return this.request(`/survey/items/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  }
+
+  async restoreSurveyItem(code: string): Promise<{ item: SurveyBankItem }> {
+    return this.request(`/survey/items/${encodeURIComponent(code)}/restore`, { method: 'POST' });
+  }
+
+  async moveSurveyItem(code: string, direction: 'up' | 'down'): Promise<{ moved: boolean }> {
+    return this.request(`/survey/items/${encodeURIComponent(code)}/move`, { method: 'POST', body: JSON.stringify({ direction }) });
+  }
+
+  async resetSurveyItems(): Promise<{ message: string }> {
+    return this.request('/survey/items/reset', { method: 'POST' });
+  }
+
+  // Messages
+  async getChatContacts(): Promise<{ contacts: ChatContact[] }> {
+    return this.request('/messages/contacts');
+  }
+
+  async getUnreadMessages(): Promise<{ unread: number }> {
+    return this.request('/messages/unread');
+  }
+
+  async getConversation(userId: number): Promise<{ contact: ChatContact; messages: ChatMessage[] }> {
+    return this.request(`/messages/with/${userId}`);
+  }
+
+  async sendMessage(userId: number, body: string): Promise<{ message: ChatMessage }> {
+    return this.request(`/messages/with/${userId}`, { method: 'POST', body: JSON.stringify({ body }) });
+  }
+
+  async deleteMessage(messageId: number): Promise<{ deleted: boolean }> {
+    return this.request(`/messages/${messageId}`, { method: 'DELETE' });
   }
 
   async getQuizResults(organization = ''): Promise<QuizResults> {

@@ -3,6 +3,10 @@
  * Items match docs/evaluation/questionnaire.html; results use the same scoring as
  * "node scripts/evaluate.mjs --likert" (weighted mean, SD, paper Table 5 interpretation), and the
  * CSV export has the columns of docs/evaluation/likert-responses-template.csv.
+ *
+ * SURVEY_SECTIONS holds the default statements. Trainers and admins can edit them in the app
+ * (survey_items table, seeded with these); the six ISO/IEC 25010 characteristics stay fixed because
+ * the results are scored by characteristic. The functions below take the item codes to use.
  */
 
 import { likertSummary } from '../../scripts/evaluate.mjs';
@@ -57,19 +61,19 @@ export const SURVEY_SCALE = [
 ];
 
 /** Rows for the CSV export (respondent, group, FS1..PO4), anonymous: respondent is a number. */
-export function surveyCsvRows(responses) {
+export function surveyCsvRows(responses, codes = SURVEY_ITEM_CODES) {
     return responses.map((response, index) => ({
         respondent: index + 1,
         group: response.respondent_group,
-        ...Object.fromEntries(SURVEY_ITEM_CODES.map(code => [code, response.answers[code] ?? ''])),
+        ...Object.fromEntries(codes.map(code => [code, response.answers[code] ?? ''])),
     }));
 }
 
 const csvLine = values => values.map(value => String(value)).join(',');
 
 /** Same summary as the evaluation script, from stored responses. */
-export function surveySummary(responses) {
-    const header = ['respondent', 'group', ...SURVEY_ITEM_CODES];
-    const lines = [csvLine(header), ...surveyCsvRows(responses).map(row => csvLine(header.map(key => row[key])))];
+export function surveySummary(responses, codes = SURVEY_ITEM_CODES) {
+    const header = ['respondent', 'group', ...codes];
+    const lines = [csvLine(header), ...surveyCsvRows(responses, codes).map(row => csvLine(header.map(key => row[key])))];
     return likertSummary(lines.join('\n'));
 }

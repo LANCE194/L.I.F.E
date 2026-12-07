@@ -972,3 +972,16 @@ textarea.form-input {
 .fatigue-table { font-size: 13px; margin-bottom: 6px; }
 .fatigue-table th, .fatigue-table td { padding: 6px 8px; }
 .fatigue-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Question and statement editors (CPR Quiz, Evaluation survey) */
+.editor-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.editor-toolbar .form-help { margin: 0 auto 0 0; }
+.editor-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.editor-item.removed, .editor-statements li.removed { opacity: 0.6; }
+.editor-choices { border: 0; padding: 0; margin: 0 0 18px; }
+.editor-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 8px; }
+.editor-choice input[type='radio'] { width: 18px; height: 18px; accent-color: var(--success); }
+.editor-choice.correct .form-input { border-color: #9fd3b2; background: #f2faf5; }
+.editor-statements li { grid-template-columns: minmax(0, 1fr) auto; }
+.editor-inline { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.editor-inline-actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -165,6 +165,43 @@ CREATE TABLE IF NOT EXISTS assignments (
     created_at TEXT DEFAULT (datetime('now'))
 );
 
+-- CPR Quiz question bank, editable by trainers and admins (seeded with the default questions).
+-- Removed questions are kept (is_active = 0) so earlier attempts still make sense; ids are never reused.
+CREATE TABLE IF NOT EXISTS quiz_questions (
+    question_id TEXT PRIMARY KEY,         -- 'Q1', 'Q2', ...
+    topic TEXT NOT NULL,
+    text TEXT NOT NULL,
+    choices TEXT NOT NULL,                -- JSON array of 2-6 choices
+    answer INTEGER NOT NULL,              -- index of the correct choice
+    explanation TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    updated_by TEXT,
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Evaluation survey statements, editable by trainers and admins (seeded with the 24 ISO/IEC 25010
+-- items). The section is the quality characteristic the statement is scored under.
+CREATE TABLE IF NOT EXISTS survey_items (
+    code TEXT PRIMARY KEY,                -- 'FS1' ... 'PO4', new ones continue the numbering
+    section TEXT NOT NULL CHECK (section IN ('FS', 'PE', 'US', 'RE', 'SE', 'PO')),
+    text TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    updated_by TEXT,
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Private messages: administrator <-> trainer <-> trainee (trainees cannot message each other)
+CREATE TABLE IF NOT EXISTS messages (
+    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    recipient_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    read_at TEXT                          -- NULL until the recipient opens the conversation
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_sessions_trainee ON sessions(trainee_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(date_time);
@@ -175,3 +212,5 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_trainee ON quiz_attempts(trainee_id);
 CREATE INDEX IF NOT EXISTS idx_assignments_trainee ON assignments(trainee_id);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id, message_id);
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(recipient_id, read_at);

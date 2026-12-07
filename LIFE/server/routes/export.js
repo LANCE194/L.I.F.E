@@ -823,6 +823,9 @@ router.get('/all', adminOnly, (req, res) => {
         survey_responses: prepare('SELECT * FROM survey_responses ORDER BY response_id').all().map(row => ({ ...row, answers: safeJson(row.answers) })),
         announcements: prepare('SELECT * FROM announcements ORDER BY announcement_id').all(),
         activity_log: prepare('SELECT * FROM audit_log ORDER BY log_id').all(),
+        quiz_questions: prepare('SELECT * FROM quiz_questions ORDER BY position, question_id').all().map(row => ({ ...row, choices: safeJson(row.choices) })),
+        survey_items: prepare('SELECT * FROM survey_items ORDER BY position, code').all(),
+        messages: prepare('SELECT * FROM messages ORDER BY message_id').all(),
     };
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', attachmentHeader(`life_full_data_${fileDate()}.json`));

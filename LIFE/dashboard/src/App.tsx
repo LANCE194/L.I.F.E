@@ -30,6 +30,7 @@ const SurveyPage = lazy(() => import('./pages/SurveyPage'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
 const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'));
+const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 
 function FullScreenLoading() {
   return (
@@ -142,6 +143,7 @@ const App = () => (
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/survey" element={<SurveyPage />} />
           <Route path="/quiz" element={<QuizPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
           <Route element={<TraineeRoute />}>
             <Route path="/my-progress" element={<MyProgressPage />} />
           </Route>

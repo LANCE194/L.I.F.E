@@ -1310,3 +1310,152 @@ test('class report: PDF and CSV per organization with competency and quiz', asyn
     const { token } = await traineeWithAccount('Report Snoop');
     assert.equal((await api('GET', '/api/export/class-report', { token })).status, 403);
 });
+
+test('quiz question bank: staff edit, add, remove and restore; trainees cannot; attempts use the current bank', async () => {
+    const { QUIZ_QUESTIONS } = await import('../lib/quiz.js');
+    const { token } = await traineeWithAccount('Bank Taker', 'Bank Class');
+    assert.equal((await api('GET', '/api/quiz/questions', { token })).status, 403);
+    assert.equal((await api('POST', '/api/quiz/questions', { token, body: {} })).status, 403);
+
+    const bank = (await api('GET', '/api/quiz/questions', { token: trainerToken })).json;
+    assert.equal(bank.questions.filter(q => q.active).length, QUIZ_QUESTIONS.length);
+    assert.ok(bank.questions[0].answer !== undefined && bank.questions[0].times_answered >= 0);
+
+    // Validation: duplicate choices, missing answer, too few choices.
+    const bad = { topic: 'AED', text: 'Which pad?', choices: ['Left', 'left'], answer: 0 };
+    assert.equal((await api('POST', '/api/quiz/questions', { token: trainerToken, body: bad })).status, 400);
+    assert.equal((await api('POST', '/api/quiz/questions', { token: trainerToken, body: { ...bad, choices: ['Only one'] } })).status, 400);
+    assert.equal((await api('POST', '/api/quiz/questions', { token: trainerToken, body: { ...bad, choices: ['A', 'B'], answer: 5 } })).status, 400);
+
+    const created = await api('POST', '/api/quiz/questions', {
+        token: trainerToken,
+        body: { topic: 'AED', text: 'When should the AED pads be attached?', choices: ['As soon as the AED arrives', 'After 10 minutes of CPR'], answer: 0, explanation: 'Use the AED as soon as it is available.' },
+    });
+    assert.equal(created.status, 201);
+    const newId = created.json.question.id;
+    assert.equal(newId, `Q${QUIZ_QUESTIONS.length + 1}`);
+    let form = (await api('GET', '/api/quiz', { token })).json;
+    assert.equal(form.questions.length, QUIZ_QUESTIONS.length + 1);
+    assert.ok(form.questions.every(q => q.answer === undefined));
+
+    // Admin edits the new question (changes the correct answer) and removes Q1.
+    const edited = await api('PUT', `/api/quiz/questions/${newId}`, {
+        token: adminToken, body: { topic: 'AED', text: 'When should the AED pads be attached?', choices: ['After 10 minutes of CPR', 'As soon as the AED arrives', 'Never'], answer: 1, explanation: '' },
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.json.question.choices.length, 3);
+    assert.equal((await api('DELETE', '/api/quiz/questions/Q1', { token: adminToken })).status, 200);
+    form = (await api('GET', '/api/quiz', { token })).json;
+    assert.ok(!form.questions.some(q => q.id === 'Q1'));
+    assert.equal((await api('PUT', '/api/quiz/questions/Q999', { token: adminToken, body: edited.json.question })).status, 404);
+
+    // An attempt now needs the edited bank: Q1 not asked, the new question is.
+    const bankNow = (await api('GET', '/api/quiz/questions', { token: trainerToken })).json.questions.filter(q => q.active);
+    const answers = Object.fromEntries(bankNow.map(q => [q.id, q.answer]));
+    const attempt = await api('POST', '/api/quiz/attempts', { token, body: { answers } });
+    assert.equal(attempt.status, 201);
+    assert.equal(attempt.json.total, QUIZ_QUESTIONS.length);
+    assert.equal(attempt.json.score_pct, 100);
+
+    // Move, restore, reset to defaults; the added question stays.
+    assert.equal((await api('POST', `/api/quiz/questions/${newId}/move`, { token: trainerToken, body: { direction: 'up' } })).status, 200);
+    const order = (await api('GET', '/api/quiz/questions', { token: trainerToken })).json.questions.map(q => q.id);
+    assert.ok(order.indexOf(newId) < order.length - 1);
+    assert.equal((await api('POST', '/api/quiz/questions/Q1/restore', { token: trainerToken })).status, 200);
+    assert.equal((await api('POST', '/api/quiz/questions/reset', { token: trainerToken })).status, 200);
+    assert.equal((await api('DELETE', `/api/quiz/questions/${newId}`, { token: trainerToken })).status, 200);
+    form = (await api('GET', '/api/quiz', { token })).json;
+    assert.equal(form.questions.length, QUIZ_QUESTIONS.length);
+
+    const csv = await (await fetch(`${baseUrl}/api/quiz/results/export`, { headers: { Authorization: `Bearer ${trainerToken}` } })).text();
+    assert.match(csv.split('\n')[0], new RegExp(`${newId} AED \\(removed\\)`));
+    const log = (await api('GET', '/api/audit?search=quiz.question', { token: adminToken })).json;
+    assert.ok(JSON.stringify(log).includes('quiz.question_created'));
+});
+
+test('survey statements: staff edit, add, remove and restore; answers follow the current statements', async () => {
+    const { token } = await traineeWithAccount('Survey Editor Check', 'Survey Class');
+    assert.equal((await api('GET', '/api/survey/items', { token })).status, 403);
+    const items = (await api('GET', '/api/survey/items', { token: trainerToken })).json;
+    assert.equal(items.items.filter(i => i.active).length, 24);
+    assert.equal(items.sections.length, 6);
+
+    assert.equal((await api('POST', '/api/survey/items', { token: trainerToken, body: { section: 'XX', text: 'Nope' } })).status, 400);
+    const added = await api('POST', '/api/survey/items', { token: trainerToken, body: { section: 'US', text: 'The Filipino cues were easy to understand.' } });
+    assert.equal(added.status, 201);
+    assert.equal(added.json.item.code, 'US5');
+    assert.equal((await api('PUT', '/api/survey/items/US5', { token: adminToken, body: { text: 'The Filipino coaching cues were easy to understand.' } })).json.item.text, 'The Filipino coaching cues were easy to understand.');
+    assert.equal((await api('DELETE', '/api/survey/items/PO4', { token: adminToken })).status, 200);
+
+    const form = (await api('GET', '/api/survey', { token })).json;
+    const codes = form.sections.flatMap(s => s.items.map(i => i.code));
+    assert.ok(codes.includes('US5') && !codes.includes('PO4'));
+    const answers = Object.fromEntries(codes.map(code => [code, 4]));
+    assert.equal((await api('PUT', '/api/survey', { token, body: { answers: { ...answers, US5: undefined } } })).status, 400);
+    assert.equal((await api('PUT', '/api/survey', { token, body: { answers } })).status, 200);
+    const results = (await api('GET', '/api/survey/results', { token: adminToken })).json;
+    assert.ok(results.summary.items.some(i => i.code === 'US5'));
+    assert.ok(!results.summary.items.some(i => i.code === 'PO4'));
+
+    // A characteristic keeps at least one statement.
+    for (const code of ['SE2', 'SE3', 'SE4']) await api('DELETE', `/api/survey/items/${code}`, { token: trainerToken });
+    assert.equal((await api('DELETE', '/api/survey/items/SE1', { token: trainerToken })).status, 400);
+
+    assert.equal((await api('POST', '/api/survey/items/reset', { token: trainerToken })).status, 200);
+    assert.equal((await api('DELETE', '/api/survey/items/US5', { token: trainerToken })).status, 200);
+    const after = (await api('GET', '/api/survey', { token })).json;
+    assert.equal(after.sections.flatMap(s => s.items).length, 24);
+});
+
+test('messages: admin <-> trainer <-> trainee chat, unread counts, trainees cannot message trainees', async () => {
+    const a = await traineeWithAccount('Chat Trainee A', 'Chat Class');
+    const b = await traineeWithAccount('Chat Trainee B', 'Chat Class');
+    const contactsOf = async token => (await api('GET', '/api/messages/contacts', { token })).json.contacts;
+
+    const traineeContacts = await contactsOf(a.token);
+    assert.ok(traineeContacts.length > 0);
+    assert.ok(traineeContacts.every(c => c.role === 'trainer' || c.role === 'admin'));
+    const meOf = async token => (await api('GET', '/api/auth/me', { token })).json;
+    const trainerMe = await meOf(trainerToken);
+    const adminMe = await meOf(adminToken);
+    const idOf = me => me.user?.user_id ?? me.user?.id ?? me.user_id ?? me.id;
+    const trainer = traineeContacts.find(c => c.user_id === idOf(trainerMe));
+    const admin = traineeContacts.find(c => c.user_id === idOf(adminMe));
+    assert.ok(trainer && admin);
+
+    const trainerContacts = await contactsOf(trainerToken);
+    const traineeA = trainerContacts.find(c => c.name === 'Chat Trainee A');
+    const traineeB = trainerContacts.find(c => c.name === 'Chat Trainee B');
+    assert.ok(traineeA && traineeB && trainerContacts.some(c => c.role === 'admin'));
+
+    // Trainee -> trainee is refused.
+    assert.equal((await api('POST', `/api/messages/with/${traineeB.user_id}`, { token: a.token, body: { body: 'hi' } })).status, 403);
+    assert.equal((await api('GET', `/api/messages/with/${traineeB.user_id}`, { token: a.token })).status, 403);
+
+    // Admin -> trainer, trainer -> trainee, trainee -> trainer.
+    const adminToTrainer = await api('POST', `/api/messages/with/${trainer.user_id}`, { token: adminToken, body: { body: 'Please assess Chat Class on Friday.' } });
+    assert.equal(adminToTrainer.status, 201);
+    assert.equal((await api('POST', `/api/messages/with/${traineeA.user_id}`, { token: trainerToken, body: { body: 'Practise elbows before Friday.' } })).status, 201);
+    assert.equal((await api('GET', '/api/messages/unread', { token: a.token })).json.unread, 1);
+    const thread = (await api('GET', `/api/messages/with/${trainer.user_id}`, { token: a.token })).json;
+    assert.equal(thread.messages.length, 1);
+    assert.equal(thread.messages[0].body, 'Practise elbows before Friday.');
+    assert.equal(thread.messages[0].from_me, false);
+    assert.equal((await api('GET', '/api/messages/unread', { token: a.token })).json.unread, 0);
+    const reply = await api('POST', `/api/messages/with/${trainer.user_id}`, { token: a.token, body: { body: 'Will do, thank you!' } });
+    assert.equal(reply.status, 201);
+    assert.equal((await contactsOf(trainerToken)).find(c => c.user_id === traineeA.user_id).unread, 1);
+    assert.ok((await api('GET', '/api/messages/unread', { token: trainerToken })).json.unread >= 2);
+
+    // Trainee can also reach the administrator; empty and too-long messages are refused.
+    assert.equal((await api('POST', `/api/messages/with/${admin.user_id}`, { token: a.token, body: { body: 'Hello admin' } })).status, 201);
+    assert.equal((await api('POST', `/api/messages/with/${admin.user_id}`, { token: a.token, body: { body: '   ' } })).status, 400);
+    assert.equal((await api('POST', `/api/messages/with/${admin.user_id}`, { token: a.token, body: { body: 'x'.repeat(2001) } })).status, 400);
+
+    // Only the sender can delete a message; B never sees A's conversation.
+    assert.equal((await api('DELETE', `/api/messages/${reply.json.message.message_id}`, { token: trainerToken })).status, 403);
+    assert.equal((await api('DELETE', `/api/messages/${reply.json.message.message_id}`, { token: a.token })).status, 200);
+    assert.equal((await api('GET', '/api/messages/unread', { token: b.token })).json.unread, 0);
+    const exported = (await api('GET', '/api/me/export', { token: a.token })).json;
+    assert.ok(exported.messages.some(m => m.body === 'Hello admin'));
+});

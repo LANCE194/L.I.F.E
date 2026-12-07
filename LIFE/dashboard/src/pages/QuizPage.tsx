@@ -12,6 +12,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Banner, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { CheckCircleIcon, DownloadIcon, FileIcon, WarningIcon } from '../components/icons';
 import { errorMessage, formatDate, todayLocal } from '../utils/format';
+import { QuizEditor } from '../components/QuizEditor';
 import './QuizPage.css';
 
 function shuffled<T>(items: T[]): T[] {
@@ -26,7 +27,7 @@ function shuffled<T>(items: T[]): T[] {
 export function QuizPage() {
   const { user } = useAuth();
   const staff = user?.role === 'admin' || user?.role === 'trainer';
-  const [tab, setTab] = useState<'take' | 'results'>('take');
+  const [tab, setTab] = useState<'take' | 'results' | 'edit'>('take');
   return (
     <div className="quiz-page">
       <PageHeader
@@ -37,10 +38,11 @@ export function QuizPage() {
           <div className="segmented" role="group" aria-label="Quiz view">
             <button type="button" aria-pressed={tab === 'take'} onClick={() => setTab('take')}>Take the quiz</button>
             <button type="button" aria-pressed={tab === 'results'} onClick={() => setTab('results')}>Trainee results</button>
+            <button type="button" aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Edit questions</button>
           </div>
         )}
       />
-      {tab === 'take' ? <TakeQuiz staff={staff} /> : <Results />}
+      {tab === 'take' ? <TakeQuiz staff={staff} /> : tab === 'results' ? <Results /> : <QuizEditor />}
     </div>
   );
 }

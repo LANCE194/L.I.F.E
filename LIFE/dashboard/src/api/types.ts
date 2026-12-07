@@ -816,3 +816,51 @@ export interface CameraConfig {
   facingMode?: 'user' | 'environment';
 }
 
+
+// Editable question banks (trainer or admin)
+export interface QuizBankQuestion {
+  id: string;
+  topic: string;
+  text: string;
+  choices: string[];
+  answer: number;
+  explanation: string;
+  position: number;
+  active: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
+  times_answered: number;
+}
+export interface QuizQuestionInput { topic: string; text: string; choices: string[]; answer: number; explanation: string }
+export type SurveySectionCode = 'FS' | 'PE' | 'US' | 'RE' | 'SE' | 'PO';
+export interface SurveyBankItem {
+  code: string;
+  section: SurveySectionCode;
+  section_title: string;
+  text: string;
+  position: number;
+  active: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
+  times_answered: number;
+}
+
+// Messages (admin <-> trainer <-> trainee)
+export interface ChatContact {
+  user_id: number;
+  username: string;
+  role: 'admin' | 'trainer' | 'trainee';
+  name: string;
+  organization: string | null;
+  unread: number;
+  last_message: { body: string; created_at: string; from_me: boolean } | null;
+}
+export interface ChatMessage {
+  message_id: number;
+  sender_id: number;
+  recipient_id: number;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+  from_me: boolean;
+}

@@ -8,6 +8,9 @@
  *
  * Answer keys stay on the server: the app receives questions and choices only, and gets the
  * correct answers and explanations back after submitting.
+ *
+ * QUIZ_QUESTIONS is the default bank. Trainers and admins can edit the bank in the app (stored in
+ * the quiz_questions table, seeded with these); every function below takes the bank to use.
  */
 
 export const QUIZ_PASS_PCT = 80;
@@ -143,16 +146,16 @@ export const QUIZ_QUESTIONS = [
 ];
 
 /** The quiz as sent to the app: no answers or explanations. */
-export function publicQuestions() {
-    return QUIZ_QUESTIONS.map(({ id, topic, text, choices }) => ({ id, topic, text, choices }));
+export function publicQuestions(questions = QUIZ_QUESTIONS) {
+    return questions.map(({ id, topic, text, choices }) => ({ id, topic, text, choices }));
 }
 
 /**
  * Score a set of answers { Q1: choiceIndex, ... }. Every question must be answered.
  * @returns {{ correct:number, total:number, score_pct:number, passed:boolean, review: object[], topics: object[] }}
  */
-export function scoreQuiz(answers) {
-    const review = QUIZ_QUESTIONS.map(question => {
+export function scoreQuiz(answers, questions = QUIZ_QUESTIONS) {
+    const review = questions.map(question => {
         const chosen = answers[question.id];
         return {
             id: question.id,
@@ -167,7 +170,7 @@ export function scoreQuiz(answers) {
     });
     const correct = review.filter(item => item.correct).length;
     const total = review.length;
-    const scorePct = Math.round((correct / total) * 1000) / 10;
+    const scorePct = total ? Math.round((correct / total) * 1000) / 10 : 0;
     const byTopic = new Map();
     for (const item of review) {
         const entry = byTopic.get(item.topic) ?? { topic: item.topic, correct: 0, total: 0 };
@@ -179,10 +182,10 @@ export function scoreQuiz(answers) {
 }
 
 /** Validate answers from the request: every question answered with a valid choice index. */
-export function validateAnswers(body) {
+export function validateAnswers(body, questions = QUIZ_QUESTIONS) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'answers must be an object' };
     const clean = {};
-    for (const question of QUIZ_QUESTIONS) {
+    for (const question of questions) {
         const value = body[question.id];
         if (!Number.isInteger(value) || value < 0 || value >= question.choices.length) {
             return { error: `Answer every question (${question.id} is missing)` };
@@ -193,8 +196,8 @@ export function validateAnswers(body) {
 }
 
 /** Per-question share answered correctly across attempts (item analysis for trainers). */
-export function itemAnalysis(attempts) {
-    return QUIZ_QUESTIONS.map(question => {
+export function itemAnalysis(attempts, questions = QUIZ_QUESTIONS) {
+    return questions.map(question => {
         const answered = attempts.filter(attempt => attempt.answers[question.id] !== undefined);
         const right = answered.filter(attempt => attempt.answers[question.id] === question.answer).length;
         const counts = question.choices.map((_, index) => answered.filter(attempt => attempt.answers[question.id] === index).length);

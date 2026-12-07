@@ -5,6 +5,15 @@
  *   GET  /api/quiz/results    (staff) every trainee's first, latest and best score, and how often each question was answered correctly
  *   GET  /api/quiz/results/export  (staff) CSV, one row per attempt with a 1/0 column per question
  *                             (pre-test = attempt 1, post-test = latest; for the paired t-test and item difficulty)
+ *
+ * Question bank (trainer or admin):
+ *   GET    /api/quiz/questions                 every question with its answer, explanation and use count
+ *   POST   /api/quiz/questions                 { topic, text, choices[], answer, explanation } -> new question
+ *   PUT    /api/quiz/questions/:id             edit a question
+ *   DELETE /api/quiz/questions/:id             remove (hidden, kept for earlier attempts; can be restored)
+ *   POST   /api/quiz/questions/:id/restore     put a removed question back
+ *   POST   /api/quiz/questions/:id/move        { direction: 'up' | 'down' }
+ *   POST   /api/quiz/questions/reset           restore the default questions (custom questions are kept)
  */
 
 import express from 'express';
@@ -13,7 +22,12 @@ import { authenticate } from '../middleware/auth.js';
 import { practiceAccess, trainerOrAdmin } from '../middleware/roles.js';
 import { handle } from '../lib/validate.js';
 import { audit } from '../lib/audit.js';
-import { QUIZ_PASS_PCT, QUIZ_QUESTIONS, itemAnalysis, publicQuestions, scoreQuiz, validateAnswers } from '../lib/quiz.js';
+import { QUIZ_PASS_PCT, itemAnalysis, publicQuestions, scoreQuiz, validateAnswers } from '../lib/quiz.js';
+import {
+    activeQuizQuestions, createQuizQuestion, moveQuizQuestion, quizAnswerCounts, quizBank, quizQuestion,
+    setQuizQuestionActive, updateQuizQuestion, validateQuizQuestion,
+} from '../lib/questionBank.js';
+import { seedQuestionBanks } from '../db.js';
 import { sendCsv } from './export.js';
 
 const router = express.Router();
@@ -26,13 +40,14 @@ function ownAttempts(userId) {
 }
 
 router.get('/', practiceAccess, (req, res) => {
-    res.json({ questions: publicQuestions(), pass_pct: QUIZ_PASS_PCT, attempts: ownAttempts(req.user.userId) });
+    res.json({ questions: publicQuestions(activeQuizQuestions()), pass_pct: QUIZ_PASS_PCT, attempts: ownAttempts(req.user.userId) });
 });
 
 router.post('/attempts', practiceAccess, handle(async (req, res) => {
-    const { answers, error } = validateAnswers(req.body?.answers);
+    const questions = activeQuizQuestions();
+    const { answers, error } = validateAnswers(req.body?.answers, questions);
     if (error) return res.status(400).json({ error });
-    const result = scoreQuiz(answers);
+    const result = scoreQuiz(answers, questions);
     const traineeId = req.user.role === 'trainee' ? req.user.traineeId : null;
     const { lastInsertRowid } = prepare(`
         INSERT INTO quiz_attempts (user_id, trainee_id, score_pct, correct, total, answers) VALUES (?, ?, ?, ?, ?, ?)
@@ -56,13 +71,15 @@ const organizationParam = req => (typeof req.query.organization === 'string' ? r
 router.get('/results/export', trainerOrAdmin, (req, res) => {
     const organization = organizationParam(req);
     const rows = traineeAttempts(organization);
+    // Every question ever used, so earlier attempts keep their columns (removed ones are marked).
+    const bank = quizBank({ includeRemoved: true });
     const total = new Map();
     for (const row of rows) total.set(row.trainee_id, (total.get(row.trainee_id) ?? 0) + 1);
     const seen = new Map();
     const columns = {
         trainee_id: 'Trainee ID', full_name: 'Trainee', organization: 'Organization', attempt: 'Attempt', attempts: 'Attempts',
         role: 'Pre/Post', date_time: 'Date/Time (UTC)', score_pct: 'Score %', correct: 'Correct', total: 'Questions', passed: 'Passed',
-        ...Object.fromEntries(QUIZ_QUESTIONS.map(q => [q.id, `${q.id} ${q.topic}`])),
+        ...Object.fromEntries(bank.map(q => [q.id, `${q.id} ${q.topic}${q.active ? '' : ' (removed)'}`])),
     };
     audit(req.user, 'quiz.exported', organization ? `Quiz results: ${organization}` : 'Quiz results: all organizations');
     sendCsv(res, `life_quiz_results_${new Date().toISOString().slice(0, 10)}.csv`, columns, rows.map(row => {
@@ -81,7 +98,7 @@ router.get('/results/export', trainerOrAdmin, (req, res) => {
             correct: row.correct,
             total: row.total,
             passed: row.score_pct >= QUIZ_PASS_PCT ? 'Yes' : 'No',
-            ...Object.fromEntries(QUIZ_QUESTIONS.map(q => [q.id, row.answers[q.id] === undefined ? '' : row.answers[q.id] === q.answer ? 1 : 0])),
+            ...Object.fromEntries(bank.map(q => [q.id, row.answers[q.id] === undefined ? '' : row.answers[q.id] === q.answer ? 1 : 0])),
         };
     }));
 });
@@ -105,7 +122,7 @@ router.get('/results', trainerOrAdmin, (req, res) => {
     const retaken = trainees.filter(entry => entry.attempts > 1);
     res.json({
         pass_pct: QUIZ_PASS_PCT,
-        questions: QUIZ_QUESTIONS.length,
+        questions: activeQuizQuestions().length,
         summary: {
             trainees: trainees.length,
             attempts: rows.length,
@@ -116,9 +133,66 @@ router.get('/results', trainerOrAdmin, (req, res) => {
             retaken: retaken.length,
         },
         trainees,
-        items: itemAnalysis(rows),
+        items: itemAnalysis(rows, activeQuizQuestions()),
         organizations: prepare("SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization <> '' ORDER BY organization").all().map(row => row.organization),
     });
+});
+
+// ---------------------------------------------------------------- question bank (staff)
+
+const questionLabel = q => `Quiz question ${q.id} (${q.topic})`;
+const existing = id => {
+    const question = quizQuestion(id);
+    if (!question) { const err = new Error('Question not found'); err.status = 404; throw err; }
+    return question;
+};
+
+router.get('/questions', trainerOrAdmin, (req, res) => {
+    const used = quizAnswerCounts();
+    res.json({
+        pass_pct: QUIZ_PASS_PCT,
+        questions: quizBank({ includeRemoved: true }).map(q => ({ ...q, times_answered: used[q.id] ?? 0 })),
+    });
+});
+
+router.post('/questions', trainerOrAdmin, handle(async (req, res) => {
+    const question = createQuizQuestion(validateQuizQuestion(req.body), req.user.username);
+    audit(req.user, 'quiz.question_created', questionLabel(question), question.text.slice(0, 120));
+    res.status(201).json({ question });
+}));
+
+router.put('/questions/:id', trainerOrAdmin, handle(async (req, res) => {
+    const before = existing(req.params.id);
+    const input = validateQuizQuestion(req.body);
+    const question = updateQuizQuestion(before.id, input, req.user.username);
+    const answerChanged = before.choices[before.answer] !== question.choices[question.answer];
+    audit(req.user, 'quiz.question_updated', questionLabel(question), answerChanged ? 'Correct answer changed' : 'Text edited');
+    res.json({ question });
+}));
+
+router.delete('/questions/:id', trainerOrAdmin, handle(async (req, res) => {
+    const question = setQuizQuestionActive(existing(req.params.id).id, false, req.user.username);
+    audit(req.user, 'quiz.question_removed', questionLabel(question));
+    res.json({ question, message: 'Question removed. Earlier attempts are kept; you can restore it.' });
+}));
+
+router.post('/questions/:id/restore', trainerOrAdmin, handle(async (req, res) => {
+    const question = setQuizQuestionActive(existing(req.params.id).id, true, req.user.username);
+    audit(req.user, 'quiz.question_restored', questionLabel(question));
+    res.json({ question });
+}));
+
+router.post('/questions/:id/move', trainerOrAdmin, handle(async (req, res) => {
+    const question = existing(req.params.id);
+    const direction = req.body?.direction === 'up' ? 'up' : 'down';
+    moveQuizQuestion(question.id, direction);
+    res.json({ moved: true });
+}));
+
+router.post('/questions/reset', trainerOrAdmin, (req, res) => {
+    seedQuestionBanks({ quizOnly: true, overwrite: true }, req.user.username);
+    audit(req.user, 'quiz.questions_reset', 'CPR Quiz', 'Default questions restored');
+    res.json({ message: 'The default questions were restored. Questions you added are kept.' });
 });
 
 export default router;

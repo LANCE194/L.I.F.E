@@ -2,12 +2,15 @@
  * L.I.F.E. Sidebar navigation
  */
 
+import { useEffect, useState } from 'react';
 import type { ComponentType, SVGProps } from 'react';
+import { api } from '../api/client';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   BarChartIcon,
   CameraIcon,
+  ChatIcon,
   ChartIcon,
   DashboardIcon,
   FileIcon,
@@ -46,6 +49,7 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
     { path: '/guide', label: 'CPR Guide', icon: HeartPulseIcon, audience: 'all' },
     { path: '/quiz', label: 'CPR Quiz', icon: FileIcon, audience: 'all' },
     { path: '/survey', label: 'Evaluation Survey', icon: CheckCircleIcon, audience: 'all' },
+    { path: '/messages', label: 'Messages', icon: ChatIcon, audience: 'all' },
   ]},
   { section: 'Manage', items: [
     { path: '/trainees', label: 'Trainees', icon: UsersIcon },
@@ -66,10 +70,38 @@ interface SidebarProps {
   onClose?: () => void;
 }
 
+/** Fired by the Messages page after it reads or sends, so the badge updates at once. */
+export const MESSAGES_CHANGED_EVENT = 'life:messages-changed';
+
+/** Unread message count for the menu badge, checked every 20 seconds while signed in. */
+function useUnreadMessages(enabled: boolean): number {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!enabled) { setUnread(0); return undefined; }
+    let cancelled = false;
+    const check = () => {
+      if (document.visibilityState === 'hidden') return;
+      api.getUnreadMessages().then(data => { if (!cancelled) setUnread(data.unread); }).catch(() => { /* offline: keep the last count */ });
+    };
+    check();
+    const timer = window.setInterval(check, 20000);
+    window.addEventListener(MESSAGES_CHANGED_EVENT, check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener(MESSAGES_CHANGED_EVENT, check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [enabled]);
+  return unread;
+}
+
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const isTrainee = user?.role === 'trainee';
   const navigate = useNavigate();
+  const unread = useUnreadMessages(Boolean(user) && !user?.must_change_password);
 
   const handleLogout = async () => {
     await logout();
@@ -109,6 +141,9 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                     <item.icon className="nav-icon" />
                     <span className="nav-label">{(isTrainee && item.traineeLabel) || item.label}</span>
                     {item.tag && <span className="nav-tag">{item.tag}</span>}
+                    {item.path === '/messages' && unread > 0 && (
+                      <span className="nav-count" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>
+                    )}
                   </NavLink>
                 ))}
               </div>
