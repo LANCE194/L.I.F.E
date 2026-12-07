@@ -8,15 +8,23 @@
  * Once sections are used, a trainer and a trainee can message each other only when the trainee is
  * in one of that trainer's sections (administrators can still message everyone).
  *
+ *   GET    /api/messages/stream            live events (Server-Sent Events): { type, with }
  *   GET    /api/messages/contacts          people the caller can message, with the last message and unread count
  *   GET    /api/messages/unread            { unread } for the menu badge
- *   GET    /api/messages/with/:userId      the conversation (latest 300 messages); marks received ones as read
+ *   GET    /api/messages/with/:userId      the conversation (latest 300 messages) and its pinned messages;
+ *                                           marks received ones as read
  *   POST   /api/messages/with/:userId      { body } -> send a message
+ *   DELETE /api/messages/with/:userId      delete the conversation for yourself (the other person keeps it)
  *   POST   /api/messages/with/:userId/file-check   { name, size } -> may this file be sent? (no upload)
  *   POST   /api/messages/with/:userId/file?name=&type=   the file itself as the raw request body
  *                                           (Content-Type: application/octet-stream); no size limit
  *   GET    /api/messages/files/:id?u=&exp=&sig=   download an attachment (signed link, see lib/attachments.js)
- *   DELETE /api/messages/:id               delete a message you sent (and its file)
+ *   POST   /api/messages/:id/unsend        unsend your own message for everyone ("You unsent a message")
+ *   DELETE /api/messages/:id               the same as unsend (kept for older clients)
+ *   POST   /api/messages/:id/remove        remove a message for yourself only
+ *   POST   /api/messages/:id/pin           pin a message in its conversation (both people see it)
+ *   DELETE /api/messages/:id/pin           unpin it
+ *   POST   /api/messages/:id/forward       { to: [user_id, ...] } send a copy to other people
  *
  * Messages are stored on the training laptop's database only; they are never sent anywhere else.
  * Attached files are kept in database/attachments/ next to the database.
@@ -24,7 +32,7 @@
 
 import express from 'express';
 import fs from 'fs';
-import { prepare } from '../db.js';
+import { prepare, transaction } from '../db.js';
 import { authenticate } from '../middleware/auth.js';
 import { practiceAccess } from '../middleware/roles.js';
 import { fail, handle, optionalString } from '../lib/validate.js';
@@ -33,6 +41,7 @@ import {
     INLINE_IMAGE_TYPES, assertRoomFor, attachmentFor, cleanFileName, cleanFileType, receiveFile,
     removeStoredFile, storedPath, verifyFileLink,
 } from '../lib/attachments.js';
+import { notifyPair, notifyUser, openStream } from '../lib/messageEvents.js';
 
 const router = express.Router();
 
@@ -71,6 +80,8 @@ router.get('/files/:id', (req, res) => {
 router.use(authenticate, practiceAccess);
 
 export const MESSAGE_MAX_LENGTH = 2000;
+export const MAX_PINS_PER_CONVERSATION = 20;
+export const MAX_FORWARD_TO = 20;
 
 /** True when an account with role `from` may message an account with role `to`. */
 export function canMessage(from, to) {
@@ -102,40 +113,102 @@ const toContact = row => ({
     section: row.section_name || null,
 });
 
+const forbidden = () => Object.assign(new Error('You cannot send messages to this account'), { status: 403 });
+
 function contactFor(req, userId) {
     const id = Number(userId);
     if (!Number.isInteger(id) || id <= 0) fail('Invalid account');
     const row = prepare(`${contactRow} WHERE u.user_id = ?`).get(id);
-    if (!row || id === req.user.userId || !row.is_active || !allowed(req.user, row)) {
-        const err = new Error('You cannot send messages to this account');
-        err.status = 403;
-        throw err;
-    }
+    if (!row || id === req.user.userId || !row.is_active || !allowed(req.user, row)) throw forbidden();
     return toContact(row);
 }
+
+/**
+ * Messages this account still sees: not removed by it ("remove for you") and not in a conversation
+ * it deleted (only messages after the deletion show). Use with the message table aliased as m and
+ * the named parameter @me.
+ */
+const VISIBLE = `
+    NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.message_id AND h.user_id = @me)
+    AND m.message_id > COALESCE((
+        SELECT c.before_id FROM conversation_cleared c
+        WHERE c.user_id = @me AND c.other_id = CASE WHEN m.sender_id = @me THEN m.recipient_id ELSE m.sender_id END
+    ), 0)
+`;
+
+const MESSAGE_COLUMNS = `m.message_id, m.sender_id, m.recipient_id, m.body, m.created_at, m.read_at, m.unsent_at,
+    m.pinned_at, m.pinned_by, m.forwarded, m.attachment_name, m.attachment_type, m.attachment_size, m.attachment_path`;
+
+/** A message as the client sees it: the stored file name stays on the server. */
+function toClient(row, me) {
+    const unsent = Boolean(row.unsent_at);
+    return {
+        message_id: row.message_id,
+        sender_id: row.sender_id,
+        recipient_id: row.recipient_id,
+        body: unsent ? '' : row.body,
+        created_at: row.created_at,
+        read_at: row.read_at,
+        from_me: row.sender_id === me,
+        unsent,
+        forwarded: Boolean(row.forwarded),
+        pinned: row.pinned_at && !unsent ? { at: row.pinned_at, by_me: row.pinned_by === me } : null,
+        attachment: unsent ? null : attachmentFor(row, me),
+    };
+}
+
+/** A message in one of this account's conversations that it still sees, or 404. */
+function visibleMessage(req, id) {
+    const messageId = Number(id);
+    const row = Number.isInteger(messageId) ? prepare(`
+        SELECT ${MESSAGE_COLUMNS} FROM messages m
+        WHERE m.message_id = @id AND (m.sender_id = @me OR m.recipient_id = @me) AND ${VISIBLE}
+    `).get({ id: messageId, me: req.user.userId }) : null;
+    if (!row) throw Object.assign(new Error('Message not found'), { status: 404 });
+    return row;
+}
+
+const otherOf = (row, me) => (row.sender_id === me ? row.recipient_id : row.sender_id);
+
+/** Deletes a stored file once no message (original or forwarded copy) uses it any more. */
+function releaseFile(storedName) {
+    if (!storedName) return;
+    if (!prepare('SELECT 1 AS x FROM messages WHERE attachment_path = ? LIMIT 1').get(storedName)) removeStoredFile(storedName);
+}
+
+router.get('/stream', (req, res) => {
+    openStream(req.user.userId, req, res);
+});
 
 router.get('/contacts', (req, res) => {
     const me = req.user.userId;
     const rows = prepare(`${contactRow} WHERE u.is_active = 1 AND u.user_id <> ? ORDER BY u.role, COALESCE(t.full_name, u.username)`).all(me)
         .filter(row => allowed(req.user, row));
     const last = prepare(`
-        SELECT message_id, sender_id, recipient_id, body, attachment_name, attachment_type, created_at FROM messages
-        WHERE message_id IN (
-            SELECT MAX(message_id) FROM messages WHERE sender_id = ? OR recipient_id = ?
-            GROUP BY CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END
+        SELECT m.message_id, m.sender_id, m.recipient_id, m.body, m.attachment_name, m.attachment_type, m.unsent_at, m.created_at
+        FROM messages m
+        WHERE m.message_id IN (
+            SELECT MAX(m.message_id) FROM messages m
+            WHERE (m.sender_id = @me OR m.recipient_id = @me) AND ${VISIBLE}
+            GROUP BY CASE WHEN m.sender_id = @me THEN m.recipient_id ELSE m.sender_id END
         )
-    `).all(me, me, me);
+    `).all({ me });
     const lastBy = new Map(last.map(m => [m.sender_id === me ? m.recipient_id : m.sender_id, m]));
-    const unread = new Map(prepare('SELECT sender_id, COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL GROUP BY sender_id').all(me)
-        .map(row => [row.sender_id, row.n]));
+    const unread = new Map(prepare(`
+        SELECT m.sender_id, COUNT(*) AS n FROM messages m
+        WHERE m.recipient_id = @me AND m.read_at IS NULL AND m.unsent_at IS NULL AND ${VISIBLE}
+        GROUP BY m.sender_id
+    `).all({ me }).map(row => [row.sender_id, row.n]));
     const contacts = rows.map(row => {
         const message = lastBy.get(row.user_id);
+        const unsent = Boolean(message?.unsent_at);
         return {
             ...toContact(row),
             unread: unread.get(row.user_id) ?? 0,
             last_message: message ? {
-                body: message.body.slice(0, 140),
-                attachment: message.attachment_name
+                body: unsent ? '' : message.body.slice(0, 140),
+                unsent,
+                attachment: message.attachment_name && !unsent
                     ? { name: message.attachment_name, image: INLINE_IMAGE_TYPES.has(message.attachment_type) }
                     : null,
                 created_at: message.created_at,
@@ -153,30 +226,36 @@ router.get('/contacts', (req, res) => {
 });
 
 router.get('/unread', (req, res) => {
-    res.json({ unread: prepare('SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL').get(req.user.userId).n });
+    res.json({
+        unread: prepare(`
+            SELECT COUNT(*) AS n FROM messages m
+            WHERE m.recipient_id = @me AND m.read_at IS NULL AND m.unsent_at IS NULL AND ${VISIBLE}
+        `).get({ me: req.user.userId }).n,
+    });
 });
-
-const MESSAGE_COLUMNS = 'message_id, sender_id, recipient_id, body, created_at, read_at, attachment_name, attachment_type, attachment_size, attachment_path';
-
-/** A message as the client sees it: the stored file name stays on the server. */
-function toClient(row, me) {
-    const { attachment_name: _n, attachment_type: _t, attachment_size: _s, attachment_path: _p, ...message } = row;
-    return { ...message, from_me: row.sender_id === me, attachment: attachmentFor(row, me) };
-}
 
 const conversation = (me, other) => prepare(`
     SELECT * FROM (
-        SELECT ${MESSAGE_COLUMNS} FROM messages
-        WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
-        ORDER BY message_id DESC LIMIT 300
+        SELECT ${MESSAGE_COLUMNS} FROM messages m
+        WHERE ((m.sender_id = @me AND m.recipient_id = @other) OR (m.sender_id = @other AND m.recipient_id = @me)) AND ${VISIBLE}
+        ORDER BY m.message_id DESC LIMIT 300
     ) ORDER BY message_id
-`).all(me, other, other, me).map(m => toClient(m, me));
+`).all({ me, other }).map(m => toClient(m, me));
+
+const pinnedIn = (me, other) => prepare(`
+    SELECT ${MESSAGE_COLUMNS} FROM messages m
+    WHERE ((m.sender_id = @me AND m.recipient_id = @other) OR (m.sender_id = @other AND m.recipient_id = @me))
+      AND m.pinned_at IS NOT NULL AND m.unsent_at IS NULL AND ${VISIBLE}
+    ORDER BY m.pinned_at DESC, m.message_id DESC LIMIT ${MAX_PINS_PER_CONVERSATION}
+`).all({ me, other }).map(m => toClient(m, me));
 
 router.get('/with/:userId', handle(async (req, res) => {
+    const me = req.user.userId;
     const contact = contactFor(req, req.params.userId);
-    prepare("UPDATE messages SET read_at = datetime('now') WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL")
-        .run(req.user.userId, contact.user_id);
-    res.json({ contact, messages: conversation(req.user.userId, contact.user_id) });
+    const { changes } = prepare("UPDATE messages SET read_at = datetime('now') WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL")
+        .run(me, contact.user_id);
+    if (changes) notifyPair(me, contact.user_id, 'read');
+    res.json({ contact, messages: conversation(me, contact.user_id), pinned: pinnedIn(me, contact.user_id) });
 }));
 
 router.post('/with/:userId', handle(async (req, res) => {
@@ -184,8 +263,32 @@ router.post('/with/:userId', handle(async (req, res) => {
     const body = optionalString(req.body?.body, 'Message', { maxLength: MESSAGE_MAX_LENGTH, required: true });
     const { lastInsertRowid } = prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)')
         .run(req.user.userId, contact.user_id, body);
-    const message = prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE message_id = ?`).get(lastInsertRowid);
+    const message = prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages m WHERE m.message_id = ?`).get(lastInsertRowid);
+    notifyPair(req.user.userId, contact.user_id, 'message');
     res.status(201).json({ message: toClient(message, req.user.userId) });
+}));
+
+// Delete a conversation for yourself: earlier messages are hidden for you only.
+router.delete('/with/:userId', handle(async (req, res) => {
+    const me = req.user.userId;
+    const other = Number(req.params.userId);
+    if (!Number.isInteger(other) || other <= 0 || other === me || !prepare('SELECT 1 AS x FROM users WHERE user_id = ?').get(other)) {
+        return res.status(404).json({ error: 'Conversation not found' });
+    }
+    const last = prepare(`
+        SELECT MAX(message_id) AS id FROM messages
+        WHERE (sender_id = @me AND recipient_id = @other) OR (sender_id = @other AND recipient_id = @me)
+    `).get({ me, other }).id;
+    if (!last) return res.json({ cleared: 0 });
+    transaction(() => {
+        prepare(`INSERT INTO conversation_cleared (user_id, other_id, before_id) VALUES (?, ?, ?)
+            ON CONFLICT(user_id, other_id) DO UPDATE SET before_id = excluded.before_id`).run(me, other, last);
+        prepare("UPDATE messages SET read_at = datetime('now') WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL AND message_id <= ?")
+            .run(me, other, last);
+    });
+    notifyUser(me, 'changed', other);
+    notifyUser(other, 'read', me);
+    res.json({ cleared: last });
 }));
 
 const sizeOf = value => {
@@ -224,18 +327,91 @@ router.post('/with/:userId/file', handle(async (req, res) => {
         removeStoredFile(storedName);
         throw err;
     }
-    const message = prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE message_id = ?`).get(insert.lastInsertRowid);
+    const message = prepare(`SELECT ${MESSAGE_COLUMNS} FROM messages m WHERE m.message_id = ?`).get(insert.lastInsertRowid);
+    notifyPair(req.user.userId, contact.user_id, 'message');
     res.status(201).json({ message: toClient(message, req.user.userId) });
 }));
 
-router.delete('/:id', handle(async (req, res) => {
+// Unsend for everyone: the text and file are deleted; both people see "... unsent a message".
+function unsend(req, res) {
+    const me = req.user.userId;
     const id = Number(req.params.id);
-    const message = Number.isInteger(id) ? prepare('SELECT sender_id, attachment_path FROM messages WHERE message_id = ?').get(id) : null;
-    if (!message) return res.status(404).json({ error: 'Message not found' });
-    if (message.sender_id !== req.user.userId) return res.status(403).json({ error: 'You can delete only your own messages' });
-    prepare('DELETE FROM messages WHERE message_id = ?').run(id);
-    if (message.attachment_path) removeStoredFile(message.attachment_path);
-    res.json({ deleted: true });
+    const row = Number.isInteger(id) ? prepare('SELECT message_id, sender_id, recipient_id, unsent_at, attachment_path FROM messages WHERE message_id = ?').get(id) : null;
+    if (!row || (row.sender_id !== me && row.recipient_id !== me)) return res.status(404).json({ error: 'Message not found' });
+    if (row.sender_id !== me) return res.status(403).json({ error: 'You can unsend only your own messages' });
+    if (!row.unsent_at) {
+        prepare(`UPDATE messages SET unsent_at = datetime('now'), body = '', pinned_at = NULL, pinned_by = NULL,
+            attachment_name = NULL, attachment_type = NULL, attachment_size = NULL, attachment_path = NULL WHERE message_id = ?`).run(id);
+        releaseFile(row.attachment_path);
+        notifyPair(me, row.recipient_id, 'changed');
+    }
+    res.json({ unsent: true, deleted: true });
+}
+router.post('/:id/unsend', handle(async (req, res) => unsend(req, res)));
+router.delete('/:id', handle(async (req, res) => unsend(req, res)));
+
+// Remove for you: only this account stops seeing the message.
+router.post('/:id/remove', handle(async (req, res) => {
+    const me = req.user.userId;
+    const row = visibleMessage(req, req.params.id);
+    prepare('INSERT OR IGNORE INTO message_hidden (message_id, user_id) VALUES (?, ?)').run(row.message_id, me);
+    if (row.recipient_id === me && !row.read_at) {
+        prepare("UPDATE messages SET read_at = datetime('now') WHERE message_id = ?").run(row.message_id);
+        notifyUser(row.sender_id, 'read', me);
+    }
+    notifyUser(me, 'changed', otherOf(row, me));
+    res.json({ removed: true });
+}));
+
+// Pins are shared: both people see the pinned message at the top of the conversation.
+router.post('/:id/pin', handle(async (req, res) => {
+    const me = req.user.userId;
+    const row = visibleMessage(req, req.params.id);
+    const other = otherOf(row, me);
+    contactFor(req, other);
+    if (row.unsent_at) fail('An unsent message cannot be pinned');
+    if (!row.pinned_at) {
+        const pins = prepare(`SELECT COUNT(*) AS n FROM messages WHERE pinned_at IS NOT NULL
+            AND ((sender_id = @me AND recipient_id = @other) OR (sender_id = @other AND recipient_id = @me))`).get({ me, other }).n;
+        if (pins >= MAX_PINS_PER_CONVERSATION) fail(`A conversation can have at most ${MAX_PINS_PER_CONVERSATION} pinned messages; unpin one first`);
+        prepare("UPDATE messages SET pinned_at = datetime('now'), pinned_by = ? WHERE message_id = ?").run(me, row.message_id);
+        notifyPair(me, other, 'changed');
+    }
+    res.json({ pinned: true });
+}));
+
+router.delete('/:id/pin', handle(async (req, res) => {
+    const me = req.user.userId;
+    const row = visibleMessage(req, req.params.id);
+    if (row.pinned_at) {
+        prepare('UPDATE messages SET pinned_at = NULL, pinned_by = NULL WHERE message_id = ?').run(row.message_id);
+        notifyPair(me, otherOf(row, me), 'changed');
+    }
+    res.json({ pinned: false });
+}));
+
+// Forward: a copy (marked "Forwarded") to each chosen person; a file is shared, not copied on disk.
+router.post('/:id/forward', handle(async (req, res) => {
+    const me = req.user.userId;
+    const row = visibleMessage(req, req.params.id);
+    if (row.unsent_at) fail('An unsent message cannot be forwarded');
+    const to = Array.isArray(req.body?.to) ? [...new Set(req.body.to.map(Number))] : [];
+    if (!to.length) fail('Choose at least one person');
+    if (to.length > MAX_FORWARD_TO) fail(`Forward to at most ${MAX_FORWARD_TO} people at once`);
+    const contacts = to.map(id => contactFor(req, id));
+    if (row.attachment_path) {
+        const file = storedPath(row.attachment_path);
+        if (!file || !fs.existsSync(file)) fail('This file is no longer on the server, so it cannot be forwarded');
+    }
+    const insert = prepare(`INSERT INTO messages (sender_id, recipient_id, body, forwarded, attachment_name, attachment_type, attachment_size, attachment_path)
+        VALUES (?, ?, ?, 1, ?, ?, ?, ?)`);
+    transaction(() => {
+        for (const contact of contacts) {
+            insert.run(me, contact.user_id, row.body, row.attachment_name, row.attachment_type, row.attachment_size, row.attachment_path);
+        }
+    });
+    for (const contact of contacts) notifyPair(me, contact.user_id, 'message');
+    res.status(201).json({ forwarded: contacts.length });
 }));
 
 export default router;

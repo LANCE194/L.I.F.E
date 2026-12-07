@@ -1601,6 +1601,115 @@ test('messages: files of any size can be attached, downloaded only by the two pe
     assert.equal(fs.readdirSync(dir).length, 2, 'files still in use are kept');
 });
 
+test('messages: live events, unsend, remove for you, pin, forward and delete conversation', async () => {
+    const a = await traineeWithAccount('Action Trainee A', 'Action Class');
+    const b = await traineeWithAccount('Action Trainee B', 'Action Class');
+    const trainerMe = (await api('GET', '/api/auth/me', { token: trainerToken })).json;
+    const trainerId = trainerMe.user?.user_id ?? trainerMe.user?.id ?? trainerMe.user_id ?? trainerMe.id;
+    const contacts = (await api('GET', '/api/messages/contacts', { token: trainerToken })).json.contacts;
+    const toA = contacts.find(c => c.name === 'Action Trainee A').user_id;
+    const toB = contacts.find(c => c.name === 'Action Trainee B').user_id;
+    const adminMe = (await api('GET', '/api/auth/me', { token: adminToken })).json;
+    const adminId = adminMe.user?.user_id ?? adminMe.user?.id ?? adminMe.user_id ?? adminMe.id;
+    const send = (to, token, body) => api('POST', `/api/messages/with/${to}`, { token, body: { body } });
+    const thread = async (token, other) => (await api('GET', `/api/messages/with/${other}`, { token })).json;
+
+    // Live events: trainee A's open stream hears the trainer's message at once.
+    const controller = new AbortController();
+    const stream = await fetch(`${baseUrl}/api/messages/stream`, { headers: { Authorization: `Bearer ${a.token}` }, signal: controller.signal });
+    assert.equal(stream.status, 200);
+    assert.match(stream.headers.get('content-type'), /text\/event-stream/);
+    const reader = stream.body.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    const waitFor = async (pattern, ms = 2000) => {
+        const until = Date.now() + ms;
+        while (!pattern.test(received)) {
+            const left = until - Date.now();
+            if (left <= 0) return false;
+            const chunk = await Promise.race([reader.read(), new Promise(resolve => setTimeout(() => resolve(null), left))]);
+            if (!chunk || chunk.done) return pattern.test(received);
+            received += decoder.decode(chunk.value);
+        }
+        return true;
+    };
+    assert.ok(await waitFor(/"type":"hello"/));
+    const started = Date.now();
+    const first = await send(toA, trainerToken, 'Practise tonight please.');
+    assert.equal(first.status, 201);
+    assert.ok(await waitFor(new RegExp(`"type":"message","with":${trainerId}`)), received);
+    assert.ok(Date.now() - started < 1000, 'delivered in under a second');
+    controller.abort();
+    assert.equal((await fetch(`${baseUrl}/api/messages/stream`)).status, 401);
+
+    // Unsend: only the sender, for both people; the text is gone and it no longer counts as unread.
+    const oops = await send(toA, trainerToken, 'Wrong class, sorry');
+    assert.equal((await api('GET', '/api/messages/unread', { token: a.token })).json.unread, 2);
+    assert.equal((await api('POST', `/api/messages/${oops.json.message.message_id}/unsend`, { token: a.token })).status, 403);
+    assert.equal((await api('POST', `/api/messages/${oops.json.message.message_id}/unsend`, { token: trainerToken })).status, 200);
+    assert.equal((await api('GET', '/api/messages/unread', { token: a.token })).json.unread, 1);
+    let aView = await thread(a.token, trainerId);
+    const unsentForA = aView.messages.find(m => m.message_id === oops.json.message.message_id);
+    assert.equal(unsentForA.unsent, true);
+    assert.equal(unsentForA.body, '');
+    assert.equal((await api('GET', '/api/messages/contacts', { token: a.token })).json.contacts.find(c => c.user_id === trainerId).last_message.unsent, true);
+    assert.equal((await api('POST', `/api/messages/${oops.json.message.message_id}/pin`, { token: trainerToken })).status, 400);
+
+    // Remove for you: A stops seeing a message, the trainer still sees it.
+    const reply = await send(trainerId, a.token, 'Okay po, I will.');
+    assert.equal((await api('POST', `/api/messages/${reply.json.message.message_id}/remove`, { token: a.token })).status, 200);
+    aView = await thread(a.token, trainerId);
+    assert.ok(!aView.messages.some(m => m.message_id === reply.json.message.message_id));
+    assert.ok((await thread(trainerToken, toA)).messages.some(m => m.message_id === reply.json.message.message_id));
+    assert.equal((await api('POST', `/api/messages/${reply.json.message.message_id}/remove`, { token: b.token })).status, 404);
+
+    // Pin: both see it; either can unpin; others cannot touch it.
+    const rule = await send(toA, trainerToken, 'Assessment: Friday 8:00 AM, Room 204.');
+    const ruleId = rule.json.message.message_id;
+    assert.equal((await api('POST', `/api/messages/${ruleId}/pin`, { token: a.token })).status, 200);
+    const trainerView = await thread(trainerToken, toA);
+    assert.deepEqual(trainerView.pinned.map(m => m.message_id), [ruleId]);
+    assert.equal(trainerView.messages.find(m => m.message_id === ruleId).pinned.by_me, false);
+    assert.equal((await api('POST', `/api/messages/${ruleId}/pin`, { token: b.token })).status, 404);
+    assert.equal((await api('DELETE', `/api/messages/${ruleId}/pin`, { token: trainerToken })).status, 200);
+    assert.equal((await thread(a.token, trainerId)).pinned.length, 0);
+
+    // Forward: the trainer forwards the notice (and a file) to trainee B and the admin; trainee A
+    // cannot forward to trainee B (not allowed to message trainees).
+    const fwd = await api('POST', `/api/messages/${ruleId}/forward`, { token: trainerToken, body: { to: [toB, adminId] } });
+    assert.equal(fwd.status, 201, fwd.text);
+    assert.equal(fwd.json.forwarded, 2);
+    const bView = await thread(b.token, trainerId);
+    const copy = bView.messages.find(m => m.body === 'Assessment: Friday 8:00 AM, Room 204.');
+    assert.ok(copy && copy.forwarded && !copy.from_me);
+    assert.equal((await api('POST', `/api/messages/${ruleId}/forward`, { token: a.token, body: { to: [toB] } })).status, 403);
+    assert.equal((await api('POST', `/api/messages/${ruleId}/forward`, { token: trainerToken, body: { to: [] } })).status, 400);
+    const file = await api('POST', `/api/messages/with/${toA}/file?name=drill.txt&type=text%2Fplain`, {
+        token: trainerToken, headers: { 'Content-Type': 'application/octet-stream' }, rawBody: Buffer.from('30:2'),
+    });
+    assert.equal(file.status, 201);
+    assert.equal((await api('POST', `/api/messages/${file.json.message.message_id}/forward`, { token: trainerToken, body: { to: [toB] } })).status, 201);
+    const fileCopy = (await thread(b.token, trainerId)).messages.find(m => m.attachment?.name === 'drill.txt');
+    assert.equal(await (await fetch(`${baseUrl}${fileCopy.attachment.url}`)).text(), '30:2');
+    // Unsending the original keeps the forwarded copy's file.
+    assert.equal((await api('POST', `/api/messages/${file.json.message.message_id}/unsend`, { token: trainerToken })).status, 200);
+    const again = (await thread(b.token, trainerId)).messages.find(m => m.attachment?.name === 'drill.txt');
+    assert.equal(again.attachment.available, true);
+    assert.equal(await (await fetch(`${baseUrl}${again.attachment.url}`)).text(), '30:2');
+
+    // Delete conversation for yourself: A's view is empty, the trainer keeps everything; a new
+    // message after that shows for A again.
+    const before = (await thread(trainerToken, toA)).messages.length;
+    assert.equal((await api('DELETE', `/api/messages/with/${trainerId}`, { token: a.token })).status, 200);
+    assert.equal((await thread(a.token, trainerId)).messages.length, 0);
+    assert.equal((await api('GET', '/api/messages/unread', { token: a.token })).json.unread, 0);
+    assert.equal((await thread(trainerToken, toA)).messages.length, before);
+    assert.equal((await api('GET', '/api/messages/contacts', { token: a.token })).json.contacts.find(c => c.user_id === trainerId).last_message, null);
+    await send(toA, trainerToken, 'See you Friday!');
+    const fresh = (await thread(a.token, trainerId)).messages;
+    assert.deepEqual(fresh.map(m => m.body), ['See you Friday!']);
+});
+
 test('sections: each trainer sees and messages only his own section; admin sees everyone', async () => {
     const newTrainer = async name => {
         const created = await api('POST', '/api/users', { token: adminToken, body: { username: name, password: 'Temp-pass-1', role: 'trainer' } });

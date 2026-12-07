@@ -25,6 +25,7 @@ import {
   TrophyIcon,
   UsersIcon,
 } from './icons';
+import { isMessageStreamConnected, subscribeToMessages } from '../utils/messageStream';
 import './Sidebar.css';
 
 interface NavItem {
@@ -77,7 +78,7 @@ interface SidebarProps {
 /** Fired by the Messages page after it reads or sends, so the badge updates at once. */
 export const MESSAGES_CHANGED_EVENT = 'life:messages-changed';
 
-/** Unread message count for the menu badge, checked every 20 seconds while signed in. */
+/** Unread message count for the menu badge: updated at once by live events, and checked every minute as a fallback. */
 function useUnreadMessages(enabled: boolean): number {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -88,12 +89,16 @@ function useUnreadMessages(enabled: boolean): number {
       api.getUnreadMessages().then(data => { if (!cancelled) setUnread(data.unread); }).catch(() => { /* offline: keep the last count */ });
     };
     check();
-    const timer = window.setInterval(check, 20000);
+    const timer = window.setInterval(() => { if (!isMessageStreamConnected()) check(); }, 20000);
+    const fallback = window.setInterval(check, 60000);
+    const unsubscribe = subscribeToMessages(check);
     window.addEventListener(MESSAGES_CHANGED_EVENT, check);
     document.addEventListener('visibilitychange', check);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearInterval(fallback);
+      unsubscribe();
       window.removeEventListener(MESSAGES_CHANGED_EVENT, check);
       document.removeEventListener('visibilitychange', check);
     };

@@ -511,7 +511,7 @@ class ApiClient {
     return this.request('/messages/unread');
   }
 
-  async getConversation(userId: number): Promise<{ contact: ChatContact; messages: ChatMessage[] }> {
+  async getConversation(userId: number): Promise<{ contact: ChatContact; messages: ChatMessage[]; pinned: ChatMessage[] }> {
     return this.request(`/messages/with/${userId}`);
   }
 
@@ -551,8 +551,27 @@ class ApiClient {
     return { done, cancel: () => xhr.abort() };
   }
 
-  async deleteMessage(messageId: number): Promise<{ deleted: boolean }> {
-    return this.request(`/messages/${messageId}`, { method: 'DELETE' });
+  /** Unsend your own message for everyone. */
+  async unsendMessage(messageId: number): Promise<{ unsent: boolean }> {
+    return this.request(`/messages/${messageId}/unsend`, { method: 'POST' });
+  }
+
+  /** Remove a message for yourself only. */
+  async removeMessage(messageId: number): Promise<{ removed: boolean }> {
+    return this.request(`/messages/${messageId}/remove`, { method: 'POST' });
+  }
+
+  async pinMessage(messageId: number, pinned: boolean): Promise<{ pinned: boolean }> {
+    return this.request(`/messages/${messageId}/pin`, { method: pinned ? 'POST' : 'DELETE' });
+  }
+
+  async forwardMessage(messageId: number, to: number[]): Promise<{ forwarded: number }> {
+    return this.request(`/messages/${messageId}/forward`, { method: 'POST', body: JSON.stringify({ to }) });
+  }
+
+  /** Delete a whole conversation for yourself (the other person keeps it). */
+  async deleteConversation(userId: number): Promise<{ cleared: number }> {
+    return this.request(`/messages/with/${userId}`, { method: 'DELETE' });
   }
 
   async getQuizResults(organization = ''): Promise<QuizResults> {

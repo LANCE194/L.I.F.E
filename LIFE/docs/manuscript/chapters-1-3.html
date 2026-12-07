@@ -214,7 +214,7 @@
   <li>The camera evaluates adult CPR technique only. Choosing a child or infant victim changes just the compression-to-breath ratio and the cycle count used for practice. Child and infant compression technique, including the two-finger or two-thumb method for infants, is not evaluated.</li>
   <li>Accuracy can change with lighting, camera angle, clothing and anything blocking the camera's view. Testing is carried out indoors under controlled conditions.</li>
   <li>Participants come only from the selected school or organization in Iligan City, so the results may not apply to every population.</li>
-  <li>Messages are conversations between two accounts, in text or with attached photos and files. There are no group chats or voice or video calls, and new messages are fetched every few seconds rather than pushed instantly. Attached files have no size limit of their own; they are limited only by the free space on the computer that runs the server, which always keeps a safety reserve free. On the free online copy, attached files are kept only until the server restarts. On the offline installation, only accounts that sign in on the training laptop (or on its local network, if the administrator enables it) can exchange messages; people on separate devices can do so only on the online copy.</li>
+  <li>Messages are conversations between two accounts, in text or with attached photos and files. There are no group chats or voice or video calls. New messages are pushed to the open page at once over a live connection; on a network that blocks such connections, the page checks for them every 3 seconds instead. Attached files have no size limit of their own; they are limited only by the free space on the computer that runs the server, which always keeps a safety reserve free. On the free online copy, attached files are kept only until the server restarts. On the offline installation, only accounts that sign in on the training laptop (or on its local network, if the administrator enables it) can exchange messages; people on separate devices can do so only on the online copy.</li>
   <li>The study's knowledge test and questionnaire use the 18 default quiz questions and the 24 default statements. Questions or statements that users edit or add have not been validated by experts, so any change made during the data gathering period is recorded and reported with the results.</li>
   <li>The limit of 30 trainees per trainer is a rule of the training program, applied by the system when trainees are assigned; it is not a technical limit of the software.</li>
   <li>The study evaluates the offline installation on the training laptop. An online copy of the dashboard can also be hosted for demonstrations. When that copy is set up to keep its data, trainee records are stored in a cloud database service (Turso) instead of on the training computer. The online copy is not used to collect the study's data.</li>
@@ -497,7 +497,7 @@
 <path class="b" d="M414,322 v46 a68,9 0 0,0 136,0 v-46"/>
 <ellipse class="b" cx="482" cy="322" rx="68" ry="9"/>
 <text x="482" y="345" class="c t">SQLite: life.db (WAL)</text>
-<text x="482" y="359" class="c xs">15 tables; each session saved</text>
+<text x="482" y="359" class="c xs">17 tables; each session saved</text>
 <text x="482" y="371" class="c xs">in one transaction</text>
 <text x="482" y="397" class="c xs i">Listens on 127.0.0.1 only</text>
 <circle class="skin" cx="50" cy="452" r="6.0"/><path class="b" d="M39.0,477.0 q0,-15 11.0,-15 q11.0,0 11.0,15 z"/>
@@ -521,7 +521,7 @@
 <p><strong>2. Feedback layer (React dashboard).</strong> The Live Session page shows the camera view with a skeleton drawn over the evaluated arm (green when it is locked, red when it is bent), the elbow angle, the current BPM, and the trainee's fingers (gold when the hands are stacked). It also shows a large coaching cue in color, the readiness checks, an optional Web Audio metronome and optional spoken cues, the session timer and the step-by-step CPR panel. When the session ends, a summary appears with a timeline of the compressions and the procedure checklist.</p>
 <p><strong>3. Data and dashboard layer (Node.js, Express, SQLite).</strong> Each finished session is saved in the browser first (IndexedDB) and then sent to the local REST API, which checks it and writes it to an SQLite database in a single transaction (better-sqlite3, write-ahead logging). Any session that could not be sent is uploaded automatically once the server is available again. The dashboard shows statistics, a live monitor that refreshes every 2.5 seconds, the leaderboard, session history, trainee progress, exports and settings.</p>
 <p>Around the sessions, the dashboard provides the functions a training program needs (Table 4 lists the tables behind them). The Analytics page compares self-practice with actual sessions over a chosen period. It covers accuracy, pass rate, rate on target, compression fraction, fatigue, coached versus test-mode results and the trainer's observations, for all trainees or one organization. Every figure on it is computed by the server from the sessions stored in the database. The page uses no sample or generated data, and it shows an empty state when there are no sessions in the chosen period. The CPR Quiz, the competency record, practice assignments and the class report are described in Section 3.6.6. Administrators can also import a class list from a spreadsheet, post announcements to trainees or staff, review an activity log of sign-ins and changes, and see the results of the evaluation questionnaire answered in the app (Section 3.9).</p>
-<p>Three functions organize the people who use the system. <strong>Sections.</strong> The administrator creates sections (for example, one per class), assigns one trainer to each, and moves trainees into them. From the first section on, every page, report and export a trainer opens is limited to the trainees in their own sections, including the live monitor, the leaderboard, quiz results, the competency records and practice assignments; a trainee's own leaderboard ranks only the trainees in the same section. A trainer may have at most 30 active trainees across their sections. The administrator can change this number, and any move, new trainee or reactivation that would go over it is refused with a message saying how many places are left. <strong>Editable question banks.</strong> Trainers and administrators can change the CPR Quiz questions and the evaluation statements in the app (Sections 3.6.6 and 3.9). <strong>Messages.</strong> A Messages page lets two accounts exchange private text messages and attach photos and other files of any size. Files are sent straight to the computer's disk with a progress bar, so even a file of several gigabytes uses little memory; photos are shown in the conversation, other files are downloaded, and only the two people in the conversation can open them. The open conversation is refreshed every 4 seconds, the menu shows the number of unread messages, and each message is marked as sent or seen. Messages are stored in the same database, attached files in a folder next to it, and neither leaves the training computer.</p>
+<p>Three functions organize the people who use the system. <strong>Sections.</strong> The administrator creates sections (for example, one per class), assigns one trainer to each, and moves trainees into them. From the first section on, every page, report and export a trainer opens is limited to the trainees in their own sections, including the live monitor, the leaderboard, quiz results, the competency records and practice assignments; a trainee's own leaderboard ranks only the trainees in the same section. A trainer may have at most 30 active trainees across their sections. The administrator can change this number, and any move, new trainee or reactivation that would go over it is refused with a message saying how many places are left. <strong>Editable question banks.</strong> Trainers and administrators can change the CPR Quiz questions and the evaluation statements in the app (Sections 3.6.6 and 3.9). <strong>Messages.</strong> A Messages page lets two accounts exchange private text messages and attach photos and other files of any size. Files are sent straight to the computer's disk with a progress bar, so even a file of several gigabytes uses little memory; photos are shown in the conversation, other files are downloaded, and only the two people in the conversation can open them. New messages, read receipts and changes reach the other person's screen at once through a live connection (Server-Sent Events), in under a tenth of a second on the training network; if that connection is blocked, the page checks every 3 seconds instead. The menu shows the number of unread messages, and each message is marked as sent or seen. A sender can unsend a message for everyone, either person can remove a message for themselves only, pin it at the top of the conversation for both, or forward a copy to other people they may message, and a whole conversation can be deleted for oneself while the other person keeps it. Messages are stored in the same database, attached files in a folder next to it, and neither leaves the training computer.</p>
 <p>Figure 4 shows how a finished session is saved. The session stays in the browser until the server confirms that it has been written to the database, so stopping the server or an expired sign-in does not lose any data, and sending the same session twice never creates a duplicate.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 318" role="img" aria-label="Saving a session">
@@ -1423,7 +1423,7 @@
 <p>It can be downloaded as a PDF, which adds a table of what each trainee still needs, or as CSV.</p>
 
 <h2>3.7 Database Design</h2>
-<p>The SQLite database (file <em>database/life.db</em>) uses write-ahead logging, so a crash or a power interruption cannot corrupt it. It is also backed up automatically once a day, and the last 14 copies are kept. When the system is updated, a migration step adds new columns and tables to an existing database without losing data (the current schema is version 9). It also fills in values for sessions recorded earlier, such as the fatigue measures. Table 4 lists the tables.</p>
+<p>The SQLite database (file <em>database/life.db</em>) uses write-ahead logging, so a crash or a power interruption cannot corrupt it. It is also backed up automatically once a day, and the last 14 copies are kept. When the system is updated, a migration step adds new columns and tables to an existing database without losing data (the current schema is version 10). It also fills in values for sessions recorded earlier, such as the fatigue measures. Table 4 lists the tables.</p>
 <table>
   <caption>Table 4. Database tables</caption>
   <tr><th style="width:22%">Table</th><th>Main fields</th></tr>
@@ -1439,13 +1439,15 @@
   <tr><td>announcements</td><td>announcement_id, title, body, audience (all, trainees or staff), pinned, expires_at, created_by, created_at</td></tr>
   <tr><td>audit_log</td><td>log_id, created_at, user_id, username, action, target, details: the activity log (the latest 20,000 entries are kept)</td></tr>
   <tr><td>sections</td><td>section_id, name (unique), description, trainer_id (the trainer account handling the section), created_at</td></tr>
-  <tr><td>messages</td><td>message_id, sender_id, recipient_id (both user accounts), body (up to 2,000 characters), created_at, read_at, attachment_name, attachment_type, attachment_size, attachment_path (an attached file, kept in the database/attachments folder under a random name)</td></tr>
+  <tr><td>messages</td><td>message_id, sender_id, recipient_id (both user accounts), body (up to 2,000 characters), created_at, read_at, attachment_name, attachment_type, attachment_size, attachment_path (an attached file, kept in the database/attachments folder under a random name), unsent_at, pinned_at, pinned_by, forwarded</td></tr>
+  <tr><td>message_hidden</td><td>message_id, user_id: a message one account removed for itself only</td></tr>
+  <tr><td>conversation_cleared</td><td>user_id, other_id, before_id: a conversation one account deleted for itself (it then sees only later messages)</td></tr>
   <tr><td>quiz_questions</td><td>question_id (Q1, Q2 and so on), topic, text, choices, answer (the correct choice), explanation, position, is_active, updated_by, updated_at</td></tr>
   <tr><td>survey_items</td><td>code (for example FS1 or US5), section (one of the six quality characteristics), text, position, is_active, updated_by, updated_at</td></tr>
 </table>
-<p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete. A trainee belongs to at most one section and each section has at most one trainer; deleting a section keeps its trainees, who are simply left without a section. Each message has a sender and a recipient account and is deleted with either of them; an attached file is deleted with its message. The question and statement tables are not linked by foreign keys: quiz attempts and survey responses store answers by question code, so removing or editing an item never changes a stored record.</p>
+<p>Figure 14 shows how the tables are related. Each trainee can have many sessions, each session has one row per compression, and a trainee has at most one sign-in account. Deleting a trainee also deletes that trainee's sessions, compression rows and account. The newer tables follow the same rules. Quiz attempts belong to a sign-in account and, for trainees, to the trainee profile. Practice assignments belong to a trainee, and survey responses to an account; each is deleted with its owner. The activity log keeps its entries after an account is deleted, so the history of changes stays complete. A trainee belongs to at most one section and each section has at most one trainer; deleting a section keeps its trainees, who are simply left without a section. Each message has a sender and a recipient account and is deleted with either of them; an attached file is deleted when no message uses it any more. Removing a message or deleting a conversation for oneself is recorded per account and never changes what the other person sees. The question and statement tables are not linked by foreign keys: quiz attempts and survey responses store answers by question code, so removing or editing an item never changes a stored record.</p>
 <figure class="fig">
-<svg class="dg" viewBox="0 0 600 723" role="img" aria-label="Entity relationship diagram">
+<svg class="dg" viewBox="0 0 600 825" role="img" aria-label="Entity relationship diagram">
 <rect class="b" x="4" y="6" width="124" height="99"/>
 <rect class="eh" x="4" y="6" width="124" height="18"/>
 <text x="66" y="19" class="c w">survey_responses</text>
@@ -1548,7 +1550,7 @@
 <text x="478" y="248.5" class="fld">bpm</text>
 <text x="478" y="261" class="fld">elbow_angle</text>
 <text x="478" y="273.5" class="fld">elbow_locked</text>
-<rect class="b" x="4" y="383.5" width="124" height="124"/>
+<rect class="b" x="4" y="383.5" width="124" height="149"/>
 <rect class="eh" x="4" y="383.5" width="124" height="18"/>
 <text x="66" y="396.5" class="c w">messages</text>
 <text x="124" y="396" class="xs w" text-anchor="end" font-style="italic">new</text>
@@ -1563,6 +1565,8 @@
 <text x="10" y="475" class="fld">attachment_name</text>
 <text x="10" y="487.5" class="fld">attachment_type, _size</text>
 <text x="10" y="500" class="fld">attachment_path (file)</text>
+<text x="10" y="512.5" class="fld">unsent_at, forwarded</text>
+<text x="10" y="525" class="fld">pinned_at, pinned_by</text>
 <rect class="b" x="160" y="383.5" width="124" height="111.5"/>
 <rect class="eh" x="160" y="383.5" width="124" height="18"/>
 <text x="222" y="396.5" class="c w">quiz_attempts</text>
@@ -1695,49 +1699,79 @@
 <text x="480" y="524.5" class="xs">messages and editing</text>
 <text x="480" y="540.5" class="xs i">Deleting an owner also</text>
 <text x="480" y="551.5" class="xs i">deletes its linked rows.</text>
-<text x="4" y="583.5" class="xs i">Not linked by foreign keys: quiz and survey answers store question codes (Q1, FS1 ...), so editing a question never changes a stored record.</text>
-<rect class="nt" x="4" y="593.5" width="124" height="124"/>
-<rect class="eh" x="4" y="593.5" width="124" height="18"/>
-<text x="66" y="606.5" class="c w">quiz_questions</text>
-<text x="124" y="606" class="xs w" text-anchor="end" font-style="italic">new</text>
-<text x="10" y="622.5" class="fld">question_id</text>
-<text x="122" y="622.5" class="e k">PK</text>
-<text x="10" y="635" class="fld">topic</text>
-<text x="10" y="647.5" class="fld">text</text>
-<text x="10" y="660" class="fld">choices (JSON)</text>
-<text x="10" y="672.5" class="fld">answer</text>
-<text x="10" y="685" class="fld">explanation</text>
-<text x="10" y="697.5" class="fld">position, is_active</text>
-<text x="10" y="710" class="fld">updated_by, updated_at</text>
-<rect class="nt" x="160" y="593.5" width="124" height="86.5"/>
-<rect class="eh" x="160" y="593.5" width="124" height="18"/>
-<text x="222" y="606.5" class="c w">survey_items</text>
-<text x="280" y="606" class="xs w" text-anchor="end" font-style="italic">new</text>
-<text x="166" y="622.5" class="fld">code</text>
-<text x="278" y="622.5" class="e k">PK</text>
-<text x="166" y="635" class="fld">section (FS to PO)</text>
-<text x="166" y="647.5" class="fld">text</text>
-<text x="166" y="660" class="fld">position, is_active</text>
-<text x="166" y="672.5" class="fld">updated_by, updated_at</text>
-<rect class="nt" x="316" y="593.5" width="124" height="49"/>
-<rect class="eh" x="316" y="593.5" width="124" height="18"/>
-<text x="378" y="606.5" class="c w">settings</text>
-<text x="322" y="622.5" class="fld">key</text>
-<text x="434" y="622.5" class="e k">PK</text>
-<text x="322" y="635" class="fld">value</text>
-<rect class="nt" x="472" y="593.5" width="124" height="111.5"/>
-<rect class="eh" x="472" y="593.5" width="124" height="18"/>
-<text x="534" y="606.5" class="c w">audit_log</text>
-<text x="478" y="622.5" class="fld">log_id</text>
-<text x="590" y="622.5" class="e k">PK</text>
-<text x="478" y="635" class="fld">created_at</text>
-<text x="478" y="647.5" class="fld">user_id (no FK)</text>
-<text x="478" y="660" class="fld">username</text>
-<text x="478" y="672.5" class="fld">action</text>
-<text x="478" y="685" class="fld">target</text>
-<text x="478" y="697.5" class="fld">details</text>
+<rect class="b" x="4" y="589.5" width="124" height="49"/>
+<rect class="eh" x="4" y="589.5" width="124" height="18"/>
+<text x="66" y="602.5" class="c w">message_hidden</text>
+<text x="124" y="602" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="10" y="618.5" class="fld">message_id</text>
+<text x="122" y="618.5" class="e k">FK</text>
+<text x="10" y="631" class="fld">user_id</text>
+<text x="122" y="631" class="e k">FK</text>
+<rect class="b" x="160" y="589.5" width="124" height="61.5"/>
+<rect class="eh" x="160" y="589.5" width="124" height="18"/>
+<text x="222" y="602.5" class="c w">conversation_cleared</text>
+<text x="280" y="602" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="166" y="618.5" class="fld">user_id</text>
+<text x="278" y="618.5" class="e k">FK</text>
+<text x="166" y="631" class="fld">other_id</text>
+<text x="278" y="631" class="e k">FK</text>
+<text x="166" y="643.5" class="fld">before_id</text>
+<path class="ln" d="M66.0,532.5 L66.0,589.5"/>
+<path class="ln" d="M71.0,537.5 L61.0,537.5"/>
+<path class="ln" d="M71.0,541.5 L61.0,541.5"/>
+<path class="ln" d="M66.0,579.5 L60.0,589.5"/>
+<path class="ln" d="M66.0,579.5 L72.0,589.5"/>
+<path class="ln" d="M66.0,579.5 L66.0,589.5"/>
+<circle cx="66.0" cy="574.5" r="3.2" fill="#fff" stroke="#0a2e56" stroke-width="1.1"/>
+<text x="166" y="662" class="xs i">user_id, other_id: users</text>
+<text x="322" y="605.5" class="xs i">message_hidden: messages an account</text>
+<text x="322" y="617.5" class="xs i">removed for itself only.</text>
+<text x="322" y="633.5" class="xs i">conversation_cleared: a conversation an</text>
+<text x="322" y="645.5" class="xs i">account deleted for itself (it sees only</text>
+<text x="322" y="657.5" class="xs i">messages after before_id).</text>
+<text x="4" y="685" class="xs i">Not linked by foreign keys: quiz and survey answers store question codes (Q1, FS1 ...), so editing a question never changes a stored record.</text>
+<rect class="nt" x="4" y="695.0" width="124" height="124"/>
+<rect class="eh" x="4" y="695.0" width="124" height="18"/>
+<text x="66" y="708" class="c w">quiz_questions</text>
+<text x="124" y="707.5" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="10" y="724" class="fld">question_id</text>
+<text x="122" y="724" class="e k">PK</text>
+<text x="10" y="736.5" class="fld">topic</text>
+<text x="10" y="749" class="fld">text</text>
+<text x="10" y="761.5" class="fld">choices (JSON)</text>
+<text x="10" y="774" class="fld">answer</text>
+<text x="10" y="786.5" class="fld">explanation</text>
+<text x="10" y="799" class="fld">position, is_active</text>
+<text x="10" y="811.5" class="fld">updated_by, updated_at</text>
+<rect class="nt" x="160" y="695.0" width="124" height="86.5"/>
+<rect class="eh" x="160" y="695.0" width="124" height="18"/>
+<text x="222" y="708" class="c w">survey_items</text>
+<text x="280" y="707.5" class="xs w" text-anchor="end" font-style="italic">new</text>
+<text x="166" y="724" class="fld">code</text>
+<text x="278" y="724" class="e k">PK</text>
+<text x="166" y="736.5" class="fld">section (FS to PO)</text>
+<text x="166" y="749" class="fld">text</text>
+<text x="166" y="761.5" class="fld">position, is_active</text>
+<text x="166" y="774" class="fld">updated_by, updated_at</text>
+<rect class="nt" x="316" y="695.0" width="124" height="49"/>
+<rect class="eh" x="316" y="695.0" width="124" height="18"/>
+<text x="378" y="708" class="c w">settings</text>
+<text x="322" y="724" class="fld">key</text>
+<text x="434" y="724" class="e k">PK</text>
+<text x="322" y="736.5" class="fld">value</text>
+<rect class="nt" x="472" y="695.0" width="124" height="111.5"/>
+<rect class="eh" x="472" y="695.0" width="124" height="18"/>
+<text x="534" y="708" class="c w">audit_log</text>
+<text x="478" y="724" class="fld">log_id</text>
+<text x="590" y="724" class="e k">PK</text>
+<text x="478" y="736.5" class="fld">created_at</text>
+<text x="478" y="749" class="fld">user_id (no FK)</text>
+<text x="478" y="761.5" class="fld">username</text>
+<text x="478" y="774" class="fld">action</text>
+<text x="478" y="786.5" class="fld">target</text>
+<text x="478" y="799" class="fld">details</text>
 </svg>
-<figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 15 tables)</figcaption>
+<figcaption>Figure 14. Entity relationship diagram of the L.I.F.E. database (all 17 tables)</figcaption>
 </figure>
 
 <h2>3.8 Data Gathering Procedure and Participants</h2>
@@ -1855,8 +1889,8 @@
   <caption>Table 6. Testing plan</caption>
   <tr><th style="width:24%">Test</th><th>Description</th></tr>
   <tr><td>Unit testing</td><td>Automated calibration tests of the detection defaults on a physical camera model (distances, depths, rates, frame rates, jitter, elbow angles), automated tests of the compression-to-breath ratio rules and cycle timing (5 cycles of 30:2 in about 2 minutes), the step order and procedure adherence evaluation, the stacked-hands check, the angle function, elbow smoothing and visibility gaps, cadence detection on synthetic signals at 90, 110 and 130 BPM (with noise, pauses, rate changes and 15 to 60 FPS), scoring rules, arm locking, coaching cues and settings validation, compression fraction, fatigue detection, the quiz question bank and its scoring, the analytics summaries, coaching tips and badges, and the English and Filipino cue wording</td></tr>
-  <tr><td>Integration and API testing</td><td>Automated tests against a temporary database: sign-in (including case-insensitive usernames) and lockout, role permissions for administrators, trainers and trainees, trainee account creation and password reset, self-practice limited to the trainee's own profile and flagged by the server, counted in rankings and dashboard statistics by default and left out when they are narrowed to supervised sessions, session saving and duplicate prevention, settings validation, date filters, export escaping, automatic backups, and the database upgrade from the earlier schemas; trainer observations, the fatigue measures computed by the server, the quiz (answers hidden until submitted, scoring, item analysis and CSV export), competency and refresher status, practice assignments, the class report, analytics, bulk import, announcements, the activity log, the in-app survey, and both data exports; editing, removing and restoring quiz questions and survey statements; sections (each trainer limited to their own sections, the administrator seeing everyone, and the limit of trainees per trainer); and messages (allowed and refused pairs of roles, unread counts and read receipts, and attached files: photos shown, other files only downloaded, links that work only for the two people, a 64 MB file streamed intact, cancelled uploads leaving nothing behind, and refusal when the disk is nearly full)</td></tr>
-  <tr><td>End-to-end testing</td><td>Browser tests of sign-in, every page, camera start-up and loading of both models under the security policy, the step-by-step panel, adding a trainee with a sign-in account, the trainee's first sign-in, progress page and self-practice, taking the quiz and viewing its results, the competency panel and trainee list, assigning practice from a coaching tip, the fatigue analysis in Session History, the class report, the Analytics page with real records only, creating sections and moving trainees into them, each trainer&#8217;s view of their own section, a message sent in one browser window arriving in another without reloading, attaching a photo, a document and a 2.5 GB file (checked byte for byte after upload) and cancelling an upload, and the phone-width layout</td></tr>
+  <tr><td>Integration and API testing</td><td>Automated tests against a temporary database: sign-in (including case-insensitive usernames) and lockout, role permissions for administrators, trainers and trainees, trainee account creation and password reset, self-practice limited to the trainee's own profile and flagged by the server, counted in rankings and dashboard statistics by default and left out when they are narrowed to supervised sessions, session saving and duplicate prevention, settings validation, date filters, export escaping, automatic backups, and the database upgrade from the earlier schemas; trainer observations, the fatigue measures computed by the server, the quiz (answers hidden until submitted, scoring, item analysis and CSV export), competency and refresher status, practice assignments, the class report, analytics, bulk import, announcements, the activity log, the in-app survey, and both data exports; editing, removing and restoring quiz questions and survey statements; sections (each trainer limited to their own sections, the administrator seeing everyone, and the limit of trainees per trainer); and messages (allowed and refused pairs of roles, unread counts and read receipts, and attached files: photos shown, other files only downloaded, links that work only for the two people, a 64 MB file streamed intact, cancelled uploads leaving nothing behind, and refusal when the disk is nearly full; live events, unsend, remove for you, pin, forward and delete conversation)</td></tr>
+  <tr><td>End-to-end testing</td><td>Browser tests of sign-in, every page, camera start-up and loading of both models under the security policy, the step-by-step panel, adding a trainee with a sign-in account, the trainee's first sign-in, progress page and self-practice, taking the quiz and viewing its results, the competency panel and trainee list, assigning practice from a coaching tip, the fatigue analysis in Session History, the class report, the Analytics page with real records only, creating sections and moving trainees into them, each trainer&#8217;s view of their own section, a message sent in one browser window arriving in another without reloading, attaching a photo, a document and a 2.5 GB file (checked byte for byte after upload) and cancelling an upload, the time for a message to reach the other window (under 0.1 s), pinning, unsending, removing, forwarding and deleting in two windows at once, and the phone-width layout</td></tr>
   <tr><td>Accuracy testing</td><td>System against the observer and metronome reference for elbow state and BPM (Section 3.8)</td></tr>
   <tr><td>Robustness testing</td><td>Lighting, distance, camera angle, clothing, background and occlusion</td></tr>
   <tr><td>Reliability testing</td><td>Stopping the server mid-session (the session must upload later without loss), expired sign-in, power interruption (the database must open intact)</td></tr>

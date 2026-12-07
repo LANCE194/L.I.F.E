@@ -13,6 +13,7 @@ import { startAutoBackups } from './lib/autoBackup.js';
 import { cloudSyncConfig, createHttpTransport, createSnapshotStore, restoreFromCloud, startCloudSync } from './lib/cloudSync.js';
 import { getJwtSecret } from './lib/secret.js';
 import { removeOrphanFiles } from './lib/attachments.js';
+import { closeAllStreams } from './lib/messageEvents.js';
 
 import authRoutes from './routes/auth.js';
 import traineesRoutes from './routes/trainees.js';
@@ -243,6 +244,7 @@ async function startServer() {
         if (stopping) return;
         stopping = true;
         console.log('\nShutting down...');
+        closeAllStreams(); // open live-message connections would otherwise keep the server from closing
         server.close();
         if (cloudSync) {
             // Save the last changes before the machine goes away (Render allows about 30 s).

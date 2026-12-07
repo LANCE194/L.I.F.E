@@ -34,6 +34,8 @@ const UTC_DATETIME_COLUMNS = new Set([
     'last_session',
     'expires_at',
     'read_at',
+    'unsent_at',
+    'pinned_at',
 ]);
 const SQLITE_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -97,7 +99,13 @@ function runMigrations() {
     addColumnIfMissing('messages', 'attachment_type', 'TEXT');
     addColumnIfMissing('messages', 'attachment_size', 'INTEGER');
     addColumnIfMissing('messages', 'attachment_path', 'TEXT');
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '9')").run();
+    // Schema v10: unsend, pin and forward messages (message_hidden and conversation_cleared are
+    // created by schema.sql).
+    addColumnIfMissing('messages', 'unsent_at', 'TEXT');
+    addColumnIfMissing('messages', 'pinned_at', 'TEXT');
+    addColumnIfMissing('messages', 'pinned_by', 'INTEGER');
+    addColumnIfMissing('messages', 'forwarded', 'INTEGER DEFAULT 0');
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '10')").run();
 }
 
 /** Fill the quiz and survey banks with the default questions the first time (never overwrites edits). */

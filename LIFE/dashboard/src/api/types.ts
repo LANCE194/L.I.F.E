@@ -865,7 +865,7 @@ export interface ChatContact {
   /** The trainee's section, if any. */
   section?: string | null;
   unread: number;
-  last_message: { body: string; attachment?: { name: string; image: boolean } | null; created_at: string; from_me: boolean } | null;
+  last_message: { body: string; unsent?: boolean; attachment?: { name: string; image: boolean } | null; created_at: string; from_me: boolean } | null;
 }
 /** A file attached to a message (photos are shown in the chat; other files are downloaded). */
 export interface ChatAttachment {
@@ -887,6 +887,12 @@ export interface ChatMessage {
   created_at: string;
   read_at: string | null;
   from_me: boolean;
+  /** The sender unsent it for everyone (body and file are gone). */
+  unsent?: boolean;
+  /** A copy forwarded from another conversation. */
+  forwarded?: boolean;
+  /** Pinned in the conversation (both people see it). */
+  pinned?: { at: string; by_me: boolean } | null;
   attachment?: ChatAttachment | null;
 }
 

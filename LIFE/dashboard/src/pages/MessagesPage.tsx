@@ -1,7 +1,10 @@
 /**
  * Messages: private one-to-one chat, with photos and files of any size attached.
  * Administrator <-> trainer <-> trainee (staff can message anyone; trainees message trainers and administrators).
- * The open conversation refreshes every 4 seconds and the contact list every 10 seconds.
+ * New messages, "Seen", unsent and pinned messages arrive at once through the live connection
+ * (utils/messageStream); if it is down, the page checks every 3 seconds instead.
+ * Each message has a menu: Pin, Forward, Remove for you and (your own) Unsend; the header can delete
+ * the whole conversation for you.
  *
  * Uploads are kept by the page (not by the open conversation), so switching to another person does
  * not stop a large file that is still being sent. Files are sent one after another.
@@ -12,10 +15,11 @@ import type { ClipboardEvent, DragEvent, FormEvent, KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, api, type ChatAttachment, type ChatContact, type ChatMessage } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
-import { Banner, EmptyState, PageHeader, Spinner, initials } from '../components/ui';
-import { ChatIcon, ChevronLeftIcon, DownloadIcon, FileIcon, PaperclipIcon, SendIcon, TrashIcon } from '../components/icons';
+import { Banner, EmptyState, Modal, PageHeader, Spinner, initials } from '../components/ui';
+import { ChatIcon, ChevronLeftIcon, DownloadIcon, EyeOffIcon, FileIcon, ForwardIcon, MoreIcon, PaperclipIcon, PinIcon, SendIcon, TrashIcon, UndoIcon } from '../components/icons';
 import { MESSAGES_CHANGED_EVENT } from '../components/Sidebar';
 import { errorMessage, formatBytes, formatDate, formatDateTime } from '../utils/format';
+import { isMessageStreamConnected, subscribeToMessages, type MessageEvent } from '../utils/messageStream';
 import './MessagesPage.css';
 
 const ROLE_LABEL: Record<ChatContact['role'], string> = { admin: 'Administrator', trainer: 'Trainer', trainee: 'Trainee' };
@@ -30,7 +34,13 @@ function timeLabel(value: string): string {
   return formatDate(value);
 }
 
+/** Refresh at most this often while the live connection is open (it pushes every change anyway). */
+const LIVE_SAFETY_REFRESH_MS = 30000;
+/** Refresh this often when the live connection is down. */
+const FALLBACK_REFRESH_MS = 3000;
+
 function previewText(message: NonNullable<ChatContact['last_message']>): string {
+  if (message.unsent) return message.from_me ? 'You unsent a message' : 'Unsent a message';
   const text = message.attachment ? `${message.attachment.image ? 'Photo' : 'File'}: ${message.attachment.name}` : message.body;
   return `${message.from_me ? 'You: ' : ''}${text}`;
 }
@@ -54,13 +64,25 @@ export default function MessagesPage() {
   const [roleFilter, setRoleFilter] = useState<'all' | ChatContact['role']>('all');
   const [error, setError] = useState('');
 
+  const contactsLoadedAt = useRef(0);
   const loadContacts = useCallback(() => {
+    contactsLoadedAt.current = Date.now();
     api.getChatContacts().then(data => setContacts(data.contacts)).catch(err => setError(errorMessage(err, 'Could not load your contacts')));
   }, []);
+  // The last live event, handed to the open conversation so it reloads at once.
+  const [liveEvent, setLiveEvent] = useState<{ event: MessageEvent; n: number } | null>(null);
   useEffect(() => {
     loadContacts();
-    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') loadContacts(); }, 10000);
-    return () => window.clearInterval(timer);
+    const unsubscribe = subscribeToMessages(event => {
+      loadContacts();
+      setLiveEvent(current => ({ event, n: (current?.n ?? 0) + 1 }));
+    });
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const wait = isMessageStreamConnected() ? LIVE_SAFETY_REFRESH_MS : FALLBACK_REFRESH_MS * 3;
+      if (Date.now() - contactsLoadedAt.current >= wait) loadContacts();
+    }, FALLBACK_REFRESH_MS);
+    return () => { unsubscribe(); window.clearInterval(timer); };
   }, [loadContacts]);
 
   // ---- uploads (one at a time, in the order they were added)
@@ -206,6 +228,8 @@ export default function MessagesPage() {
               contact={selected}
               onBack={() => select(null)}
               onChanged={loadContacts}
+              contacts={contacts ?? []}
+              liveEvent={liveEvent}
               uploads={uploads.filter(u => u.contactId === selected.user_id)}
               sentCount={sentCount}
               onFiles={files => addFiles(selected.user_id, files)}
@@ -227,6 +251,8 @@ export default function MessagesPage() {
 
 interface ConversationProps {
   contact: ChatContact;
+  contacts: ChatContact[];
+  liveEvent: { event: MessageEvent; n: number } | null;
   onBack: () => void;
   onChanged: () => void;
   uploads: Upload[];
@@ -236,11 +262,20 @@ interface ConversationProps {
   onRetry: (id: number) => void;
 }
 
-function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles, onCancel, onRetry }: ConversationProps) {
+function Conversation({ contact, contacts, liveEvent, onBack, onChanged, uploads, sentCount, onFiles, onCancel, onRetry }: ConversationProps) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [pinned, setPinned] = useState<ChatMessage[]>([]);
+  const [showPins, setShowPins] = useState(false);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 });
+  const listRef = useRef<HTMLDivElement>(null);
+  const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
+  const [highlight, setHighlight] = useState<number | null>(null);
+  const loadedAt = useRef(0);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -248,9 +283,11 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
   const dragDepth = useRef(0);
 
   const load = useCallback(async () => {
+    loadedAt.current = Date.now();
     try {
       const data = await api.getConversation(contact.user_id);
       setMessages(data.messages);
+      setPinned(data.pinned ?? []);
       if (contact.unread > 0) { notifyChanged(); onChanged(); }
     } catch (err) {
       setError(errorMessage(err, 'Could not load the conversation'));
@@ -259,9 +296,38 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void load(); }, 4000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const wait = isMessageStreamConnected() ? LIVE_SAFETY_REFRESH_MS : FALLBACK_REFRESH_MS;
+      if (Date.now() - loadedAt.current >= wait) void load();
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  // A live event about this conversation (or a catch-up after reconnecting): reload now.
+  const liveN = liveEvent?.n ?? 0;
+  const liveWith = liveEvent?.event.with;
+  useEffect(() => {
+    if (liveN && (liveWith === undefined || liveWith === contact.user_id)) void load();
+  }, [liveN, liveWith, contact.user_id, load]);
+
+  // Close the message menu on any click elsewhere or Escape.
+  useEffect(() => {
+    if (menuFor === null) return undefined;
+    const close = () => setMenuFor(null);
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') close(); };
+    const list = listRef.current;
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    list?.addEventListener('scroll', close, { passive: true });
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      list?.removeEventListener('scroll', close);
+    };
+  }, [menuFor]);
 
   // A file finished sending: show it right away instead of at the next refresh.
   useEffect(() => { if (sentCount > 0) void load(); }, [sentCount, load]);
@@ -324,15 +390,37 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
     onFiles(Array.from(event.dataTransfer.files));
   };
 
-  const remove = async (message: ChatMessage) => {
-    if (!window.confirm(message.attachment ? 'Delete this file for both of you?' : 'Delete this message for both of you?')) return;
+  const act = async (work: () => Promise<unknown>, failure: string) => {
+    setMenuFor(null);
+    setError('');
     try {
-      await api.deleteMessage(message.message_id);
-      setMessages(current => (current ?? []).filter(m => m.message_id !== message.message_id));
+      await work();
+      await load();
+      notifyChanged();
       onChanged();
     } catch (err) {
-      setError(errorMessage(err, 'The message could not be deleted'));
+      setError(errorMessage(err, failure));
     }
+  };
+  const unsend = (message: ChatMessage) => {
+    if (!window.confirm(`Unsend this ${message.attachment ? 'file' : 'message'} for everyone? ${contact.name} will see "unsent a message".`)) return;
+    void act(() => api.unsendMessage(message.message_id), 'The message could not be unsent');
+  };
+  const removeForMe = (message: ChatMessage) => {
+    if (!window.confirm(`Remove this message for you? ${contact.name} will still see it.`)) return;
+    void act(() => api.removeMessage(message.message_id), 'The message could not be removed');
+  };
+  const togglePin = (message: ChatMessage) => void act(() => api.pinMessage(message.message_id, !message.pinned), 'The message could not be pinned');
+  const deleteConversation = () => {
+    if (!window.confirm(`Delete this conversation for you? ${contact.name} will still have it. New messages will show again.`)) return;
+    void act(() => api.deleteConversation(contact.user_id), 'The conversation could not be deleted');
+  };
+  const jumpTo = (id: number) => {
+    const element = document.getElementById(`chat-msg-${id}`);
+    if (!element) { setError('That message is older than the 300 shown here.'); return; }
+    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlight(id);
+    window.setTimeout(() => setHighlight(current => (current === id ? null : current)), 2000);
   };
 
   let lastDay = '';
@@ -346,9 +434,34 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
           <div className="chat-header-name">{contact.name}</div>
           <div className="chat-header-meta">{ROLE_LABEL[contact.role]}{contact.section ? ` · ${contact.section}` : ''}{contact.organization ? ` · ${contact.organization}` : ''} · @{contact.username}</div>
         </div>
+        <button type="button" className="btn btn-ghost btn-icon chat-header-action" onClick={deleteConversation} aria-label="Delete conversation" title="Delete this conversation for you">
+          <TrashIcon size={17} />
+        </button>
       </header>
+      {pinned.length > 0 && (
+        <div className={`chat-pins ${showPins ? 'open' : ''}`}>
+          <button type="button" className="chat-pins-toggle" onClick={() => setShowPins(open => !open)} aria-expanded={showPins}>
+            <PinIcon size={15} />
+            <span className="chat-pins-text"><b>{pinned.length === 1 ? 'Pinned' : `${pinned.length} pinned`}</b> {messageSummary(pinned[0])}</span>
+            <span className="chat-pins-more">{showPins ? 'Hide' : pinned.length > 1 ? 'Show all' : 'Show'}</span>
+          </button>
+          {showPins && (
+            <ul className="chat-pins-list">
+              {pinned.map(message => (
+                <li key={message.message_id}>
+                  <button type="button" className="chat-pin-jump" onClick={() => jumpTo(message.message_id)}>
+                    <span className="chat-pin-who">{message.from_me ? 'You' : contact.name}</span> {messageSummary(message)}
+                  </button>
+                  <button type="button" className="chat-pin-unpin" onClick={() => togglePin(message)}>Unpin</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
-      <div className="chat-messages" aria-live="polite">
+      <Banner kind="success" onDismiss={() => setNotice('')}>{notice}</Banner>
+      <div className="chat-messages" aria-live="polite" ref={listRef}>
         {!messages ? (
           <div className="page-loading"><Spinner /> Loading...</div>
         ) : messages.length === 0 && uploads.length === 0 ? (
@@ -360,18 +473,60 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
           return (
             <div key={message.message_id}>
               {showDay && <div className="chat-day"><span>{formatDate(message.created_at)}</span></div>}
-              <div className={`chat-bubble-row ${message.from_me ? 'mine' : 'theirs'}`}>
-                <div className={`chat-bubble ${message.attachment ? 'has-file' : ''}`} title={formatDateTime(message.created_at)}>
-                  {message.attachment && <Attachment file={message.attachment} />}
-                  {message.body && <p>{message.body}</p>}
-                  <span className="chat-bubble-meta">
-                    {new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                    {message.from_me && <> · {message.read_at ? 'Seen' : 'Sent'}</>}
-                  </span>
-                </div>
-                {message.from_me && (
-                  <button type="button" className="btn btn-ghost btn-icon chat-delete" aria-label={message.attachment ? 'Delete file' : 'Delete message'} onClick={() => void remove(message)}><TrashIcon size={14} /></button>
+              <div id={`chat-msg-${message.message_id}`} className={`chat-bubble-row ${message.from_me ? 'mine' : 'theirs'} ${highlight === message.message_id ? 'highlight' : ''}`}>
+                {message.unsent ? (
+                  <div className="chat-bubble unsent" title={formatDateTime(message.created_at)}>
+                    <p>{message.from_me ? 'You unsent a message' : `${contact.name} unsent a message`}</p>
+                  </div>
+                ) : (
+                  <div className={`chat-bubble ${message.attachment ? 'has-file' : ''}`} title={formatDateTime(message.created_at)}>
+                    {message.forwarded && <span className="chat-forwarded"><ForwardIcon size={12} /> Forwarded</span>}
+                    {message.attachment && <Attachment file={message.attachment} />}
+                    {message.body && <p>{message.body}</p>}
+                    <span className="chat-bubble-meta">
+                      {message.pinned && <><PinIcon size={10} /> Pinned · </>}
+                      {new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                      {message.from_me && <> · {message.read_at ? 'Seen' : 'Sent'}</>}
+                    </span>
+                  </div>
                 )}
+                <div className="chat-menu-wrap">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon chat-more"
+                    aria-label="Message options"
+                    aria-haspopup="menu"
+                    aria-expanded={menuFor === message.message_id}
+                    onClick={event => {
+                      event.stopPropagation();
+                      // Placed on screen next to the button, kept inside the window; opens upwards
+                      // when there is not enough room below inside the conversation.
+                      const list = listRef.current?.getBoundingClientRect();
+                      const button = event.currentTarget.getBoundingClientRect();
+                      const width = 214;
+                      const left = Math.min(Math.max(8, message.from_me ? button.right - width : button.left), window.innerWidth - width - 8);
+                      const up = Boolean(list && list.bottom - button.bottom < 190);
+                      setMenuPos(up ? { left, bottom: window.innerHeight - button.top + 2 } : { left, top: button.bottom + 2 });
+                      setMenuFor(current => (current === message.message_id ? null : message.message_id));
+                    }}
+                  >
+                    <MoreIcon size={16} />
+                  </button>
+                  {menuFor === message.message_id && (
+                    <div className="chat-menu" style={menuPos} role="menu" onClick={event => event.stopPropagation()}>
+                      {!message.unsent && (
+                        <>
+                          <button type="button" role="menuitem" onClick={() => togglePin(message)}><PinIcon size={15} /> {message.pinned ? 'Unpin' : 'Pin'}</button>
+                          <button type="button" role="menuitem" onClick={() => { setMenuFor(null); setForwarding(message); }}><ForwardIcon size={15} /> Forward</button>
+                        </>
+                      )}
+                      <button type="button" role="menuitem" onClick={() => removeForMe(message)}><EyeOffIcon size={15} /> Remove for you</button>
+                      {message.from_me && !message.unsent && (
+                        <button type="button" role="menuitem" className="danger" onClick={() => unsend(message)}><UndoIcon size={15} /> Unsend for everyone</button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );
@@ -412,7 +567,83 @@ function Conversation({ contact, onBack, onChanged, uploads, sentCount, onFiles,
         Enter sends · Shift+Enter starts a new line · Attach photos or files of any size, or drag them here
         {draft.length > MAX_LENGTH - 200 ? ` · ${MAX_LENGTH - draft.length} characters left` : ''}
       </p>
+      {forwarding && (
+        <ForwardDialog
+          message={forwarding}
+          contacts={contacts}
+          onClose={() => setForwarding(null)}
+          onSent={count => {
+            setForwarding(null);
+            notifyChanged();
+            onChanged();
+            setNotice(`Forwarded to ${count} ${count === 1 ? 'person' : 'people'}.`);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** One line describing a message (pinned bar, forward dialog). */
+function messageSummary(message: ChatMessage): string {
+  if (message.attachment) return `${message.attachment.image ? 'Photo' : 'File'}: ${message.attachment.name}${message.body ? ` · ${message.body}` : ''}`;
+  return message.body.length > 120 ? `${message.body.slice(0, 120)}...` : message.body;
+}
+
+function ForwardDialog({ message, contacts, onClose, onSent }: { message: ChatMessage; contacts: ChatContact[]; onClose: () => void; onSent: (count: number) => void }) {
+  const [chosen, setChosen] = useState<Set<number>>(new Set());
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const term = search.trim().toLowerCase();
+  const shown = contacts.filter(c => !term || `${c.name} ${c.username} ${c.section ?? ''} ${c.organization ?? ''}`.toLowerCase().includes(term));
+  const toggle = (id: number) => setChosen(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else if (next.size < 20) next.add(id);
+    return next;
+  });
+  const send = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { forwarded } = await api.forwardMessage(message.message_id, [...chosen]);
+      onSent(forwarded);
+    } catch (err) {
+      setError(errorMessage(err, 'The message was not forwarded'));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Forward"
+      subtitle="Send a copy to other people. It is marked as forwarded."
+      onClose={onClose}
+      actions={(
+        <>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={!chosen.size || busy} onClick={() => void send()}>
+            {busy ? <Spinner /> : <ForwardIcon size={16} />} Forward{chosen.size ? ` to ${chosen.size}` : ''}
+          </button>
+        </>
+      )}
+    >
+      <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
+      <div className="forward-preview">{messageSummary(message)}</div>
+      <input className="form-input" type="search" placeholder="Search people" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search people" />
+      <ul className="forward-list">
+        {shown.length === 0 && <li className="forward-empty">No one matches.</li>}
+        {shown.map(contact => (
+          <li key={contact.user_id}>
+            <label className={`forward-person ${chosen.has(contact.user_id) ? 'chosen' : ''}`}>
+              <input type="checkbox" checked={chosen.has(contact.user_id)} onChange={() => toggle(contact.user_id)} />
+              <span className={`chat-avatar role-${contact.role}`} aria-hidden="true">{initials(contact.name)}</span>
+              <span className="forward-name">{contact.name}<small>{ROLE_LABEL[contact.role]}{contact.section ? ` · ${contact.section}` : ''}</small></span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 

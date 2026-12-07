@@ -215,7 +215,26 @@ CREATE TABLE IF NOT EXISTS messages (
     attachment_name TEXT,                 -- original file name (shown to the users)
     attachment_type TEXT,                 -- MIME type, e.g. image/jpeg
     attachment_size INTEGER,              -- bytes
-    attachment_path TEXT                  -- random name of the file in database/attachments/
+    attachment_path TEXT,                 -- random name of the file in database/attachments/
+    unsent_at TEXT,                       -- set when the sender unsent it for everyone
+    pinned_at TEXT,                       -- pinned in the conversation (both people see it)
+    pinned_by INTEGER,
+    forwarded INTEGER DEFAULT 0           -- 1 for a copy forwarded from another conversation
+);
+
+-- "Remove for you": messages one account no longer sees
+CREATE TABLE IF NOT EXISTS message_hidden (
+    message_id INTEGER NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    PRIMARY KEY (message_id, user_id)
+);
+
+-- "Delete conversation" for one account: it sees only messages after before_id
+CREATE TABLE IF NOT EXISTS conversation_cleared (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    other_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    before_id INTEGER NOT NULL,
+    PRIMARY KEY (user_id, other_id)
 );
 
 -- Indexes for performance
