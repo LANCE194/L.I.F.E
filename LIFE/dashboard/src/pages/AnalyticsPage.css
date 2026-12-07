@@ -128,3 +128,4 @@
   .analytics-controls .segmented { overflow-x: auto; max-width: 100%; }
   .demo-banner { flex-wrap: wrap; }
 }
+.analytics-org { width: auto; min-width: 180px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }

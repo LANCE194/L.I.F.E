@@ -8,8 +8,11 @@ import { prepare, transaction } from '../db.js';
 import { completeLiveSession } from '../lib/liveStatus.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, adminOnly, practiceAccess } from '../middleware/roles.js';
+import { compressionFraction } from '../lib/ccf.js';
+import { audit } from '../lib/audit.js';
 import {
     optionalNumber,
+    optionalString,
     requiredId,
     applyDateRange,
     paginationParams,
@@ -43,7 +46,27 @@ export function parseSessionRow(session) {
         ...session,
         counts: safeJson(session.counts),
         procedure_steps: safeJson(session.procedure_steps),
+        ...(session.observation !== undefined ? { observation: safeJson(session.observation) } : {}),
     };
+}
+
+/** Trainer observation items: what the camera cannot measure. true = adequate, false = not, null = not judged. */
+export const OBSERVATION_ITEMS = [
+    ['depth_ok', 'Compression depth adequate (about 5–6 cm)'],
+    ['recoil_ok', 'Full chest recoil between compressions'],
+    ['hand_position_ok', 'Hands on the centre of the chest (lower half of the breastbone)'],
+];
+
+function validateObservation(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Observation must be an object');
+    const clean = {};
+    for (const [key] of OBSERVATION_ITEMS) {
+        const value = body[key];
+        if (value !== undefined && value !== null && typeof value !== 'boolean') fail(`${key} must be true, false or null`);
+        clean[key] = value ?? null;
+    }
+    clean.note = optionalString(body.note, 'Note', { maxLength: 1000 }) || '';
+    return clean;
 }
 
 function validateCounts(counts) {
@@ -138,6 +161,12 @@ router.post('/', practiceAccess, (req, res) => {
     else if (traineeAccount) counts.trainee_recorded = 1;
     const procedureSteps = validateProcedureSteps(body.procedure_steps);
     const details = validateDetails(body.details);
+    // Chest compression fraction from the compression times (the same calculation as the app);
+    // the client's value is kept only when no compression times were sent.
+    const ccf = compressionFraction(details.map(detail => detail.ts), durationSec);
+    if (ccf !== null) counts.ccf_pct = ccf;
+    else if (counts.ccf_pct !== undefined) counts.ccf_pct = Math.min(100, counts.ccf_pct);
+    if (counts.test_mode !== undefined) counts.test_mode = counts.test_mode ? 1 : 0;
 
     // Inactive trainees are accepted so sessions recorded before a deactivation (e.g. queued
     // offline) are not lost; the Live page only offers active trainees.
@@ -242,14 +271,40 @@ router.get('/:id', trainerOrAdmin, (req, res) => {
 });
 
 /**
+ * PUT /api/sessions/:id/observation (staff)
+ * Body: { depth_ok, recoil_ok, hand_position_ok: true|false|null, note }. What the trainer saw
+ * that the camera cannot measure; replaces any earlier observation of the session.
+ */
+router.put('/:id/observation', trainerOrAdmin, (req, res) => {
+    const sessionId = requiredId(req.params.id, 'Session ID');
+    const session = prepare(`
+        SELECT s.session_id, t.full_name FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
+    `).get(sessionId);
+    if (!session) return res.status(404).json({ error: 'Session not found' });
+
+    const observation = validateObservation(req.body);
+    const judged = OBSERVATION_ITEMS.some(([key]) => observation[key] !== null);
+    const stored = judged || observation.note
+        ? { ...observation, observer: req.user.username, observed_at: new Date().toISOString() }
+        : {};
+    prepare('UPDATE sessions SET observation = ? WHERE session_id = ?').run(JSON.stringify(stored), sessionId);
+    audit(req.user, judged || observation.note ? 'session.observation_saved' : 'session.observation_cleared', `Session #${sessionId} (${session.full_name})`);
+    res.json({ observation: stored });
+});
+
+/**
  * DELETE /api/sessions/:id (admin only); details cascade.
  */
 router.delete('/:id', adminOnly, (req, res) => {
     const sessionId = requiredId(req.params.id, 'Session ID');
+    const session = prepare(`
+        SELECT s.session_id, s.date_time, s.accuracy_pct, t.full_name FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
+    `).get(sessionId);
     const { changes } = prepare('DELETE FROM sessions WHERE session_id = ?').run(sessionId);
     if (!changes) {
         return res.status(404).json({ error: 'Session not found' });
     }
+    audit(req.user, 'session.deleted', `Session #${sessionId} (${session.full_name})`, `Recorded ${session.date_time}, accuracy ${session.accuracy_pct}%`);
     res.json({ message: 'Session deleted' });
 });
 

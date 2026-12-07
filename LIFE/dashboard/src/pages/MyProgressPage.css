@@ -42,3 +42,20 @@
   font-weight: 600;
   font-size: 14px;
 }
+
+/* Goal, coaching, badges, practice vs actual */
+.my-progress .goal-streak, .my-progress .coaching-card, .my-progress .badges-card { margin-top: 20px; }
+.latest-feedback { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.latest-feedback > strong { display: block; margin-bottom: 4px; }
+.my-progress .goal-streak { margin-bottom: 20px; }
+.observation-compact { font-size: 12.5px; white-space: nowrap; cursor: help; }
+.observation-compact .ok { color: var(--success); font-weight: 600; }
+.observation-compact .work { color: var(--warning); font-weight: 600; }
+.observation-compact-note { color: var(--text-muted); }
+.practice-vs-actual.table-only { grid-template-columns: minmax(0, 640px); }
+.practice-vs-actual { display: grid; grid-template-columns: minmax(260px, 1fr) 1.4fr; gap: 20px; align-items: center; }
+@media (max-width: 900px) { .practice-vs-actual { grid-template-columns: 1fr; } }
+.practice-vs-actual .num { text-align: right; font-variant-numeric: tabular-nums; }
+.series-legend-inline { display: flex; gap: 14px; list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--text-muted); }
+.series-legend-inline li { display: inline-flex; align-items: center; gap: 6px; }
+.series-legend-inline span { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

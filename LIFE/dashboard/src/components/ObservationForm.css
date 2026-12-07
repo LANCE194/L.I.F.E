@@ -1,0 +1,29 @@
+.observation-form {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+.observation-head h3 { font-size: 15px; font-weight: 700; color: var(--text); }
+.observation-head { margin-bottom: 12px; }
+.observation-items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.observation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.observation-label { font-weight: 600; font-size: 14px; color: var(--text); }
+.observation-form textarea { width: 100%; resize: vertical; }
+.observation-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.observation-message { font-size: 13px; font-weight: 600; }
+.observation-message.ok { color: var(--success); }
+.observation-message.error { color: var(--accent); }
+
+.observation-view ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.observation-view li.ok { color: var(--success); }
+.observation-view li.work { color: var(--warning); }
+.observation-view li span { font-weight: 800; }
+.observation-note { margin-top: 6px; font-size: 13px; color: var(--text); font-style: italic; }

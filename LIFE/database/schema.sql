@@ -1,6 +1,7 @@
 -- L.I.F.E. Database Schema
 -- SQLite database (better-sqlite3) for Localized Intelligent First-aid Evaluator
--- Tables: trainees, sessions, session_details, users, settings, live_status
+-- Tables: trainees, sessions, session_details, users, settings, live_status, survey_responses,
+--         audit_log, announcements
 -- All timestamps are stored in UTC ("YYYY-MM-DD HH:MM:SS"); the API returns them as ISO-8601 with "Z".
 -- PRAGMAs (WAL, foreign keys) are applied by server/db.js when the connection opens.
 -- Columns added after v1 are applied by the migration step in server/db.js.
@@ -13,6 +14,7 @@ CREATE TABLE IF NOT EXISTS trainees (
     notes TEXT,
     consent_given INTEGER DEFAULT 0,
     is_active INTEGER DEFAULT 1,
+    weekly_goal INTEGER DEFAULT 3, -- practice sessions per week the trainee aims for (My Progress)
     date_registered TEXT DEFAULT (datetime('now'))
 );
 
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     accuracy_pct REAL DEFAULT 0,
     counts TEXT DEFAULT '{}', -- JSON: {correct, incorrect, total, unscorable, fps, latency_ms}
     procedure_steps TEXT DEFAULT '{}', -- JSON: trainer-confirmed rescue steps and tracked CPR start
+    observation TEXT DEFAULT '{}', -- JSON: trainer observation (depth, recoil, hand position, note)
     result TEXT DEFAULT 'Needs Improvement', -- 'Pass' or 'Needs Improvement'
     FOREIGN KEY (trainee_id) REFERENCES trainees(trainee_id) ON DELETE CASCADE
 );
@@ -99,9 +102,44 @@ CREATE TABLE IF NOT EXISTS live_status (
 -- Insert default live_status row
 INSERT OR IGNORE INTO live_status (id) VALUES (1);
 
+-- ISO/IEC 25010 evaluation questionnaire, answered in the app (one response per account)
+CREATE TABLE IF NOT EXISTS survey_responses (
+    response_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER UNIQUE NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    respondent_group TEXT NOT NULL CHECK (respondent_group IN ('Trainee', 'Trainer')),
+    answers TEXT NOT NULL DEFAULT '{}', -- JSON: item code (FS1..PO4) -> score 1-5
+    comment TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Activity log of administrative actions (who did what, when)
+CREATE TABLE IF NOT EXISTS audit_log (
+    log_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT DEFAULT (datetime('now')),
+    user_id INTEGER,      -- no foreign key: entries outlive deleted accounts
+    username TEXT,
+    action TEXT NOT NULL, -- e.g. 'trainee.created', 'settings.updated'
+    target TEXT,          -- what was changed, e.g. 'Trainee #4 (Ana Reyes)'
+    details TEXT          -- short description
+);
+
+-- Announcements from admins, shown on trainees' My Progress and the staff Dashboard
+CREATE TABLE IF NOT EXISTS announcements (
+    announcement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT,
+    audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all', 'trainees', 'staff')),
+    pinned INTEGER DEFAULT 0,
+    expires_at TEXT,      -- UTC; NULL = until deleted
+    created_by TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_sessions_trainee ON sessions(trainee_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(date_time);
 CREATE INDEX IF NOT EXISTS idx_session_details_session ON session_details(session_id);
 CREATE INDEX IF NOT EXISTS idx_trainees_active ON trainees(is_active);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);

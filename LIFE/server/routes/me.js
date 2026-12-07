@@ -18,6 +18,9 @@ import {
 } from '../lib/pdfReport.js';
 import { missedItems } from '../lib/procedure.js';
 import { sessionTypeLabel } from '../lib/sessionFilters.js';
+import { achievements, coachingTips } from '../lib/progress.js';
+import { buildAnalytics } from '../lib/analytics.js';
+import { optionalNumber } from '../lib/validate.js';
 
 const router = express.Router();
 
@@ -41,7 +44,7 @@ function publicProfile(trainee) {
 
 function ownSessions(traineeId, limit = 100) {
     return prepare(`
-        SELECT session_id, date_time, duration_sec, total_compressions, avg_bpm, elbow_lock_pct, accuracy_pct, counts, procedure_steps, result
+        SELECT session_id, date_time, duration_sec, total_compressions, avg_bpm, elbow_lock_pct, accuracy_pct, counts, procedure_steps, observation, result
         FROM sessions WHERE trainee_id = ? ORDER BY date_time DESC, session_id DESC LIMIT ?
     `).all(traineeId, limit).map(parseSessionRow);
 }
@@ -69,14 +72,40 @@ router.get('/progress', (req, res) => {
     const result = loadOwn(req, res);
     if (!result) return;
     const { trainee, stats, progress } = result;
+    const tzOffsetMin = optionalNumber(req.query.tz_offset_min, 'tz_offset_min', { min: -840, max: 840, integer: true, fallback: 0 });
+    const setting = (key, fallback) => Number(prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback);
+    const thresholds = { passMark: passMarkPct(), bpmMin: setting('bpm_min', 100), bpmMax: setting('bpm_max', 120) };
+    const all = ownSessions(req.user.traineeId, 100000);
+    const comparison = buildAnalytics(all, { days: 0, tzOffsetMin, ...thresholds });
     res.json({
         trainee: publicProfile(trainee),
         stats,
         progress,
-        sessions: ownSessions(req.user.traineeId),
-        pass_mark_pct: passMarkPct(),
+        sessions: all.slice(0, 100),
+        pass_mark_pct: thresholds.passMark,
+        bpm_min: thresholds.bpmMin,
+        bpm_max: thresholds.bpmMax,
         ranking: ownRank(req.user.traineeId),
+        achievements: achievements(all, { weeklyGoal: trainee.weekly_goal ?? 3, tzOffsetMin, ...thresholds }),
+        coaching: coachingTips(all, thresholds),
+        practice_vs_actual: {
+            practice: comparison.summary.practice,
+            actual: comparison.summary.actual,
+            trend: comparison.trend,
+            granularity: comparison.granularity,
+        },
     });
+});
+
+/**
+ * PUT /api/me/goal  { weekly_goal: 1-14 } -> the trainee's own weekly practice goal
+ */
+router.put('/goal', (req, res) => {
+    if (!req.user.traineeId) return res.status(404).json({ error: 'No trainee profile is linked to this account' });
+    const goal = optionalNumber(req.body?.weekly_goal, 'Weekly goal', { min: 1, max: 14, integer: true, fallback: NaN });
+    if (!Number.isInteger(goal)) return res.status(400).json({ error: 'Weekly goal must be a whole number from 1 to 14' });
+    prepare('UPDATE trainees SET weekly_goal = ? WHERE trainee_id = ?').run(goal, req.user.traineeId);
+    res.json({ weekly_goal: goal });
 });
 
 /**

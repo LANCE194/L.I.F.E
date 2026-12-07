@@ -239,3 +239,18 @@
 .self-practice-label small { color: var(--text-muted); font-size: 12px; }
 .session-type-switch { margin: 4px 0 2px; justify-self: start; }
 .session-type-switch button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Test mode and cue language */
+.toggle-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.toggle-chip.test-mode-chip[aria-pressed='true'] {
+  border-color: var(--gold-dark);
+  background: var(--gold-50);
+  color: var(--gold-dark);
+  font-weight: 600;
+}
+.segmented.cue-language { padding: 2px; }
+.segmented.cue-language button { padding: 4px 10px; font-size: 12px; }
+.test-mode-panel { text-align: center; }
+.test-mode-panel strong { display: block; font-size: 18px; color: var(--gold-dark); margin-bottom: 6px; }
+.test-mode-panel p { font-size: 14px; color: var(--text-muted); }
+.test-mode-timer { font-size: 48px; font-weight: 800; color: var(--text); margin: 16px 0 8px; font-variant-numeric: tabular-nums; }

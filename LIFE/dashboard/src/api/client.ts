@@ -37,7 +37,14 @@ import type {
   SessionScope,
   ServerBackup,
   AnalyticsRange,
-  AnalyticsResponse
+  AnalyticsResponse,
+  SessionObservation,
+  Announcement,
+  AuditEntry,
+  SurveyForm,
+  SurveyResults,
+  ImportRow,
+  ImportResult
 } from './types';
 
 export type {
@@ -74,7 +81,14 @@ export type {
   SessionScope,
   ServerBackup,
   AnalyticsRange,
-  AnalyticsResponse
+  AnalyticsResponse,
+  SessionObservation,
+  Announcement,
+  AuditEntry,
+  SurveyForm,
+  SurveyResults,
+  ImportRow,
+  ImportResult
 };
 
 const API_BASE = '/api';
@@ -301,7 +315,68 @@ class ApiClient {
 
   /** Trainee accounts: own profile, statistics, ranking and sessions. */
   async getMyProgress(): Promise<MyProgressResponse> {
-    return this.request('/me/progress');
+    return this.request(`/me/progress?tz_offset_min=${new Date().getTimezoneOffset()}`);
+  }
+
+  async setWeeklyGoal(weeklyGoal: number): Promise<{ weekly_goal: number }> {
+    return this.request('/me/goal', { method: 'PUT', body: JSON.stringify({ weekly_goal: weeklyGoal }) });
+  }
+
+  // Trainer observation of a session (depth, recoil, hand position, note)
+  async saveObservation(sessionId: number, observation: Omit<SessionObservation, 'observer' | 'observed_at'>): Promise<{ observation: SessionObservation | Record<string, never> }> {
+    return this.request(`/sessions/${sessionId}/observation`, { method: 'PUT', body: JSON.stringify(observation) });
+  }
+
+  // Bulk import (admin)
+  async importTrainees(rows: ImportRow[], createAccounts: boolean): Promise<ImportResult> {
+    return this.request('/trainees/import', { method: 'POST', body: JSON.stringify({ rows, create_accounts: createAccounts }) });
+  }
+
+  // Announcements
+  async getAnnouncements(all = false): Promise<{ announcements: Announcement[] }> {
+    return this.request(`/announcements${all ? '?all=1' : ''}`);
+  }
+
+  async createAnnouncement(data: Partial<Announcement>): Promise<{ announcement: Announcement }> {
+    return this.request('/announcements', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateAnnouncement(id: number, data: Partial<Announcement>): Promise<{ announcement: Announcement }> {
+    return this.request(`/announcements/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteAnnouncement(id: number): Promise<{ message: string }> {
+    return this.request(`/announcements/${id}`, { method: 'DELETE' });
+  }
+
+  // Activity log (admin)
+  async getAuditLog(params: { action?: string; search?: string; limit?: number; offset?: number } = {}): Promise<{ entries: AuditEntry[]; total: number; actions: string[] }> {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') query.set(key, String(value));
+    return this.request(`/audit?${query.toString()}`);
+  }
+
+  async exportAuditLog(params: { action?: string; search?: string } = {}): Promise<Blob> {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+    return this.download(`/audit/export?${query.toString()}`);
+  }
+
+  // Evaluation survey
+  async getSurvey(): Promise<SurveyForm> {
+    return this.request('/survey');
+  }
+
+  async submitSurvey(answers: Record<string, number>, comment: string): Promise<{ message: string }> {
+    return this.request('/survey', { method: 'PUT', body: JSON.stringify({ answers, comment }) });
+  }
+
+  async getSurveyResults(): Promise<SurveyResults> {
+    return this.request('/survey/results');
+  }
+
+  async exportSurvey(): Promise<Blob> {
+    return this.download('/survey/export');
   }
 
   /** Trainee accounts: own data as a JSON backup (with every compression), CSV or PDF report. */
@@ -415,12 +490,22 @@ class ApiClient {
     return this.request(`/stats/dashboard?tz_offset_min=${new Date().getTimezoneOffset()}&scope=${scope}`);
   }
 
-  async getAnalytics(range: AnalyticsRange = '30'): Promise<AnalyticsResponse> {
-    return this.request(`/stats/analytics?days=${range}&tz_offset_min=${new Date().getTimezoneOffset()}`);
+  async getAnalytics(range: AnalyticsRange = '30', organization = ''): Promise<AnalyticsResponse> {
+    const query = new URLSearchParams({ days: range, tz_offset_min: String(new Date().getTimezoneOffset()) });
+    if (organization) query.set('organization', organization);
+    return this.request(`/stats/analytics?${query.toString()}`);
+  }
+
+  async exportAnalytics(range: AnalyticsRange, organization: string, format: ExportFormat): Promise<Blob> {
+    const query = exportQuery(format);
+    query.set('days', range);
+    query.set('tz_offset_min', String(new Date().getTimezoneOffset()));
+    if (organization) query.set('organization', organization);
+    return this.download(`/export/analytics?${query.toString()}`);
   }
 
   async getTraineeStats(id: number): Promise<TraineeStatsResponse> {
-    return this.request(`/stats/trainee/${id}`);
+    return this.request(`/stats/trainee/${id}?tz_offset_min=${new Date().getTimezoneOffset()}`);
   }
 
   // Export

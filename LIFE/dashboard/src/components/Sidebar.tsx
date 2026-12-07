@@ -13,9 +13,11 @@ import {
   FileIcon,
   HeartPulseIcon,
   HistoryIcon,
+  InfoIcon,
   LogoutIcon,
   SettingsIcon,
   ShieldIcon,
+  CheckCircleIcon,
   TrophyIcon,
   UsersIcon,
 } from './icons';
@@ -42,6 +44,7 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
     { path: '/live', label: 'Live Session', icon: CameraIcon, audience: 'all', traineeLabel: 'Practice', tag: 'AI' },
     { path: '/leaderboard', label: 'Leaderboard', icon: TrophyIcon, audience: 'all' },
     { path: '/guide', label: 'CPR Guide', icon: HeartPulseIcon, audience: 'all' },
+    { path: '/survey', label: 'Evaluation Survey', icon: CheckCircleIcon, audience: 'all' },
   ]},
   { section: 'Manage', items: [
     { path: '/trainees', label: 'Trainees', icon: UsersIcon },
@@ -49,6 +52,8 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
     { path: '/reports', label: 'Reports & Export', icon: FileIcon },
   ]},
   { section: 'Administration', items: [
+    { path: '/announcements', label: 'Announcements', icon: InfoIcon, adminOnly: true },
+    { path: '/activity', label: 'Activity Log', icon: ShieldIcon, adminOnly: true },
     { path: '/settings', label: 'Settings & Backup', icon: SettingsIcon, adminOnly: true },
   ]},
 ];

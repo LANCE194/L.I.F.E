@@ -15,24 +15,20 @@ import { Link } from 'react-router-dom';
 import {
   Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { api, type AnalyticsRange, type AnalyticsResponse } from '../api/client';
+import { api, downloadBlob, type AnalyticsRange, type AnalyticsResponse } from '../api/client';
 import type { AnalyticsSummary } from '../api/types';
 import { buildAnalytics } from '../../../server/lib/analytics.js';
 import { demoSessions } from '../utils/analyticsDemo';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
-import { Banner, EmptyState, Spinner } from '../components/ui';
+import { Banner, DownloadMenu, EmptyState, Spinner } from '../components/ui';
 import {
   BarChartIcon, CalendarIcon, ChartIcon, CheckCircleIcon, HistoryIcon, InfoIcon, PulseIcon, SparkleIcon, UsersIcon,
 } from '../components/icons';
-import { errorMessage, formatDate, formatDuration, formatShortDay } from '../utils/format';
+import { errorMessage, formatDate, formatDuration, formatShortDay, todayLocal } from '../utils/format';
 import './AnalyticsPage.css';
 
-/** Series colours (validated pair: CVD ΔE 26.6, normal-vision ΔE 35.2). Same hues as the badges. */
-export const SERIES = {
-  practice: { label: 'Self-practice', color: '#257de0' },
-  actual: { label: 'Actual', color: '#f47230' },
-} as const;
+import { SERIES } from '../utils/seriesColors';
 
 const RANGES: { value: AnalyticsRange; label: string; title: string }[] = [
   { value: '7', label: '7 days', title: 'Last 7 days' },
@@ -42,6 +38,7 @@ const RANGES: { value: AnalyticsRange; label: string; title: string }[] = [
   { value: 'all', label: 'All time', title: 'Every recorded session' },
 ];
 const RANGE_VALUES = RANGES.map(range => range.value);
+const DEMO_ORGANIZATIONS = ['Barangay Responders', 'Nursing Batch 2026', 'Red Cross Youth'];
 const REFRESH_MS = 60_000;
 
 const AXIS_TICK = { fontSize: 11, fill: '#5b6880' };
@@ -133,6 +130,8 @@ function headToHeadRows(bpmMin: number, bpmMax: number): MetricRow[] {
     { label: 'Rate on target', hint: `Sessions averaging ${bpmMin}–${bpmMax}/min`, value: s => s.rate_in_target_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: true },
     { label: 'Average rate', hint: 'Compressions per minute', value: s => s.avg_bpm, format: v => (v === null ? '–' : `${v.toFixed(1)}/min`), unit: 'bpm' },
     { label: 'Procedure score', hint: 'Step-by-step checklist followed', value: s => s.procedure_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: true },
+    { label: 'Compression fraction', hint: 'Share of the session spent compressing (AHA: ≥60%, ideally ≥80%)', value: s => s.ccf_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: true },
+    { label: 'Test-mode sessions', hint: 'Recorded without coaching cues', value: s => s.test_mode_sessions, format: v => numText(v, 0) },
     { label: 'Compressions per session', hint: 'Average count', value: s => s.avg_compressions, format: v => numText(v, 0), unit: '' },
     { label: 'Session length', hint: 'Average duration', value: s => s.avg_duration_sec, format: v => (v === null ? '–' : formatDuration(v)), unit: 's' },
     { label: 'Not scorable', hint: 'Compressions the camera could not judge', value: s => s.unscorable_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: false },
@@ -214,15 +213,16 @@ export function AnalyticsPage() {
   const [real, setReal] = useState<AnalyticsResponse | null>(null);
   const [error, setError] = useState('');
   const [showTable, setShowTable] = useState(false);
+  const [organization, setOrganization] = useState('');
 
   const load = useCallback(async () => {
     try {
-      setReal(await api.getAnalytics(range));
+      setReal(await api.getAnalytics(range, organization));
       setError('');
     } catch (err) {
       setError(errorMessage(err, 'Failed to load analytics'));
     }
-  }, [range]);
+  }, [range, organization]);
 
   useEffect(() => {
     void load();
@@ -235,14 +235,16 @@ export function AnalyticsPage() {
   const demoData = useMemo(() => {
     if (!demo) return null;
     const passMark = real?.pass_mark_pct ?? 80;
-    return buildAnalytics(demoSessions(Date.now(), passMark), {
+    const sample = demoSessions(Date.now(), passMark);
+    return buildAnalytics(organization ? sample.filter(s => s.organization === organization) : sample, {
       days: range === 'all' ? 0 : Number(range),
       tzOffsetMin: new Date().getTimezoneOffset(),
       passMark,
       bpmMin: real?.bpm_min ?? 100,
       bpmMax: real?.bpm_max ?? 120,
     });
-  }, [demo, range, real?.pass_mark_pct, real?.bpm_min, real?.bpm_max]);
+  }, [demo, range, organization, real?.pass_mark_pct, real?.bpm_min, real?.bpm_max]);
+  const organizations = demo ? DEMO_ORGANIZATIONS : real?.organizations ?? [];
 
   const data = demoData ?? real;
   const hasData = Boolean(data && (data.summary.practice.sessions + data.summary.actual.sessions) > 0);
@@ -256,7 +258,7 @@ export function AnalyticsPage() {
         <div>
           <h2 className="section-title">Self-practice vs actual sessions</h2>
           <p className="section-subtitle">
-            {data ? `${rangeTitle} · ${formatDate(data.from)} – ${formatDate(data.to)}` : rangeTitle}.
+            {data ? `${rangeTitle} · ${formatDate(data.from)} – ${formatDate(data.to)}` : rangeTitle}{organization ? ` · ${organization}` : ''}.
             {' '}Self-practice is a trainee practising on their own account; actual sessions are run by a trainer or recorded by a trainee as actual.
           </p>
         </div>
@@ -268,9 +270,31 @@ export function AnalyticsPage() {
               </button>
             ))}
           </div>
-          <button type="button" className={`btn btn-sm ${demo ? 'btn-gold' : 'btn-secondary'}`} aria-pressed={demo} onClick={() => setDemo(on => !on)}>
+          {organizations.length > 0 && (
+            <select
+              className="form-select analytics-org"
+              aria-label="Organization"
+              value={organizations.includes(organization) ? organization : ''}
+              onChange={event => setOrganization(event.target.value)}
+            >
+              <option value="">All organizations</option>
+              {organizations.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          )}
+          <button type="button" className={`btn btn-sm ${demo ? 'btn-gold' : 'btn-secondary'}`} aria-pressed={demo} onClick={() => { setDemo(on => !on); setOrganization(''); }}>
             <SparkleIcon size={14} /> {demo ? 'Showing demo data' : 'Demo data'}
           </button>
+          {!demo && hasData && (
+            <DownloadMenu
+              label="Download"
+              variant="btn-secondary btn-sm"
+              onError={setError}
+              options={[
+                { key: 'pdf', title: 'Report (PDF)', description: 'Every figure and table, ready to print or attach', run: async () => downloadBlob(await api.exportAnalytics(range, organization, 'pdf'), `life_analytics_${range}d_${todayLocal()}.pdf`) },
+                { key: 'csv', title: 'Figures (CSV)', description: 'Every number, for Excel or the manuscript tables', run: async () => downloadBlob(await api.exportAnalytics(range, organization, 'csv'), `life_analytics_${range}d_${todayLocal()}.csv`) },
+              ]}
+            />
+          )}
         </div>
       </div>
 
@@ -317,7 +341,17 @@ function AnalyticsBody({ data, showTable, onToggleTable }: { data: AnalyticsResp
     { metric: 'Elbows locked', practice: practice.elbow_lock_pct, actual: actual.elbow_lock_pct },
     { metric: 'Rate on target', practice: practice.rate_in_target_pct, actual: actual.rate_in_target_pct },
     { metric: 'Procedure', practice: practice.procedure_pct, actual: actual.procedure_pct },
+    { metric: 'Compression fraction', practice: practice.ccf_pct, actual: actual.ccf_pct },
   ];
+  const { coached, test } = data.coaching_modes;
+  const modeRows = [
+    { metric: 'Accuracy', coached: coached.avg_accuracy, test: test.avg_accuracy },
+    { metric: 'Pass rate', coached: coached.pass_rate, test: test.pass_rate },
+    { metric: 'Elbows locked', coached: coached.elbow_lock_pct, test: test.elbow_lock_pct },
+    { metric: 'Rate on target', coached: coached.rate_in_target_pct, test: test.rate_in_target_pct },
+    { metric: 'Compression fraction', coached: coached.ccf_pct, test: test.ccf_pct },
+  ];
+  const observed = data.observations.some(item => item.practice_observed + item.actual_observed > 0);
 
   const bucketLabel = (start: string) => {
     if (data.granularity === 'month') return new Date(`${start}T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
@@ -342,12 +376,12 @@ function AnalyticsBody({ data, showTable, onToggleTable }: { data: AnalyticsResp
 
       <div className="analytics-grid">
         <ChartCard icon={<BarChartIcon size={18} />} title="Head-to-head" subtitle="Average of each kind of session, in %">
-          <div className="chart-container" style={{ height: 300 }}>
+          <div className="chart-container" style={{ height: 330 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={comparisonChart} layout="vertical" margin={{ top: 4, right: 48, bottom: 0, left: 8 }} barGap={2} barCategoryGap="22%">
                 <CartesianGrid stroke={GRID} horizontal={false} />
                 <XAxis type="number" domain={[0, 100]} unit="%" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="metric" tick={{ ...AXIS_TICK, fill: '#0b1b33' }} axisLine={false} tickLine={false} width={104} />
+                <YAxis type="category" dataKey="metric" tick={{ ...AXIS_TICK, fill: '#0b1b33' }} axisLine={false} tickLine={false} width={124} />
                 <Tooltip cursor={CURSOR} content={<SeriesTooltip format={v => `${v.toFixed(1)}%`} />} />
                 {(['practice', 'actual'] as const).map(key => (
                   <Bar key={key} dataKey={key} name={SERIES[key].label} fill={SERIES[key].color} radius={HBAR_RADIUS} maxBarSize={16}>
@@ -454,6 +488,76 @@ function AnalyticsBody({ data, showTable, onToggleTable }: { data: AnalyticsResp
             </ResponsiveContainer>
           </div>
         </ChartCard>
+
+        <section className="card analytics-card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title"><SparkleIcon size={18} /> Coached vs test mode</h2>
+              <div className="card-subtitle">With coaching cues vs test mode (no cues), all session types</div>
+            </div>
+          </div>
+          <div className="card-body flush">
+            {test.sessions === 0 ? (
+              <EmptyState icon={<SparkleIcon />} title="No test-mode sessions yet">
+                <p>Turn on <strong>Test mode</strong> on the Live Session page to record sessions without coaching cues, then compare them here.</p>
+              </EmptyState>
+            ) : (
+              <table className="table head-to-head">
+                <thead><tr><th>Measure</th><th className="num">Coached ({coached.sessions})</th><th className="num">Test mode ({test.sessions})</th><th>Difference</th></tr></thead>
+                <tbody>
+                  {modeRows.map(row => {
+                    const diff = row.coached !== null && row.test !== null ? Math.round((row.test - row.coached) * 10) / 10 : null;
+                    return (
+                      <tr key={row.metric}>
+                        <td className="metric-name">{row.metric}</td>
+                        <td className="num">{pctText(row.coached)}</td>
+                        <td className="num">{pctText(row.test)}</td>
+                        <td>{diff === null ? <span className="text-muted">–</span> : <span className={`diff ${diff > 0 ? 'good' : diff < 0 ? 'bad' : 'neutral'}`}><span aria-hidden="true">{diff > 0 ? '▲' : diff < 0 ? '▼' : '='}</span> {Math.abs(diff).toFixed(1)} pts {diff > 0 ? 'higher' : diff < 0 ? 'lower' : ''}</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <p className="chart-note" style={{ padding: '0 20px 16px' }}>A drop in test mode shows how much trainees rely on the live feedback.</p>
+          </div>
+        </section>
+
+        <section className="card analytics-card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title"><UsersIcon size={18} /> Trainer observations</h2>
+              <div className="card-subtitle">What the camera cannot measure: share of observed sessions judged adequate</div>
+            </div>
+            <SeriesLegend />
+          </div>
+          <div className="card-body">
+            {!observed ? (
+              <EmptyState icon={<UsersIcon />} title="No observations yet">
+                <p>Trainers record depth, recoil and hand position at the end of a session or in Session History.</p>
+              </EmptyState>
+            ) : (
+              <div className="chart-container" style={{ height: 220 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.observations} layout="vertical" margin={{ top: 4, right: 48, bottom: 0, left: 8 }} barGap={2} barCategoryGap="24%">
+                    <CartesianGrid stroke={GRID} horizontal={false} />
+                    <XAxis type="number" domain={[0, 100]} unit="%" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="label" tick={{ ...AXIS_TICK, fill: '#0b1b33' }} axisLine={false} tickLine={false} width={stepLabelWidth > 200 ? 200 : stepLabelWidth} />
+                    <Tooltip
+                      cursor={CURSOR}
+                      content={<SeriesTooltip format={v => `${v.toFixed(1)}% adequate`} note={(row, key) => `of ${row[`${key}_observed`]} observed`} />}
+                    />
+                    {(['practice', 'actual'] as const).map(key => (
+                      <Bar key={key} dataKey={key} name={SERIES[key].label} fill={SERIES[key].color} radius={HBAR_RADIUS} maxBarSize={14}>
+                        <LabelList dataKey={key} position="right" formatter={(v: number | null) => (v === null ? '' : `${Math.round(v)}%`)} style={{ fontSize: 11, fill: '#5b6880' }} />
+                      </Bar>
+                    ))}
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        </section>
 
         <ChartCard
           icon={<CheckCircleIcon size={18} />}

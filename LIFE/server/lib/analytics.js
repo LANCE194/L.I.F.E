@@ -81,13 +81,14 @@ function summarize(sessions, { passMark, bpmMin, bpmMax }) {
         return {
             sessions: 0, trainees: 0, total_compressions: 0, avg_accuracy: null, best_accuracy: null, pass_rate: null,
             avg_bpm: null, rate_in_target_pct: null, elbow_lock_pct: null, avg_compressions: null,
-            avg_duration_sec: null, procedure_pct: null, unscorable_pct: null,
+            avg_duration_sec: null, procedure_pct: null, unscorable_pct: null, ccf_pct: null, test_mode_sessions: 0,
         };
     }
     const totalCompressions = sessions.reduce((sum, s) => sum + num(s.total_compressions), 0);
     const unscorable = sessions.reduce((sum, s) => sum + num(s.counts?.unscorable), 0);
     const counted = sessions.reduce((sum, s) => sum + (num(s.counts?.total) || num(s.total_compressions)), 0);
     const withProcedure = sessions.filter(s => s.counts?.procedure_pct !== undefined);
+    const withCcf = sessions.filter(s => s.counts?.ccf_pct !== undefined);
     return {
         sessions: n,
         trainees: new Set(sessions.map(s => s.trainee_id)).size,
@@ -102,8 +103,17 @@ function summarize(sessions, { passMark, bpmMin, bpmMax }) {
         avg_duration_sec: Math.round(mean(sessions.map(s => num(s.duration_sec)))),
         procedure_pct: meanOrNull(withProcedure.map(s => num(s.counts.procedure_pct))),
         unscorable_pct: pct(unscorable, counted),
+        ccf_pct: meanOrNull(withCcf.map(s => num(s.counts.ccf_pct))),
+        test_mode_sessions: sessions.filter(s => s.counts?.test_mode === 1).length,
     };
 }
+
+/** Trainer observation items (what the camera cannot measure); keys match routes/sessions.js. */
+export const OBSERVATION_LABELS = [
+    ['depth_ok', 'Compression depth adequate'],
+    ['recoil_ok', 'Full chest recoil'],
+    ['hand_position_ok', 'Hands on the centre of the chest'],
+];
 
 /**
  * @param {Array<object>} sessions  rows with counts/procedure_steps parsed and trainee_name joined
@@ -239,6 +249,23 @@ export function buildAnalytics(sessions, options = {}) {
         };
     });
 
+    // Coached (cues on) vs test mode (no cues), whatever the session type.
+    const coachingModes = {
+        coached: summarize(rows.filter(s => s.counts?.test_mode !== 1), thresholds),
+        test: summarize(rows.filter(s => s.counts?.test_mode === 1), thresholds),
+    };
+
+    // Trainer observations: share of observed sessions judged adequate, per item and group.
+    const observations = OBSERVATION_LABELS.map(([key, label]) => {
+        const entry = { key, label };
+        for (const group of SESSION_GROUPS) {
+            const judged = byGroup[group].filter(s => typeof s.observation?.[key] === 'boolean');
+            entry[`${group}_observed`] = judged.length;
+            entry[group] = pct(judged.filter(s => s.observation[key]).length, judged.length);
+        }
+        return entry;
+    });
+
     const both = trainees.filter(t => t.gap !== null);
     const clean = point => {
         const { _from, _to, ...rest } = point; // eslint-disable-line no-unused-vars
@@ -266,6 +293,8 @@ export function buildAnalytics(sessions, options = {}) {
             better_in_actual: both.filter(t => t.gap > 0).length,
             avg_gap: meanOrNull(both.map(t => t.gap)),
         },
+        coaching_modes: coachingModes,
+        observations,
         trend: trend.map(clean),
         accuracy_distribution: accuracyDistribution,
         rate_bands: rateBands,

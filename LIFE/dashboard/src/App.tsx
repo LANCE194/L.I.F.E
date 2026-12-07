@@ -26,6 +26,9 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const CprGuidePage = lazy(() => import('./pages/CprGuidePage'));
 const MyProgressPage = lazy(() => import('./pages/MyProgressPage'));
+const SurveyPage = lazy(() => import('./pages/SurveyPage'));
+const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
+const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'));
 
 function FullScreenLoading() {
   return (
@@ -136,6 +139,7 @@ const App = () => (
           <Route path="/live" element={<LiveSessionPage />} />
           {/* Everyone sees the ranking; trainee accounts see their own row marked. */}
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/survey" element={<SurveyPage />} />
           <Route element={<TraineeRoute />}>
             <Route path="/my-progress" element={<MyProgressPage />} />
           </Route>
@@ -147,6 +151,8 @@ const App = () => (
             <Route path="/reports" element={<ReportsPage />} />
             <Route element={<AdminRoute />}>
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/announcements" element={<AnnouncementsPage />} />
+              <Route path="/activity" element={<ActivityLogPage />} />
             </Route>
           </Route>
         </Route>

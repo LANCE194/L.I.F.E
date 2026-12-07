@@ -30,6 +30,9 @@ import {
 } from '../cpr/flow';
 import { CprStepper, type AedView } from '../components/CprStepper';
 import { pose } from '../vision/pose';
+import { aedStepText, CUE_LANGUAGES, cueText, pickVoice, promptText, speechLanguage, type CueLanguage } from '../vision/cueText';
+import { compressionFraction } from '../../../server/lib/ccf.js';
+import { ObservationForm } from '../components/ObservationForm';
 import './LiveSessionPage.css';
 
 const COUNTDOWN_SECONDS = 3;
@@ -75,6 +78,12 @@ export function LiveSessionPage() {
   const [saveState, setSaveState] = useState<SaveState | null>(null);
   const [metronomeOn, setMetronomeOn] = usePreference('life_metronome', false);
   const [voiceOn, setVoiceOn] = usePreference('life_voice_cues', false);
+  // Test mode: no coaching cues, metronome or live figures, to measure unaided performance.
+  const [testMode, setTestMode] = usePreference('life_test_mode', false);
+  const testModeRef = useRef(testMode);
+  testModeRef.current = testMode;
+  const [cueLanguage, setCueLanguage] = useChoicePreference<CueLanguage>('life_cue_language', 'en', CUE_LANGUAGES);
+  const [savedSessionId, setSavedSessionId] = useState<number | null>(null);
   const [beat, setBeat] = useState(false);
   const [fingersOn, setFingersOn] = usePreference('life_finger_tracking', true);
   const [breathsMode, setBreathsMode] = usePreference('life_cpr_breaths', true);
@@ -247,37 +256,45 @@ export function LiveSessionPage() {
   }, [metronome]);
 
   useEffect(() => {
-    const shouldPlay = metronomeOn && (phase === 'Countdown' || phase === 'In Progress');
+    const shouldPlay = metronomeOn && !testMode && (phase === 'Countdown' || phase === 'In Progress');
     if (shouldPlay) void metronome.start(settings.metronome_bpm);
     else metronome.stop();
-  }, [metronomeOn, phase, metronome, settings.metronome_bpm]);
+  }, [metronomeOn, testMode, phase, metronome, settings.metronome_bpm]);
 
   // ---- Spoken cues ----
   // Step prompts (breaths, AED, resume) take priority over the posture/rate coaching cue.
   const now = performance.now();
   const breathPrompt = phase === 'In Progress' && cprMode === 'breaths' && cycle.promptAt !== null && !aed.active;
   const breathOverdue = breathPrompt && breathPromptOverdue(cycle, now);
+  // In test mode only the AED steps are shown (an AED speaks its own prompts in real life).
   const cueOverride = phase !== 'In Progress'
     ? null
     : aed.active
-      ? { text: aed.step < AED_STEPS.length ? `AED: ${AED_STEPS[aed.step]}` : 'AED: follow the voice prompt (shock or no shock)', tone: 'warn' as const }
+      ? { text: aed.step < AED_STEPS.length ? promptText('aedStep', cueLanguage, aedStepText(aed.step, AED_STEPS[aed.step], cueLanguage)) : promptText('aedFollow', cueLanguage), tone: 'warn' as const }
+      : testMode
+        ? null
       : now < resumeCueUntil
-        ? { text: 'Resume CPR now', tone: 'bad' as const }
+        ? { text: promptText('resumeCpr', cueLanguage), tone: 'bad' as const }
         : breathPrompt && compressionsPastCycle(cycle, snapshot?.summary.totalCompressions ?? 0) >= 3
-          ? { text: 'Stop — give 2 breaths now', tone: 'bad' as const }
+          ? { text: promptText('giveBreathsNow', cueLanguage), tone: 'bad' as const }
         : breathOverdue
-          ? { text: 'Resume compressions now', tone: 'bad' as const }
+          ? { text: promptText('resumeCompressions', cueLanguage), tone: 'bad' as const }
           : breathPrompt
-            ? { text: `${perCycle} done: give 2 breaths`, tone: 'neutral' as const }
+            ? { text: promptText('breathsDue', cueLanguage, perCycle), tone: 'neutral' as const }
             : null;
-  const spokenText = cueOverride?.text ?? snapshot?.cue.text;
+  const coachCue = testMode || !snapshot ? null : { text: cueText(snapshot.cue.kind, cueLanguage), tone: snapshot.cue.tone };
+  const displayCue = cueOverride ?? coachCue;
+  const spokenText = displayCue?.text;
   useEffect(() => {
     if (!voiceOn || phase !== 'In Progress' || !spokenText || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(spokenText.replace(/[\u2014:]/g, ','));
-    utterance.rate = 1.1;
+    utterance.lang = speechLanguage(cueLanguage);
+    const voice = pickVoice(cueLanguage);
+    if (voice) utterance.voice = voice;
+    utterance.rate = cueLanguage === 'fil' ? 1 : 1.1;
     window.speechSynthesis.speak(utterance);
-  }, [spokenText, voiceOn, phase]);
+  }, [spokenText, voiceOn, phase, cueLanguage]);
 
   // Re-render while a time-based prompt is showing (resume cue, 10 s breath limit).
   const [, setTick] = useState(0);
@@ -374,8 +391,11 @@ export function LiveSessionPage() {
       breathCycles: cycleRef.current.completedCycles,
       compressionsPerCycle: perCycleRef.current,
       procedure,
+      ccfPct: compressionFraction(compressions.map(item => item.timestamp), elapsed),
+      testMode: testModeRef.current,
     };
     setSummaryData(data);
+    setSavedSessionId(null);
     setShowSummary(true);
 
     const personRatio = quality.totalFrames ? quality.framesWithPerson / quality.totalFrames : 0;
@@ -421,6 +441,7 @@ export function LiveSessionPage() {
         aed_shocks: aedRef.current.shocks,
         long_pauses: cycleRef.current.longPauses,
         procedure_pct: procedure.pct,
+        test_mode: testModeRef.current ? 1 : 0,
         ...(handsPct !== null ? { hands_stacked_pct: handsPct } : {}),
       },
       procedure_steps: steps,
@@ -436,7 +457,10 @@ export function LiveSessionPage() {
     if (outcome.status === 'saved') {
       // The next session of this trainee is compared with this one.
       if (selectedTraineeRef.current === traineeId) previousSessionRef.current = outcome.session;
-      setSummaryData(current => current && { ...current, result: outcome.session.result, resultIsProvisional: false });
+      setSummaryData(current => current && {
+        ...current, result: outcome.session.result, resultIsProvisional: false, ccfPct: outcome.session.counts.ccf_pct ?? current.ccfPct,
+      });
+      setSavedSessionId(outcome.session.session_id);
       setSaveState({ kind: 'saved' });
     } else if (outcome.status === 'queued') {
       setSaveState({ kind: 'queued', message: `${outcome.reason} The session is stored on this computer and will upload automatically.` });
@@ -644,10 +668,25 @@ export function LiveSessionPage() {
         <div className="session-toggles">
           <button
             type="button"
+            className="toggle-chip test-mode-chip"
+            aria-pressed={testMode}
+            onClick={() => setTestMode(!testMode)}
+            disabled={sessionActive}
+            title="Test mode: no coaching cues, breath prompts, metronome or live figures. Measures what the trainee does without help."
+          >
+            Test mode
+          </button>
+          <div className="segmented cue-language" role="group" aria-label="Cue language">
+            <button type="button" aria-pressed={cueLanguage === 'en'} onClick={() => setCueLanguage('en')} title="Coaching cues in English">EN</button>
+            <button type="button" aria-pressed={cueLanguage === 'fil'} onClick={() => setCueLanguage('fil')} title="Coaching cues in Filipino (Tagalog)">FIL</button>
+          </div>
+          <button
+            type="button"
             className="toggle-chip"
             aria-pressed={metronomeOn}
             onClick={() => setMetronomeOn(!metronomeOn)}
-            title="Audible beat to help keep the target cadence"
+            disabled={testMode}
+            title={testMode ? 'Off in test mode' : 'Audible beat to help keep the target cadence'}
           >
             <span className={`metronome-beat ${beat && metronomeOn ? 'on' : ''}`} aria-hidden="true" />
             Metronome {settings.metronome_bpm} BPM
@@ -693,8 +732,9 @@ export function LiveSessionPage() {
               pipeline={pipeline}
               config={cameraConfig}
               angleThreshold={settings.angle_threshold}
-              showCue={phase === 'In Progress'}
-              cueOverride={cueOverride}
+              showCue={phase === 'In Progress' && displayCue !== null}
+              cueOverride={displayCue}
+              hideFeedback={testMode && sessionActive}
               onSnapshot={handleSnapshot}
               onStatusChange={setCameraStatus}
             />
@@ -812,6 +852,16 @@ export function LiveSessionPage() {
         </div>
 
         <div className="feedback-section">
+          {testMode && sessionActive ? (
+            <div className="card test-mode-panel" aria-live="polite">
+              <div className="card-body">
+                <strong>Test mode</strong>
+                <p>Live figures, coaching cues and breath prompts are hidden so the trainee works without help.</p>
+                <div className="test-mode-timer">{formatDuration(Math.max(0, durationSec - elapsedSec))}</div>
+                <p className="form-help">Results appear when the session ends.</p>
+              </div>
+            </div>
+          ) : (
           <FeedbackOverlay
             metrics={metrics}
             phase={phase}
@@ -823,6 +873,7 @@ export function LiveSessionPage() {
               passMark: settings.pass_mark_pct,
             }}
           />
+          )}
         </div>
       </div>
 
@@ -858,6 +909,10 @@ export function LiveSessionPage() {
           {saveState?.kind === 'rejected' && <Banner kind="error">{saveState.message}</Banner>}
           {saveState?.kind === 'invalid' && <Banner kind="warning">{saveState.message}</Banner>}
           <SessionSummary data={summaryData} bpmMin={settings.bpm_min} bpmMax={settings.bpm_max} />
+          {!isTrainee && savedSessionId !== null && <ObservationForm key={savedSessionId} sessionId={savedSessionId} />}
+          {!isTrainee && saveState?.kind === 'queued' && (
+            <p className="form-help mt-3">The trainer observation can be added in Session History once this session has uploaded.</p>
+          )}
         </Modal>
       )}
     </div>

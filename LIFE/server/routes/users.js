@@ -8,6 +8,7 @@ import { authenticate } from '../middleware/auth.js';
 import { adminOnly } from '../middleware/roles.js';
 import { optionalString, optionalBoolean, requiredId, validatePassword, fail, handle } from '../lib/validate.js';
 import { hashPassword } from '../lib/passwords.js';
+import { audit, userLabel } from '../lib/audit.js';
 
 const router = express.Router();
 
@@ -70,6 +71,7 @@ router.post('/', handle(async (req, res) => {
     `).run(username, passwordHash, role);
 
     const user = prepare(`SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`).get(result.lastInsertRowid);
+    audit(req.user, 'user.created', userLabel(user), `Role ${role}`);
     res.status(201).json({ user: toPublic(user) });
 }));
 
@@ -131,6 +133,13 @@ router.put('/:id', handle(async (req, res) => {
     `).run(username, passwordHash, role, nextActive, mustChange, revoke ? 1 : 0, userId);
 
     const updated = prepare(`SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`).get(userId);
+    const changes = [
+        username !== user.username && `username "${user.username}" -> "${username}"`,
+        role !== user.role && `role ${user.role} -> ${role}`,
+        nextActive !== user.is_active && (nextActive ? 'activated' : 'deactivated'),
+        newPasswordHash && 'password reset',
+    ].filter(Boolean);
+    if (changes.length) audit(req.user, 'user.updated', userLabel(updated), changes.join(', '));
     res.json({ user: toPublic(updated) });
 }));
 
@@ -153,6 +162,7 @@ router.delete('/:id', (req, res) => {
     }
 
     prepare('DELETE FROM users WHERE user_id = ?').run(userId);
+    audit(req.user, 'user.deleted', userLabel(user), `Role ${user.role}`);
     res.json({ message: 'User deleted' });
 });
 

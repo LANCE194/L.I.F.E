@@ -19,6 +19,9 @@ import {
 } from '../lib/pdfReport.js';
 import { PROCEDURE_ITEMS, procedureItems, missedItems } from '../lib/procedure.js';
 import { sessionTypeLabel } from '../lib/sessionFilters.js';
+import { audit } from '../lib/audit.js';
+import { OBSERVATION_ITEMS } from './sessions.js';
+import { analyticsFor } from './stats.js';
 
 const wantsPdf = req => String(req.query.format || '').toLowerCase() === 'pdf';
 const fileDate = () => new Date().toISOString().slice(0, 10);
@@ -77,7 +80,8 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
             s.accuracy_pct,
             s.result,
             s.counts,
-            s.procedure_steps
+            s.procedure_steps,
+            s.observation
         FROM sessions s
         JOIN trainees t ON s.trainee_id = t.trainee_id
         WHERE 1=1
@@ -122,6 +126,7 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
             { label: 'Elbow lock', width: 0.8, align: 'right', value: row => `${fixed1(row.elbow_lock_pct)}%` },
             { label: 'Accuracy', width: 0.8, align: 'right', bold: true, value: row => `${fixed1(row.accuracy_pct)}%` },
             { label: 'Procedure', width: 0.8, align: 'right', value: row => (row.counts.procedure_pct === undefined ? '—' : `${Math.round(row.counts.procedure_pct)}%`) },
+            { label: 'CCF', width: 0.6, align: 'right', value: row => (row.counts.ccf_pct === undefined ? '—' : `${Math.round(row.counts.ccf_pct)}%`) },
             { label: 'Result', width: 1.4, bold: true, value: row => row.result, color: resultColor },
         ], rows);
 
@@ -181,15 +186,21 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
         hands_stacked_pct: 'Hands Stacked %',
         aed_shocks: 'AED Shocks',
         procedure_pct: 'Procedure %',
+        ccf_pct: 'Compression Fraction %',
+        test_mode: 'Test Mode (no cues)',
         ...Object.fromEntries(PROCEDURE_ITEMS.map(([key, label]) => [`item_${key}`, label])),
         missed_items: 'Missed Items',
+        ...Object.fromEntries(OBSERVATION_ITEMS.map(([key, label]) => [`obs_${key}`, `Trainer: ${label}`])),
+        obs_note: 'Trainer Note',
+        obs_by: 'Observed By',
         avg_fps: 'Avg FPS',
         inference_ms: 'Avg Inference (ms)',
     };
     const yesNo = value => (value === null ? 'N/A' : value ? 'Yes' : 'No');
     const blankIfMissing = value => (value === undefined || value === null ? '' : value);
-    sendCsv(res, 'life_sessions_export.csv', columns, sessions.map(({ counts: countsText, procedure_steps: stepsText, ...row }) => {
+    sendCsv(res, 'life_sessions_export.csv', columns, sessions.map(({ counts: countsText, procedure_steps: stepsText, observation: observationText, ...row }) => {
         const counts = safeJson(countsText);
+        const observation = safeJson(observationText);
         const session = { ...row, counts, procedure_steps: safeJson(stepsText) };
         const items = procedureItems(session);
         const handsOnly = counts.hands_only === 1;
@@ -208,12 +219,139 @@ router.get('/sessions', trainerOrAdmin, (req, res) => {
             hands_stacked_pct: blankIfMissing(counts.hands_stacked_pct),
             aed_shocks: blankIfMissing(counts.aed_shocks),
             procedure_pct: blankIfMissing(counts.procedure_pct),
+            ccf_pct: blankIfMissing(counts.ccf_pct),
+            test_mode: counts.test_mode === 1 ? 'Yes' : 'No',
             ...Object.fromEntries(PROCEDURE_ITEMS.map(([key]) => [`item_${key}`, yesNo(items[key])])),
             missed_items: missedItems(session).join('; '),
+            ...Object.fromEntries(OBSERVATION_ITEMS.map(([key]) => [`obs_${key}`, typeof observation[key] === 'boolean' ? (observation[key] ? 'Yes' : 'No') : ''])),
+            obs_note: observation.note || '',
+            obs_by: observation.observer || '',
             avg_fps: blankIfMissing(counts.fps),
             inference_ms: blankIfMissing(counts.latency_ms),
         };
     }));
+});
+
+/**
+ * GET /api/export/analytics?days=&organization=&format=pdf|csv&tz_offset_min=
+ * The Analytics page as a printable report (PDF) or a table of every figure (CSV).
+ */
+router.get('/analytics', trainerOrAdmin, (req, res) => {
+    const organization = req.query.organization ? String(req.query.organization).slice(0, 120) : null;
+    const data = analyticsFor(req.query.days ?? '30', req.query, organization);
+    const { practice, actual } = data.summary;
+    const rangeText = data.range_days ? `Last ${data.range_days} days` : 'All time';
+    const pctText = value => (value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}%`);
+    const plain = value => (value === null || value === undefined ? '—' : String(value));
+    const diff = (a, b, unit = ' pts') => (a === null || b === null || a === undefined || b === undefined ? '—' : `${a - b >= 0 ? '+' : ''}${(a - b).toFixed(1)}${unit}`);
+    const measures = [
+        ['Sessions', practice.sessions, actual.sessions, plain, null],
+        ['Trainees', practice.trainees, actual.trainees, plain, null],
+        ['Average accuracy', practice.avg_accuracy, actual.avg_accuracy, pctText, ' pts'],
+        ['Best accuracy', practice.best_accuracy, actual.best_accuracy, pctText, ' pts'],
+        ['Pass rate', practice.pass_rate, actual.pass_rate, pctText, ' pts'],
+        ['Elbows locked', practice.elbow_lock_pct, actual.elbow_lock_pct, pctText, ' pts'],
+        [`Rate on target (${data.bpm_min}–${data.bpm_max}/min)`, practice.rate_in_target_pct, actual.rate_in_target_pct, pctText, ' pts'],
+        ['Average rate (/min)', practice.avg_bpm, actual.avg_bpm, plain, ''],
+        ['Compression fraction', practice.ccf_pct, actual.ccf_pct, pctText, ' pts'],
+        ['Procedure score', practice.procedure_pct, actual.procedure_pct, pctText, ' pts'],
+        ['Not scorable', practice.unscorable_pct, actual.unscorable_pct, pctText, ' pts'],
+        ['Test-mode sessions', practice.test_mode_sessions, actual.test_mode_sessions, plain, null],
+    ];
+    const fileStem = `life_analytics_${data.range_days || 'all'}d_${fileDate()}`;
+
+    if (wantsPdf(req)) {
+        const tz = tzOffsetFrom(req.query);
+        const doc = startReport(res, {
+            filename: `${fileStem}.pdf`, title: 'Analytics: Self-practice vs Actual',
+            filters: [`${rangeText} (${data.from} to ${data.to})`, organization ? `Organization: ${organization}` : 'All organizations'],
+            tzOffsetMin: tz,
+        });
+        summaryRow(doc, [
+            ['Self-practice sessions', String(practice.sessions)],
+            ['Actual sessions', `${actual.sessions} (${data.actual_breakdown.supervised} by trainers, ${data.actual_breakdown.trainee_recorded} by trainees)`],
+            ['Accuracy gap (actual − practice)', diff(actual.avg_accuracy, practice.avg_accuracy)],
+            ['Trainees with both', `${data.comparison.trainees_with_both} (${data.comparison.better_in_actual} better in actual)`],
+        ]);
+        heading(doc, 'All figures');
+        table(doc, [
+            { label: 'Measure', width: 2.4, bold: true, value: m => m[0] },
+            { label: 'Self-practice', width: 1, align: 'right', value: m => m[3](m[1]) },
+            { label: 'Actual', width: 1, align: 'right', value: m => m[3](m[2]) },
+            { label: 'Difference', width: 1, align: 'right', value: m => (m[4] === null ? '—' : diff(m[2], m[1], m[4])) },
+        ], measures);
+        heading(doc, 'Coached vs test mode (no coaching cues)');
+        const { coached, test } = data.coaching_modes;
+        table(doc, [
+            { label: 'Measure', width: 2.4, bold: true, value: m => m[0] },
+            { label: 'Coached', width: 1, align: 'right', value: m => m[1](coached) },
+            { label: 'Test mode', width: 1, align: 'right', value: m => m[1](test) },
+        ], [
+            ['Sessions', s => String(s.sessions)],
+            ['Average accuracy', s => pctText(s.avg_accuracy)],
+            ['Pass rate', s => pctText(s.pass_rate)],
+            ['Elbows locked', s => pctText(s.elbow_lock_pct)],
+            ['Rate on target', s => pctText(s.rate_in_target_pct)],
+            ['Compression fraction', s => pctText(s.ccf_pct)],
+        ]);
+        if (data.observations.some(o => o.practice_observed + o.actual_observed > 0)) {
+            heading(doc, 'Trainer observations (adequate, % of observed sessions)');
+            table(doc, [
+                { label: 'Item', width: 2.4, bold: true, value: o => o.label },
+                { label: 'Self-practice', width: 1, align: 'right', value: o => (o.practice_observed ? `${pctText(o.practice)} of ${o.practice_observed}` : '—') },
+                { label: 'Actual', width: 1, align: 'right', value: o => (o.actual_observed ? `${pctText(o.actual)} of ${o.actual_observed}` : '—') },
+            ], data.observations);
+        }
+        heading(doc, 'Score distribution (% of each kind of session)');
+        table(doc, [
+            { label: 'Accuracy band', width: 2, value: b => b.band },
+            { label: 'Self-practice', width: 1, align: 'right', value: b => `${b.practice.toFixed(1)}% (${b.practice_count})` },
+            { label: 'Actual', width: 1, align: 'right', value: b => `${b.actual.toFixed(1)}% (${b.actual_count})` },
+        ], data.accuracy_distribution);
+        if (data.missed_items.length) {
+            heading(doc, 'Missed procedure steps (% of sessions where the step applied)');
+            table(doc, [
+                { label: 'Step', width: 3, value: m => m.label },
+                { label: 'Self-practice', width: 1, align: 'right', value: m => (m.practice === null ? '—' : `${m.practice.toFixed(1)}%`) },
+                { label: 'Actual', width: 1, align: 'right', value: m => (m.actual === null ? '—' : `${m.actual.toFixed(1)}%`) },
+            ], data.missed_items);
+        }
+        heading(doc, 'Actual-session accuracy by amount of practice');
+        table(doc, [
+            { label: 'Practice', width: 1.6, value: b => b.bucket },
+            { label: 'Trainees', width: 1, align: 'right', value: b => String(b.trainees) },
+            { label: 'Actual accuracy', width: 1, align: 'right', value: b => pctText(b.avg_actual_accuracy) },
+            { label: 'Actual pass rate', width: 1, align: 'right', value: b => pctText(b.actual_pass_rate) },
+        ], data.practice_effect);
+        heading(doc, 'Trainees');
+        table(doc, [
+            { label: 'Trainee', width: 1.8, bold: true, value: t => t.full_name },
+            { label: 'Organization', width: 1.4, value: t => t.organization || '—' },
+            { label: 'Self-practice', width: 0.8, align: 'right', value: t => String(t.practice_sessions) },
+            { label: 'Practice avg', width: 0.8, align: 'right', value: t => pctText(t.practice_avg) },
+            { label: 'Actual', width: 0.7, align: 'right', value: t => String(t.actual_sessions) },
+            { label: 'Actual avg', width: 0.8, align: 'right', value: t => pctText(t.actual_avg) },
+            { label: 'Gap', width: 0.8, align: 'right', bold: true, value: t => (t.gap === null ? '—' : `${t.gap > 0 ? '+' : ''}${t.gap.toFixed(1)} pts`), color: t => (t.gap === null ? COLORS.muted : t.gap >= 0 ? COLORS.green : COLORS.crimson) },
+        ], data.trainees);
+        return finishReport(doc);
+    }
+
+    // CSV: one table, section | measure | self-practice | actual.
+    const rows = [
+        ...measures.map(m => ({ section: 'Summary', measure: m[0], practice: m[1] ?? '', actual: m[2] ?? '' })),
+        ...['coached', 'test'].flatMap(mode => [
+            ['Sessions', 'sessions'], ['Average accuracy %', 'avg_accuracy'], ['Pass rate %', 'pass_rate'], ['Compression fraction %', 'ccf_pct'],
+        ].map(([label, key]) => ({ section: mode === 'coached' ? 'Coached' : 'Test mode', measure: label, practice: '', actual: data.coaching_modes[mode][key] ?? '' }))),
+        ...data.observations.map(o => ({ section: 'Trainer observation (adequate %)', measure: o.label, practice: o.practice ?? '', actual: o.actual ?? '' })),
+        ...data.accuracy_distribution.map(b => ({ section: 'Score distribution (% of sessions)', measure: b.band, practice: b.practice, actual: b.actual })),
+        ...data.rate_bands.map(b => ({ section: 'Compression rate (% of sessions)', measure: b.band, practice: b.practice, actual: b.actual })),
+        ...data.missed_items.map(m => ({ section: 'Missed procedure step (%)', measure: m.label, practice: m.practice ?? '', actual: m.actual ?? '' })),
+        ...data.weekdays.map(d => ({ section: 'Sessions by weekday', measure: d.day, practice: d.practice, actual: d.actual })),
+        ...data.trend.map(t => ({ section: `Accuracy over time (${data.granularity} from)`, measure: t.start, practice: t.practice_accuracy ?? '', actual: t.actual_accuracy ?? '' })),
+        ...data.practice_effect.map(b => ({ section: 'Actual accuracy by practice amount', measure: `${b.bucket} (${b.trainees} trainees)`, practice: '', actual: b.avg_actual_accuracy ?? '' })),
+        ...data.trainees.map(t => ({ section: 'Trainee average accuracy', measure: t.full_name, practice: t.practice_avg ?? '', actual: t.actual_avg ?? '' })),
+    ];
+    sendCsv(res, `${fileStem}.csv`, { section: 'Section', measure: 'Measure', practice: 'Self-practice', actual: 'Actual' }, rows);
 });
 
 /**
@@ -572,6 +710,7 @@ export function sendCertificatePdf(req, res, session) {
  * file that can be restored, use Settings -> Download backup (.db).
  */
 router.get('/all', adminOnly, (req, res) => {
+    audit(req.user, 'export.full_data', 'Full data export (JSON)');
     const details = prepare('SELECT session_id, ts, bpm, elbow_angle, elbow_locked FROM session_details ORDER BY session_id, ts').all();
     const bySession = new Map();
     for (const { session_id: sessionId, ...detail } of details) {

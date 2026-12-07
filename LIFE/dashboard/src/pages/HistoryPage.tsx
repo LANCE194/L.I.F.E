@@ -22,6 +22,7 @@ import {
   sessionTypeInfo,
 } from '../utils/format';
 import { CHECKLIST } from '../cpr/protocol';
+import { ObservationForm } from '../components/ObservationForm';
 import './HistoryPage.css';
 
 const PROCEDURE_STEP_LABELS = CHECKLIST.map(item => [item.key, item.done] as const);
@@ -207,6 +208,7 @@ export function HistoryPage() {
                       <td>
                         {session.trainee_name}
                         {sessionTypeInfo(session.counts).label !== 'Supervised' && <span className={`badge ${sessionTypeInfo(session.counts).badge} self-badge`} title={sessionTypeInfo(session.counts).title}>{sessionTypeInfo(session.counts).label}</span>}
+                        {session.counts.test_mode === 1 && <span className="badge badge-gold self-badge" title="Recorded in test mode: no coaching cues">Test</span>}
                       </td>
                       <td>{session.organization || <span className="text-muted">—</span>}</td>
                       <td>{formatDuration(session.duration_sec)}</td>
@@ -284,6 +286,10 @@ export function HistoryPage() {
           isAdmin={isAdmin}
           onDelete={() => void deleteSession(selected)}
           onClose={() => setSelected(null)}
+          onObservationSaved={observation => {
+            setSelected(current => current && { ...current, observation });
+            setSessions(list => list.map(item => (item.session_id === selected.session_id ? { ...item, observation } : item)));
+          }}
         />
       )}
     </div>
@@ -296,7 +302,9 @@ function SessionDetailModal({
   isAdmin,
   onDelete,
   onClose,
+  onObservationSaved,
 }: {
+  onObservationSaved?: (observation: Session['observation']) => void;
   session: SessionWithDetails;
   settings: { pass_mark_pct: number; bpm_min: number; bpm_max: number; angle_threshold: number };
   isAdmin: boolean;
@@ -353,7 +361,17 @@ function SessionDetailModal({
           value={`${formatNumber(session.accuracy_pct)}%`}
           tone={accuracyClass(session.accuracy_pct, settings.pass_mark_pct)}
         />
+        {counts.ccf_pct !== undefined && (
+          <SummaryCard
+            label="Compression fraction"
+            value={`${counts.ccf_pct.toFixed(0)}%`}
+            tone={counts.ccf_pct >= 80 ? 'success' : counts.ccf_pct >= 60 ? 'warning' : 'danger'}
+          />
+        )}
       </div>
+      {counts.test_mode === 1 && (
+        <p className="form-help" style={{ marginTop: -12, marginBottom: 12 }}><span className="badge badge-gold">Test mode</span> Recorded without coaching cues, metronome or live figures.</p>
+      )}
 
       {(counts.hands_stacked_pct !== undefined || counts.breath_cycles !== undefined || counts.hands_only !== undefined) && (
         <p className="form-help" style={{ marginTop: -12, marginBottom: 12 }}>
@@ -386,8 +404,10 @@ function SessionDetailModal({
         </ul>
       </div>
 
+      <ObservationForm key={session.session_id} sessionId={session.session_id} initial={session.observation} onSaved={onObservationSaved} />
+
       {points.length > 0 ? (
-        <div className="detail-charts">
+        <div className="detail-charts" style={{ marginTop: 20 }}>
           <div className="chart-card">
             <h3>BPM over time</h3>
             <div className="chart-container" style={{ height: 250 }}>

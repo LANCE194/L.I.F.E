@@ -4,6 +4,7 @@
  */
 
 import express from 'express';
+import { audit } from '../lib/audit.js';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -74,17 +75,22 @@ router.get('/', practiceAccess, (req, res) => {
 
 router.put('/', adminOnly, (req, res) => {
     const clean = validateSettings(req.body?.settings);
+    const before = readSettings();
+    const changed = Object.entries(clean).filter(([key, value]) => String(before[key]) !== String(value));
     const upsert = prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
     transaction(() => {
         for (const [key, value] of Object.entries(clean)) upsert.run(key, String(value));
     });
+    if (changed.length) audit(req.user, 'settings.updated', 'Settings', changed.map(([key, value]) => `${key}: ${before[key]} -> ${value}`).join(', '));
     res.json({ settings: readSettings() });
 });
 
 router.put('/:key', adminOnly, (req, res) => {
     const clean = validateSettings({ [req.params.key]: req.body?.value });
     const [[key, value]] = Object.entries(clean);
+    const previous = readSettings()[key];
     prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, String(value));
+    if (String(previous) !== String(value)) audit(req.user, 'settings.updated', 'Settings', `${key}: ${previous} -> ${value}`);
     res.json({ key, value });
 });
 
@@ -101,6 +107,7 @@ router.post('/backup', adminOnly, handle(async (req, res) => {
     const backupPath = path.join(backupDir(), `life_backup_${stampNow()}.db`);
     try {
         await backupDatabase(backupPath);
+        audit(req.user, 'backup.created', path.basename(backupPath));
         res.json({ message: 'Backup created successfully', path: backupPath });
     } catch (err) {
         console.error('Backup error:', err);
@@ -118,6 +125,7 @@ router.get('/backup/download', adminOnly, handle(async (req, res) => {
     const tempFile = path.join(tempDir, 'life.db');
     try {
         await backupDatabase(tempFile);
+        audit(req.user, 'backup.downloaded', 'Database backup (.db)');
         res.setHeader('Content-Type', 'application/vnd.sqlite3');
         res.setHeader('Content-Disposition', attachmentHeader(`life_backup_${stampNow()}.db`));
         res.setHeader('Cache-Control', 'no-store');

@@ -4,6 +4,7 @@
  */
 
 import express from 'express';
+import { audit } from '../lib/audit.js';
 import bcrypt from 'bcryptjs';
 import { prepare } from '../db.js';
 import { generateToken, authenticate } from '../middleware/auth.js';
@@ -135,10 +136,12 @@ router.post('/login', handle(async (req, res) => {
 
     if (!validPassword) {
         recordFailure(addressKeys);
+        audit(user ? { userId: user.user_id, username: user.username } : null, 'auth.login_failed', `Username "${username.trim().slice(0, 40)}"`, user ? 'Wrong password' : 'Unknown or inactive username');
         return res.status(401).json({ error: 'Invalid username or password' });
     }
 
     clearFailures(keys);
+    audit({ userId: user.user_id, username: user.username }, 'auth.login', `${user.role} account`);
     res.json({ token: generateToken(user), user: publicUser(user) });
 }));
 
@@ -197,6 +200,7 @@ router.post('/change-password', authenticate, handle(async (req, res) => {
     `).run(await hashPassword(newPassword), user.user_id);
 
     const updated = prepare('SELECT * FROM users WHERE user_id = ?').get(user.user_id);
+    audit(req.user, 'auth.password_changed', `${user.role} account`);
     res.json({ message: 'Password changed successfully', token: generateToken(updated), user: publicUser(updated) });
 }));
 

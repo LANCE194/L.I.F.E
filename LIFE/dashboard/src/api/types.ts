@@ -79,6 +79,111 @@ export interface MyProgressResponse {
   pass_mark_pct: number;
   /** Place on the overall leaderboard (all sessions), or null before the first session. */
   ranking: { rank: number; total_ranked: number; avg_accuracy: number } | null;
+  bpm_min?: number;
+  bpm_max?: number;
+  achievements?: Achievements;
+  coaching?: CoachingTips;
+  practice_vs_actual?: {
+    practice: AnalyticsSummary;
+    actual: AnalyticsSummary;
+    trend: AnalyticsTrendPoint[];
+    granularity: 'day' | 'week' | 'month';
+  };
+}
+
+export interface Badge {
+  key: string;
+  title: string;
+  description: string;
+  earned: boolean;
+  earned_at: string | null;
+  progress: { value: number; target: number } | null;
+}
+
+export interface Achievements {
+  badges: Badge[];
+  streak: { current: number; best: number };
+  weekly_goal: { goal: number; this_week: number; met: boolean };
+}
+
+export interface CoachingTip {
+  key: string;
+  title: string;
+  detail: string;
+  drill: string;
+  importance: 'high' | 'medium' | 'low';
+}
+
+export interface CoachingTips {
+  based_on: number;
+  focus: CoachingTip[];
+  strengths: string[];
+}
+
+export interface Announcement {
+  announcement_id: number;
+  title: string;
+  body: string | null;
+  audience: 'all' | 'trainees' | 'staff';
+  pinned: boolean;
+  expires_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface AuditEntry {
+  log_id: number;
+  created_at: string;
+  user_id: number | null;
+  username: string | null;
+  action: string;
+  target: string | null;
+  details: string | null;
+}
+
+export interface SurveySection {
+  code: string;
+  title: string;
+  items: { code: string; text: string }[];
+}
+
+export interface SurveyForm {
+  sections: SurveySection[];
+  scale: { score: number; label: string }[];
+  group: 'Trainee' | 'Trainer';
+  response: { answers: Record<string, number>; comment: string; created_at: string; updated_at: string } | null;
+}
+
+export interface LikertDescription {
+  n: number;
+  weightedMean: number | null;
+  sd: number | null;
+  interpretation: string;
+}
+
+export interface SurveyResults {
+  summary: {
+    respondents: number;
+    items: (LikertDescription & { code: string; characteristic: string; frequency: number[] })[];
+    characteristics: (LikertDescription & { characteristic: string })[];
+    overall: LikertDescription;
+    groups: { group: string; respondents: number; characteristics: (LikertDescription & { characteristic: string })[]; overall: LikertDescription }[];
+  };
+  by_group: { Trainee: number; Trainer: number };
+  comments: { group: string; comment: string; date: string }[];
+  sections: SurveySection[];
+}
+
+export interface ImportRow {
+  full_name: string;
+  organization?: string;
+  notes?: string;
+  consent_given?: string | boolean;
+}
+
+export interface ImportResult {
+  created: { row: number; trainee: Trainee; account: TraineeCredentials | null }[];
+  skipped: { row: number; name: string; reason: string }[];
 }
 
 export interface TraineeUpdateRequest {
@@ -126,6 +231,10 @@ export interface SessionCounts {
   long_pauses?: number;
   /** Share of applicable CPR procedure items followed (0-100). */
   procedure_pct?: number;
+  /** Chest compression fraction: share of the session spent compressing (0-100). */
+  ccf_pct?: number;
+  /** 1 when the session ran in test mode (no coaching cues, metronome or live figures). */
+  test_mode?: number;
   /** 1 when a trainee recorded a practice session on their own account (set by the server). */
   self_practice?: number;
   /** 1 when a trainee recorded an actual session on their own account (set by the server). */
@@ -155,10 +264,28 @@ export interface Session {
   accuracy_pct: number;
   counts: SessionCounts;
   procedure_steps?: ProcedureSteps;
+  /** What the trainer observed that the camera cannot measure (empty object = not observed). */
+  observation?: SessionObservation | Record<string, never>;
   result: 'Pass' | 'Needs Improvement';
   trainee_name?: string;
   organization?: string;
 }
+
+/** true = adequate, false = needs work, null = not judged. */
+export interface SessionObservation {
+  depth_ok: boolean | null;
+  recoil_ok: boolean | null;
+  hand_position_ok: boolean | null;
+  note: string;
+  observer?: string;
+  observed_at?: string;
+}
+
+export const OBSERVATION_ITEMS: { key: 'depth_ok' | 'recoil_ok' | 'hand_position_ok'; label: string; hint: string }[] = [
+  { key: 'depth_ok', label: 'Compression depth', hint: 'About 5–6 cm (2–2.4 in) on an adult' },
+  { key: 'recoil_ok', label: 'Full chest recoil', hint: 'Chest comes all the way back up between compressions' },
+  { key: 'hand_position_ok', label: 'Hand position', hint: 'Heel of the hand on the centre of the chest (lower half of the breastbone)' },
+];
 
 export interface SessionDetail {
   detail_id: number;
@@ -180,6 +307,8 @@ export interface SessionCreateRequest {
   counts: SessionCounts;
   procedure_steps?: ProcedureSteps;
   details?: SessionDetailCreateRequest[];
+  /** 1 = test mode (no coaching cues). */
+  test_mode?: number;
   /** Trainee accounts only: 'practice' (default) or 'actual'. Ignored for staff sessions. */
   session_type?: TraineeSessionType;
 }
@@ -342,6 +471,9 @@ export interface AnalyticsSummary {
   elbow_lock_pct: number | null;
   avg_compressions: number | null;
   avg_duration_sec: number | null;
+  /** Average chest compression fraction (sessions that recorded it). */
+  ccf_pct: number | null;
+  test_mode_sessions: number;
   /** Average procedure score (step-by-step checklist), sessions that tracked it. */
   procedure_pct: number | null;
   /** Compressions the camera could not score, in % of all compressions. */
@@ -408,6 +540,11 @@ export interface AnalyticsResponse {
   weekdays: { day: string; practice: number; actual: number }[];
   practice_effect: { bucket: string; trainees: number; avg_actual_accuracy: number | null; actual_pass_rate: number | null }[];
   trainees: AnalyticsTrainee[];
+  coaching_modes: { coached: AnalyticsSummary; test: AnalyticsSummary };
+  observations: { key: string; label: string; practice: number | null; actual: number | null; practice_observed: number; actual_observed: number }[];
+  /** Set by the server only. */
+  organization?: string | null;
+  organizations?: string[];
 }
 
 export interface TraineeStats {
@@ -433,6 +570,8 @@ export interface TraineeStatsResponse {
   trainee: Trainee;
   stats: TraineeStats;
   progress: TraineeProgressPoint[];
+  achievements?: Achievements;
+  coaching?: CoachingTips;
 }
 
 // Settings

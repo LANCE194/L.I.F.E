@@ -7,6 +7,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { api, type TraineeStatsResponse } from '../api/client';
 import { errorMessage, formatDate, formatDuration } from '../utils/format';
 import { Banner, Modal, Spinner } from './ui';
+import { BadgeGrid, CoachingCard } from './TraineeMotivation';
 
 export function TraineeProfile({ traineeId, passMark, onClose }: { traineeId: number; passMark: number; onClose: () => void }) {
   const [data, setData] = useState<TraineeStatsResponse | null>(null);
@@ -65,6 +66,15 @@ export function TraineeProfile({ traineeId, passMark, onClose }: { traineeId: nu
             </div>
           ) : (
             <p className="text-muted">No sessions recorded yet.</p>
+          )}
+          {data.coaching && <div className="mt-4"><CoachingCard coaching={data.coaching} audience="staff" /></div>}
+          {data.achievements && (
+            <div className="mt-4">
+              <p className="form-help" style={{ marginBottom: 8 }}>
+                Weekly goal {data.achievements.weekly_goal.this_week}/{data.achievements.weekly_goal.goal} this week · streak {data.achievements.streak.current} day(s), best {data.achievements.streak.best}
+              </p>
+              <BadgeGrid achievements={data.achievements} compact />
+            </div>
           )}
         </>
       )}

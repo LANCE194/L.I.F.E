@@ -958,3 +958,193 @@ test('analytics compare self-practice with actual sessions; staff only; range va
     assert.equal((await api('GET', '/api/stats/analytics', { token })).status, 403);
     assert.equal((await api('GET', '/api/stats/analytics', { token: trainerToken })).status, 200);
 });
+
+// ---------- Features added with the analytics follow-up ----------
+
+const details = (count, gapMs = 545, start = 1_700_000_000_000) =>
+    Array.from({ length: count }, (_, i) => ({ ts: start + i * gapMs, bpm: 110, elbow_angle: 170, elbow_locked: true }));
+
+test('compression fraction is worked out by the server from the compression times', async () => {
+    const { id, token } = await traineeWithAccount('Ccf Person');
+    // 100 s of steady compressions in a 120 s session -> about 83%.
+    const saved = await api('POST', '/api/sessions', { token, body: sessionBody(id, 90, { details: details(184), counts: { total: 184, ccf_pct: 5 } }) });
+    assert.equal(saved.status, 201);
+    assert.ok(Math.abs(saved.json.session.counts.ccf_pct - 83.6) < 1, `ccf ${saved.json.session.counts.ccf_pct}`);
+    // A long pause (breaths) is not hands-on time.
+    const paused = [...details(90), ...details(90, 545, 1_700_000_000_000 + 90 * 545 + 20_000)];
+    const withPause = await api('POST', '/api/sessions', { token, body: sessionBody(id, 90, { details: paused, test_mode: 1, counts: { total: 180, test_mode: 1 } }) });
+    assert.ok(withPause.json.session.counts.ccf_pct < saved.json.session.counts.ccf_pct);
+    assert.equal(withPause.json.session.counts.test_mode, 1);
+});
+
+test('trainer observations: staff record depth/recoil/hand position, exported, trainees see feedback', async () => {
+    const { id, token } = await traineeWithAccount('Observed Person', 'Obs Org');
+    const saved = await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, 85) });
+    const sid = saved.json.session.session_id;
+
+    const bad = await api('PUT', `/api/sessions/${sid}/observation`, { token: trainerToken, body: { depth_ok: 'yes' } });
+    assert.equal(bad.status, 400);
+    assert.equal((await api('PUT', `/api/sessions/${sid}/observation`, { token, body: { depth_ok: true } })).status, 403);
+
+    const put = await api('PUT', `/api/sessions/${sid}/observation`, {
+        token: trainerToken, body: { depth_ok: false, recoil_ok: true, hand_position_ok: null, note: 'Push deeper, about 5 cm' },
+    });
+    assert.equal(put.status, 200);
+    assert.equal(put.json.observation.observer.length > 0, true);
+    const detail = await api('GET', `/api/sessions/${sid}`, { token: adminToken });
+    assert.deepEqual(
+        { d: detail.json.session.observation.depth_ok, r: detail.json.session.observation.recoil_ok, h: detail.json.session.observation.hand_position_ok },
+        { d: false, r: true, h: null },
+    );
+
+    const csv = await api('GET', `/api/export/sessions?trainee_id=${id}`, { token: adminToken });
+    assert.match(csv.text, /Trainer: Compression depth adequate/);
+    assert.match(csv.text, /Push deeper, about 5 cm/);
+    assert.match(csv.text, /Compression Fraction %/);
+
+    const mine = await api('GET', '/api/me/progress', { token });
+    assert.equal(mine.json.sessions.find(s => s.session_id === sid).observation.note, 'Push deeper, about 5 cm');
+
+    const analytics = await api('GET', '/api/stats/analytics?days=7&organization=Obs%20Org', { token: adminToken });
+    assert.equal(analytics.json.organization, 'Obs Org');
+    assert.equal(analytics.json.summary.actual.sessions, 1);
+    assert.deepEqual(analytics.json.observations.find(o => o.key === 'depth_ok'), { key: 'depth_ok', label: 'Compression depth adequate', practice_observed: 0, practice: null, actual_observed: 1, actual: 0 });
+    assert.ok(analytics.json.organizations.includes('Obs Org'));
+
+    // Clearing the observation empties it.
+    const cleared = await api('PUT', `/api/sessions/${sid}/observation`, { token: trainerToken, body: { depth_ok: null, recoil_ok: null, hand_position_ok: null, note: '' } });
+    assert.deepEqual(cleared.json.observation, {});
+});
+
+test('analytics export: PDF and CSV for staff; coached vs test mode counted', async () => {
+    const pdf = await api('GET', '/api/export/analytics?days=30&format=pdf', { token: trainerToken });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    const csv = await api('GET', '/api/export/analytics?days=all', { token: adminToken });
+    assert.equal(csv.status, 200);
+    assert.match(csv.text, /Section,Measure,Self-practice,Actual/);
+    assert.match(csv.text, /Test mode/);
+    const data = (await api('GET', '/api/stats/analytics?days=all', { token: adminToken })).json;
+    assert.ok(data.coaching_modes.test.sessions >= 1);
+    assert.equal(data.coaching_modes.test.sessions + data.coaching_modes.coached.sessions, data.summary.practice.sessions + data.summary.actual.sessions);
+});
+
+test('evaluation survey: every role answers once (updates allowed); admin sees results and CSV', async () => {
+    const { token } = await traineeWithAccount('Survey Person');
+    const form = await api('GET', '/api/survey', { token });
+    assert.equal(form.status, 200);
+    assert.equal(form.json.group, 'Trainee');
+    const codes = form.json.sections.flatMap(section => section.items.map(item => item.code));
+    assert.equal(codes.length, 24);
+
+    const partial = await api('PUT', '/api/survey', { token, body: { answers: { FS1: 5 } } });
+    assert.equal(partial.status, 400);
+    const answers = Object.fromEntries(codes.map(code => [code, 4]));
+    assert.equal((await api('PUT', '/api/survey', { token, body: { answers, comment: 'Helpful' } })).status, 200);
+    assert.equal((await api('PUT', '/api/survey', { token, body: { answers: { ...answers, FS1: 5 } } })).status, 200);
+    assert.equal((await api('PUT', '/api/survey', { token: trainerToken, body: { answers: Object.fromEntries(codes.map(code => [code, 5])) } })).status, 200);
+    assert.equal((await api('GET', '/api/survey', { token })).json.response.answers.FS1, 5);
+
+    assert.equal((await api('GET', '/api/survey/results', { token })).status, 403);
+    const results = (await api('GET', '/api/survey/results', { token: adminToken })).json;
+    assert.equal(results.summary.respondents, 2);
+    const fs1 = results.summary.items.find(item => item.code === 'FS1');
+    assert.equal(fs1.weightedMean, 5);
+    assert.deepEqual(results.by_group, { Trainee: 1, Trainer: 1 });
+    assert.equal(results.summary.groups.length, 2);
+
+    const csv = await api('GET', '/api/survey/export', { token: adminToken });
+    assert.match(csv.text, /respondent,group,FS1/);
+    assert.equal(csv.text.trim().split('\n').length, 3);
+});
+
+test('activity log records admin actions; admin only; filter and CSV', async () => {
+    const created = await api('POST', '/api/trainees', { token: adminToken, body: { full_name: 'Logged Person', consent_given: true } });
+    await api('PUT', `/api/trainees/${created.json.trainee.trainee_id}`, { token: adminToken, body: { organization: 'Log Org' } });
+    await api('PUT', '/api/settings', { token: adminToken, body: { settings: { metronome_bpm: 112 } } });
+
+    assert.equal((await api('GET', '/api/audit', { token: trainerToken })).status, 403);
+    const log = (await api('GET', '/api/audit?search=Logged%20Person', { token: adminToken })).json;
+    assert.deepEqual(log.entries.map(e => e.action).sort(), ['trainee.created', 'trainee.updated']);
+    assert.match(log.entries.find(e => e.action === 'trainee.updated').details, /organization -> Log Org/);
+    const settings = (await api('GET', '/api/audit?action=settings', { token: adminToken })).json;
+    assert.ok(settings.entries.some(e => /metronome_bpm: \d+ -> 112/.test(e.details)));
+    assert.ok(log.actions.includes('auth.login'));
+    const csv = await api('GET', '/api/audit/export?action=trainee', { token: adminToken });
+    assert.match(csv.text, /Logged Person/);
+});
+
+test('announcements: admins publish; trainees and staff see their audience; expired hidden', async () => {
+    const { token } = await traineeWithAccount('Notice Reader');
+    const post = body => api('POST', '/api/announcements', { token: adminToken, body });
+    const forTrainees = await post({ title: 'Assessment on Friday', body: 'Bring a towel', audience: 'trainees', pinned: true });
+    assert.equal(forTrainees.status, 201);
+    await post({ title: 'Staff meeting', audience: 'staff' });
+    await post({ title: 'Old news', audience: 'all', expires_at: '2020-01-01T00:00:00Z' });
+    assert.equal((await post({ title: '', audience: 'all' })).status, 400);
+    assert.equal((await api('POST', '/api/announcements', { token: trainerToken, body: { title: 'x' } })).status, 403);
+
+    const titles = async t => (await api('GET', '/api/announcements', { token: t })).json.announcements.map(a => a.title);
+    assert.ok((await titles(token)).includes('Assessment on Friday'));
+    assert.ok(!(await titles(token)).includes('Staff meeting'));
+    assert.ok((await titles(trainerToken)).includes('Staff meeting'));
+    assert.ok(!(await titles(trainerToken)).includes('Assessment on Friday'));
+    assert.ok(!(await titles(adminToken)).includes('Old news'));
+    const all = (await api('GET', '/api/announcements?all=1', { token: adminToken })).json.announcements;
+    assert.ok(all.some(a => a.title === 'Old news'));
+
+    const id = forTrainees.json.announcement.announcement_id;
+    const edited = await api('PUT', `/api/announcements/${id}`, { token: adminToken, body: { title: 'Assessment moved to Monday' } });
+    assert.equal(edited.json.announcement.title, 'Assessment moved to Monday');
+    assert.equal(edited.json.announcement.audience, 'trainees');
+    assert.equal((await api('DELETE', `/api/announcements/${id}`, { token: adminToken })).status, 200);
+    assert.ok(!(await titles(token)).includes('Assessment moved to Monday'));
+});
+
+test('bulk import: valid rows added (with accounts), duplicates and invalid rows skipped', async () => {
+    const rows = [
+        { full_name: 'Import One', organization: 'Batch A', consent_given: 'Yes' },
+        { full_name: 'Import Two', organization: 'Batch A', consent_given: 'no' },
+        { full_name: 'import one', organization: 'batch a' }, // duplicate of row 1
+        { full_name: '', organization: 'Batch A' },
+    ];
+    assert.equal((await api('POST', '/api/trainees/import', { token: trainerToken, body: { rows } })).status, 403);
+    const res = await api('POST', '/api/trainees/import', { token: adminToken, body: { rows, create_accounts: true } });
+    assert.equal(res.status, 201);
+    assert.deepEqual(res.json.created.map(c => [c.row, c.trainee.full_name, c.trainee.consent_given]), [[1, 'Import One', true], [2, 'Import Two', false]]);
+    assert.ok(res.json.created.every(c => c.account && c.account.temporary_password.length === 10));
+    assert.deepEqual(res.json.skipped.map(s => s.row), [3, 4]);
+    // Importing the same list again skips everything.
+    const again = await api('POST', '/api/trainees/import', { token: adminToken, body: { rows: rows.slice(0, 2) } });
+    assert.equal(again.json.created.length, 0);
+    assert.equal(again.json.skipped.length, 2);
+});
+
+test('trainee progress: badges, streak, weekly goal and coaching tips', async () => {
+    const { id, token } = await traineeWithAccount('Badge Person');
+    for (const accuracy of [92, 70, 85]) {
+        await api('POST', '/api/sessions', { token, body: sessionBody(id, accuracy, { avg_bpm: 90, details: details(150) }) });
+    }
+    const progress = (await api('GET', `/api/me/progress?tz_offset_min=${new Date().getTimezoneOffset()}`, { token })).json;
+    const badge = key => progress.achievements.badges.find(b => b.key === key);
+    assert.equal(badge('first_session').earned, true);
+    assert.equal(badge('first_pass').earned, true);
+    assert.equal(badge('accuracy_90').earned, true);
+    assert.deepEqual(badge('sessions_5').progress, { value: 3, target: 5 });
+    assert.equal(progress.achievements.streak.current, 1);
+    assert.equal(progress.achievements.weekly_goal.this_week, 3);
+    assert.equal(progress.achievements.weekly_goal.met, true);
+    assert.equal(badge('goal_met').earned, true);
+    assert.equal(progress.coaching.based_on, 3);
+    assert.equal(progress.coaching.focus[0].key, 'rate_slow');
+    assert.equal(progress.practice_vs_actual.practice.sessions, 3);
+
+    assert.equal((await api('PUT', '/api/me/goal', { token, body: { weekly_goal: 20 } })).status, 400);
+    assert.equal((await api('PUT', '/api/me/goal', { token, body: { weekly_goal: 5 } })).json.weekly_goal, 5);
+    const after = (await api('GET', '/api/me/progress', { token })).json;
+    assert.deepEqual({ goal: after.achievements.weekly_goal.goal, met: after.achievements.weekly_goal.met }, { goal: 5, met: false });
+
+    const staffView = (await api('GET', `/api/stats/trainee/${id}`, { token: trainerToken })).json;
+    assert.equal(staffView.coaching.focus[0].key, 'rate_slow');
+    assert.equal(staffView.achievements.badges.length, progress.achievements.badges.length);
+});

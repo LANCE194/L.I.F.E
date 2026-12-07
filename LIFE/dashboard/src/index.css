@@ -958,3 +958,7 @@ textarea.form-input {
   .kpi { padding: 14px 16px; }
   .kpi-value { font-size: 24px; }
 }
+
+/* Inline text button (e.g. "Download a template") */
+.btn-link { background: none; border: 0; padding: 0; color: var(--info); font: inherit; text-decoration: underline; cursor: pointer; }
+.btn-link:hover { color: var(--primary); }

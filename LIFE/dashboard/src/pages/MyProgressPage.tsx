@@ -7,7 +7,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { api, downloadBlob, type MyProgressResponse } from '../api/client';
+import { api, downloadBlob, type Announcement, type MyProgressResponse } from '../api/client';
+import { AnnouncementsFeed, BadgeGrid, CoachingCard, GoalAndStreak } from '../components/TraineeMotivation';
+import { hasObservation, ObservationView } from '../components/ObservationForm';
+import { SERIES } from '../utils/seriesColors';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { Banner, DownloadMenu, EmptyState, Kpi, ResultBadge, Spinner } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
@@ -22,6 +25,11 @@ export function MyProgressPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [certificateFor, setCertificateFor] = useState<number | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+
+  useEffect(() => {
+    api.getAnnouncements().then(res => setAnnouncements(res.announcements)).catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +93,8 @@ export function MyProgressPage() {
         </div>
       </section>
 
+      <AnnouncementsFeed announcements={announcements} />
+
       <div className="progress-toolbar">
         <div>
           <h2 className="section-title">Your results</h2>
@@ -118,8 +128,22 @@ export function MyProgressPage() {
             <Kpi label="Average accuracy" value={`${formatNumber(stats.avg_accuracy)}%`} valueTone={accuracyClass(stats.avg_accuracy, passMark)} icon={<CheckCircleIcon size={18} />} tone="success" hint={`Pass mark ${passMark}%`} />
             <Kpi label="Best accuracy" value={`${formatNumber(stats.best_accuracy)}%`} valueTone={accuracyClass(stats.best_accuracy, passMark)} icon={<SparkleIcon size={18} />} tone="gold" hint="Your personal best" />
             <Kpi label="Sessions passed" value={`${stats.pass_rate}%`} icon={<MedalIcon size={18} />} tone="accent" hint={`${stats.total_sessions} session${stats.total_sessions === 1 ? '' : 's'} · ${selfCount} self-practice`} />
-            <Kpi label="Average rate" value={formatNumber(stats.avg_bpm)} icon={<PulseIcon size={18} />} tone="warning" hint="Target 100–120 per min" />
+            <Kpi label="Average rate" value={formatNumber(stats.avg_bpm)} icon={<PulseIcon size={18} />} tone="warning" hint={`Target ${data.bpm_min ?? 100}–${data.bpm_max ?? 120} per min`} />
           </div>
+
+          {data.achievements && (
+            <GoalAndStreak
+              achievements={data.achievements}
+              onSaveGoal={async goal => {
+                try {
+                  await api.setWeeklyGoal(goal);
+                  await load();
+                } catch (err) {
+                  setError(errorMessage(err, 'Could not save your goal'));
+                }
+              }}
+            />
+          )}
 
           {latest && (
             <div className="card latest-card">
@@ -137,10 +161,28 @@ export function MyProgressPage() {
                   <span><strong>{formatNumber(latest.avg_bpm)}</strong> per min</span>
                   {latest.counts.procedure_pct !== undefined && <span><strong>{latest.counts.procedure_pct.toFixed(0)}%</strong> procedure</span>}
                 </div>
-                <div className="latest-tip"><SparkleIcon size={16} /> {tipFor(latest.avg_bpm, latest.elbow_lock_pct, latest.counts.procedure_pct)}</div>
+                {latest.counts.ccf_pct !== undefined && (
+                  <div className="latest-metrics" style={{ marginTop: 4 }}>
+                    <span><strong>{latest.counts.ccf_pct.toFixed(0)}%</strong> time compressing</span>
+                    {latest.counts.test_mode === 1 && <span className="badge badge-gold">Test mode</span>}
+                  </div>
+                )}
+                {hasObservation(latest.observation) ? (
+                  <div className="latest-feedback"><strong>Trainer feedback</strong><ObservationView observation={latest.observation} /></div>
+                ) : (
+                  !data.coaching?.focus.length && <div className="latest-tip"><SparkleIcon size={16} /> {tipFor(latest.avg_bpm, latest.elbow_lock_pct, latest.counts.procedure_pct)}</div>
+                )}
               </div>
             </div>
           )}
+
+          {data.coaching && <CoachingCard coaching={data.coaching} />}
+
+          {data.practice_vs_actual && data.practice_vs_actual.practice.sessions > 0 && data.practice_vs_actual.actual.sessions > 0 && (
+            <PracticeVsActual comparison={data.practice_vs_actual} passMark={passMark} />
+          )}
+
+          {data.achievements && <BadgeGrid achievements={data.achievements} />}
 
           {data.progress.length > 1 && (
             <div className="card">
@@ -177,7 +219,7 @@ export function MyProgressPage() {
                 <table className="table nowrap-table">
                   <thead>
                     <tr>
-                      <th>Date</th><th>Type</th><th>Duration</th><th>Compressions</th><th>Rate</th><th>Elbow lock</th><th>Accuracy</th><th>Procedure</th><th>Result</th><th aria-label="Certificate" />
+                      <th>Date</th><th>Type</th><th>Duration</th><th>Compressions</th><th>Rate</th><th>Elbow lock</th><th>Accuracy</th><th>Procedure</th><th>Trainer feedback</th><th>Result</th><th aria-label="Certificate" />
                     </tr>
                   </thead>
                   <tbody>
@@ -186,6 +228,7 @@ export function MyProgressPage() {
                         <td>{formatDateTime(session.date_time)}</td>
                         <td>
                           <span className={`badge ${sessionTypeInfo(session.counts).badge}`} title={sessionTypeInfo(session.counts).title}>{sessionTypeInfo(session.counts).label}</span>
+                          {session.counts.test_mode === 1 && <span className="badge badge-gold" style={{ marginLeft: 4 }} title="No coaching cues">Test</span>}
                         </td>
                         <td>{formatDuration(session.duration_sec)}</td>
                         <td>{session.total_compressions}</td>
@@ -193,6 +236,7 @@ export function MyProgressPage() {
                         <td>{formatNumber(session.elbow_lock_pct)}%</td>
                         <td><span className={`accuracy-value ${accuracyClass(session.accuracy_pct, passMark)}`}>{formatNumber(session.accuracy_pct)}%</span></td>
                         <td>{session.counts.procedure_pct !== undefined ? `${session.counts.procedure_pct.toFixed(0)}%` : <span className="text-muted">—</span>}</td>
+                        <td>{hasObservation(session.observation) ? <ObservationView observation={session.observation} compact /> : <span className="text-muted">—</span>}</td>
                         <td><ResultBadge result={session.result} /></td>
                         <td>
                           <button
@@ -219,6 +263,58 @@ export function MyProgressPage() {
         L.I.F.E. is a training aid. Results confirm practice only and are not a CPR certification.
       </p>
     </div>
+  );
+}
+
+function PracticeVsActual({ comparison, passMark }: { comparison: NonNullable<MyProgressResponse['practice_vs_actual']>; passMark: number }) {
+  const { practice, actual } = comparison;
+  const rows: [string, number | null, number | null, string][] = [
+    ['Sessions', practice.sessions, actual.sessions, ''],
+    ['Average accuracy', practice.avg_accuracy, actual.avg_accuracy, '%'],
+    ['Pass rate', practice.pass_rate, actual.pass_rate, '%'],
+    ['Elbows locked', practice.elbow_lock_pct, actual.elbow_lock_pct, '%'],
+    ['Rate on target', practice.rate_in_target_pct, actual.rate_in_target_pct, '%'],
+    ['Time compressing', practice.ccf_pct, actual.ccf_pct, '%'],
+  ];
+  const show = (value: number | null, unit: string) => (value === null ? '—' : unit ? `${value.toFixed(1)}${unit}` : String(value));
+  const trend = comparison.trend.filter(point => point.practice_accuracy !== null || point.actual_accuracy !== null);
+  return (
+    <section className="card mt-4">
+      <div className="card-header">
+        <div>
+          <h2 className="card-title"><ChartIcon size={18} /> Practice vs actual sessions</h2>
+          <div className="card-subtitle">How you do on your own compared with actual sessions</div>
+        </div>
+        <ul className="series-legend-inline" aria-label="Legend">
+          {(['practice', 'actual'] as const).map(key => <li key={key}><span style={{ background: SERIES[key].color }} aria-hidden="true" />{SERIES[key].label}</li>)}
+        </ul>
+      </div>
+      <div className={`card-body practice-vs-actual ${trend.length > 1 ? '' : 'table-only'}`}>
+        <table className="table">
+          <thead><tr><th>Measure</th><th className="num">Self-practice</th><th className="num">Actual</th></tr></thead>
+          <tbody>
+            {rows.map(([label, p, a, unit]) => (
+              <tr key={label}><td>{label}</td><td className="num">{show(p, unit)}</td><td className="num">{show(a, unit)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        {trend.length > 1 && (
+          <div style={{ height: 240 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trend} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+                <CartesianGrid stroke="#e2e7ef" vertical={false} />
+                <XAxis dataKey="start" tickFormatter={value => formatShortDay(String(value))} tick={{ fontSize: 11, fill: '#5b6880' }} axisLine={false} tickLine={false} minTickGap={20} />
+                <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#5b6880' }} axisLine={false} tickLine={false} width={44} />
+                <ReferenceLine y={passMark} stroke="#8792a6" strokeDasharray="4 4" />
+                <Tooltip formatter={(value: number, name: string) => [`${Number(value).toFixed(1)}%`, name]} labelFormatter={value => formatShortDay(String(value))} />
+                <Line type="monotone" dataKey="practice_accuracy" name="Self-practice" stroke={SERIES.practice.color} strokeWidth={2} connectNulls dot={{ r: 4 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="actual_accuracy" name="Actual" stroke={SERIES.actual.color} strokeWidth={2} connectNulls dot={{ r: 4 }} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

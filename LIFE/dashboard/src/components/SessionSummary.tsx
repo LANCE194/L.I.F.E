@@ -19,6 +19,7 @@ import type { ProcedureEvaluation } from '../cpr/flow';
 import type { ScoredCompression, ScoreSummary } from '../vision/scoring';
 import { formatDateTime, formatDuration } from '../utils/format';
 import { CheckCircleIcon, AlertIcon } from './icons';
+import { CCF_MINIMUM_PCT, CCF_TARGET_PCT } from '../../../server/lib/ccf.js';
 
 export interface SummaryData {
   traineeName: string;
@@ -38,6 +39,10 @@ export interface SummaryData {
   breathCycles?: number;
   compressionsPerCycle?: number;
   procedure?: ProcedureEvaluation;
+  /** Chest compression fraction (0-100), null when it could not be worked out. */
+  ccfPct?: number | null;
+  /** The session ran without coaching cues. */
+  testMode?: boolean;
 }
 
 export function mainIssue(summary: ScoreSummary): { text: string; tone: 'good' | 'bad' | 'neutral' } {
@@ -87,6 +92,7 @@ export function SessionSummary({ data, bpmMin, bpmMax }: { data: SummaryData; bp
         {data.result}
         {data.resultIsProvisional && <small> (provisional — not yet saved to server)</small>}
       </div>
+      {data.testMode && <p className="form-help"><strong>Test mode:</strong> no coaching cues, metronome or live figures were shown during this session.</p>}
 
       <p className={`summary-issue tone-${issue.tone}`}>{issue.text}</p>
 
@@ -129,6 +135,12 @@ export function SessionSummary({ data, bpmMin, bpmMax }: { data: SummaryData; bp
         <div className="summary-item">
           <span className="summary-label">Hands stacked</span>
           <span className="summary-value">{data.handsStackedPct === null || data.handsStackedPct === undefined ? '—' : `${data.handsStackedPct.toFixed(0)}%`}</span>
+        </div>
+        <div className="summary-item" title={`Share of the session spent compressing. AHA: at least ${CCF_MINIMUM_PCT}%, ideally ${CCF_TARGET_PCT}% or more.`}>
+          <span className="summary-label">Compression fraction</span>
+          <span className={`summary-value ${data.ccfPct === null || data.ccfPct === undefined ? '' : data.ccfPct >= CCF_TARGET_PCT ? 'text-success' : data.ccfPct >= CCF_MINIMUM_PCT ? 'text-warning' : 'text-danger'}`}>
+            {data.ccfPct === null || data.ccfPct === undefined ? '—' : `${data.ccfPct.toFixed(0)}%`}
+          </span>
         </div>
         {data.cprMode && (
           <div className="summary-item">

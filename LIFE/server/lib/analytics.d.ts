@@ -20,6 +20,7 @@ export interface AnalyticsSessionInput {
   result?: string;
   counts?: Record<string, number>;
   procedure_steps?: Record<string, boolean>;
+  observation?: Record<string, boolean | string | null>;
 }
 
 export function sessionGroup(session: AnalyticsSessionInput): 'practice' | 'actual';

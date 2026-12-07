@@ -26,13 +26,15 @@ interface CameraViewProps {
   showCue: boolean;
   /** A step prompt (e.g. "Give 2 breaths") shown instead of the coaching cue. */
   cueOverride?: { text: string; tone: 'good' | 'warn' | 'bad' | 'neutral' } | null;
+  /** Test mode: hide the elbow-angle readout during the session. */
+  hideFeedback?: boolean;
   onSnapshot?: (snapshot: PipelineSnapshot) => void;
   onStatusChange?: (status: CameraStatus) => void;
 }
 
 const SNAPSHOT_INTERVAL_MS = 100;
 
-export function CameraView({ enabled, pipeline, config, angleThreshold, showCue, cueOverride, onSnapshot, onStatusChange }: CameraViewProps) {
+export function CameraView({ enabled, pipeline, config, angleThreshold, showCue, cueOverride, hideFeedback = false, onSnapshot, onStatusChange }: CameraViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [modelReady, setModelReady] = useState(pose.isLoaded);
@@ -182,10 +184,12 @@ export function CameraView({ enabled, pipeline, config, angleThreshold, showCue,
             </button>
           )}
 
-          <div className={`elbow-angle-indicator ${snapshot.elbowLocked ? 'locked' : ''}`}>
-            <strong>Elbow: {snapshot.elbowAngle === null ? '--' : `${snapshot.elbowAngle}°`}</strong>
-            <span>Target ≥ {angleThreshold}° (arms straight)</span>
-          </div>
+          {!hideFeedback && (
+            <div className={`elbow-angle-indicator ${snapshot.elbowLocked ? 'locked' : ''}`}>
+              <strong>Elbow: {snapshot.elbowAngle === null ? '--' : `${snapshot.elbowAngle}°`}</strong>
+              <span>Target ≥ {angleThreshold}° (arms straight)</span>
+            </div>
+          )}
 
           {showCue && cue && (
             <div className={`coach-cue tone-${cue.tone}`} role="status" aria-live="assertive">

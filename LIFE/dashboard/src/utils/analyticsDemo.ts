@@ -53,7 +53,9 @@ export function demoSessions(now = Date.now(), passMark = 80): AnalyticsSessionI
 
       const learned = Math.min(26, practiced * 2.6);
       const nerves = event.practice ? 0 : -2;
-      const accuracy = clamp(skill + learned + nerves + gauss() * (event.practice ? 7 : 5), 18, 99.5);
+      // Some actual sessions run in test mode (no cues): a little lower without the feedback.
+      const testMode = !event.practice && random() < 0.35;
+      const accuracy = clamp(skill + learned + nerves - (testMode ? 6 : 0) + gauss() * (event.practice ? 7 : 5), 18, 99.5);
       const bpmSpread = event.practice ? 10 : 7;
       const bpm = clamp(110 + gauss() * bpmSpread + (accuracy < 60 ? -6 : 0) - Math.max(0, 8 - practiced * 2), 78, 146);
       const duration = event.practice ? 60 + Math.floor(random() * 61) : 120;
@@ -77,6 +79,9 @@ export function demoSessions(now = Date.now(), passMark = 80): AnalyticsSessionI
         ([steps.scene_safe, steps.response_checked, steps.breathing_checked, steps.emergency_services_called].filter(Boolean).length
           + (counts.skipped_breaths === 0 ? 1 : 0) + (counts.long_pauses === 0 ? 1 : 0) + (counts.hands_stacked_pct >= 70 ? 1 : 0) + 1) / 8 * 100,
       );
+      // Hands-on time: breaths take ~5 s per cycle, plus hesitation for less practised trainees.
+      counts.ccf_pct = Math.round(clamp(86 - cycles * 1.2 - (counts.long_pauses * 6) - Math.max(0, 10 - practiced) + gauss() * 3, 35, 96) * 10) / 10;
+      if (testMode) counts.test_mode = 1;
       if (event.practice) counts.self_practice = 1;
       else if (index % 3 === 0 && random() < 0.5) counts.trainee_recorded = 1;
 
@@ -94,6 +99,10 @@ export function demoSessions(now = Date.now(), passMark = 80): AnalyticsSessionI
         result: accuracy >= passMark ? 'Pass' : 'Needs Improvement',
         counts,
         procedure_steps: steps,
+        // A trainer watched most actual sessions and judged what the camera cannot measure.
+        observation: !event.practice && random() < 0.8
+          ? { depth_ok: random() < 0.45 + learned / 60, recoil_ok: random() < 0.6 + learned / 80, hand_position_ok: random() < 0.75, note: '' }
+          : {},
       });
       if (event.practice) practiced += 1;
     }

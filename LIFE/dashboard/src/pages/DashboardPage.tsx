@@ -9,7 +9,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, ReferenceLine } from 'recharts';
-import { api, downloadBlob, type DashboardResponse, type SessionScope, type Settings } from '../api/client';
+import { api, downloadBlob, type Announcement, type DashboardResponse, type SessionScope, type Settings } from '../api/client';
+import { AnnouncementsFeed } from '../components/TraineeMotivation';
 import { useAuth } from '../hooks/useAuth';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
@@ -55,8 +56,10 @@ export function DashboardPage() {
     return () => window.clearInterval(interval);
   }, [load]);
 
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   useEffect(() => {
     api.getSettings().then(res => setSettings(res.settings)).catch(() => undefined);
+    api.getAnnouncements().then(res => setAnnouncements(res.announcements)).catch(() => undefined);
   }, []);
 
   useOnSessionsSynced(() => void load());
@@ -106,6 +109,8 @@ export function DashboardPage() {
           )}
         </div>
       </section>
+
+      <AnnouncementsFeed announcements={announcements} />
 
       <LiveMonitor bpmMin={settings.bpm_min} bpmMax={settings.bpm_max} />
 

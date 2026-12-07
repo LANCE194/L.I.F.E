@@ -12,6 +12,7 @@ import { requiredId, timezoneModifier } from '../lib/validate.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin } from '../middleware/roles.js';
 import { buildAnalytics } from '../lib/analytics.js';
+import { achievements, coachingTips } from '../lib/progress.js';
 import { fail } from '../lib/validate.js';
 
 const router = express.Router();
@@ -111,30 +112,44 @@ const settingNumber = (key, fallback) => Number(prepare('SELECT value FROM setti
  * per-trainee comparison). See server/lib/analytics.js.
  */
 router.get('/analytics', trainerOrAdmin, (req, res) => {
-    const raw = req.query.days ?? '30';
+    const organization = req.query.organization ? String(req.query.organization).slice(0, 120) : null;
+    res.json(analyticsFor(req.query.days ?? '30', req.query, organization));
+});
+
+/** Analytics for a range ('7'...'365' or 'all') and optional organization; shared with the export. */
+export function analyticsFor(rawDays, query, organization = null) {
+    const raw = rawDays;
     const days = raw === 'all' ? 0 : Number(raw);
     if (days !== 0 && !ANALYTICS_RANGES.has(days)) fail('days must be one of: 7, 30, 90, 365, all');
     // timezoneModifier validates tz_offset_min; the analytics need the plain number.
-    timezoneModifier(req.query);
-    const tzOffsetMin = Number(req.query.tz_offset_min) || 0;
+    timezoneModifier(query);
+    const tzOffsetMin = Number(query.tz_offset_min) || 0;
 
     // Coarse UTC bound in SQL (one extra day either side of the time zone); exact local days in JS.
     const sessions = prepare(`
         SELECT s.session_id, s.trainee_id, s.date_time, s.duration_sec, s.total_compressions, s.avg_bpm,
-               s.elbow_lock_pct, s.accuracy_pct, s.counts, s.procedure_steps, s.result,
+               s.elbow_lock_pct, s.accuracy_pct, s.counts, s.procedure_steps, s.observation, s.result,
                t.full_name AS trainee_name, t.organization
         FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id
-        WHERE ? = 0 OR s.date_time >= datetime('now', ?)
-    `).all(days, `-${days + 2} days`).map(parseSessionRow);
+        WHERE (? = 0 OR s.date_time >= datetime('now', ?)) AND (? IS NULL OR t.organization = ?)
+    `).all(days, `-${days + 2} days`, organization, organization).map(parseSessionRow);
 
-    res.json(buildAnalytics(sessions, {
-        days,
-        tzOffsetMin,
-        passMark: settingNumber('pass_mark_pct', 80),
-        bpmMin: settingNumber('bpm_min', 100),
-        bpmMax: settingNumber('bpm_max', 120),
-    }));
-});
+    const organizations = prepare(`
+        SELECT DISTINCT organization FROM trainees WHERE organization IS NOT NULL AND organization != '' ORDER BY organization COLLATE NOCASE
+    `).all().map(row => row.organization);
+
+    return {
+        ...buildAnalytics(sessions, {
+            days,
+            tzOffsetMin,
+            passMark: settingNumber('pass_mark_pct', 80),
+            bpmMin: settingNumber('bpm_min', 100),
+            bpmMax: settingNumber('bpm_max', 120),
+        }),
+        organization,
+        organizations,
+    };
+}
 
 /**
  * Totals and per-session progress for one trainee (shared with GET /api/me/progress).
@@ -183,9 +198,17 @@ export function computeTraineeStats(traineeId) {
 }
 
 router.get('/trainee/:id', trainerOrAdmin, (req, res) => {
-    const result = computeTraineeStats(requiredId(req.params.id, 'Trainee ID'));
+    const traineeId = requiredId(req.params.id, 'Trainee ID');
+    const result = computeTraineeStats(traineeId);
     if (!result) return res.status(404).json({ error: 'Trainee not found' });
-    res.json(result);
+    const sessions = prepare('SELECT * FROM sessions WHERE trainee_id = ?').all(traineeId).map(parseSessionRow);
+    const thresholds = { passMark: settingNumber('pass_mark_pct', 80), bpmMin: settingNumber('bpm_min', 100), bpmMax: settingNumber('bpm_max', 120) };
+    const tzOffsetMin = Number(req.query.tz_offset_min) || 0;
+    res.json({
+        ...result,
+        achievements: achievements(sessions, { weeklyGoal: result.trainee.weekly_goal ?? 3, tzOffsetMin, ...thresholds }),
+        coaching: coachingTips(sessions, thresholds),
+    });
 });
 
 export default router;

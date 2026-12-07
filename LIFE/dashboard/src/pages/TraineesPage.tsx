@@ -12,6 +12,7 @@ import { Banner, EmptyState, Modal, PageHeader, Spinner } from '../components/ui
 import { ChartIcon, EditIcon, KeyIcon, PlusIcon, RefreshIcon, TrashIcon, UsersIcon } from '../components/icons';
 import { CredentialsModal } from '../components/CredentialsModal';
 import { TraineeProfile } from '../components/TraineeProfile';
+import { ImportTraineesModal } from '../components/ImportTraineesModal';
 import { errorMessage, formatDate } from '../utils/format';
 import './TraineesPage.css';
 
@@ -28,6 +29,7 @@ const EMPTY_FORM: TraineeForm = { full_name: '', organization: '', notes: '', co
 
 export function TraineesPage() {
   const { isAdmin } = useAuth();
+  const [importing, setImporting] = useState(false);
   const [trainees, setTrainees] = useState<Trainee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -209,7 +211,12 @@ export function TraineesPage() {
       <PageHeader
         title="Trainees"
         subtitle="Manage trainee profiles and consent"
-        actions={<button type="button" className="btn btn-primary" onClick={openAdd}><PlusIcon /> Add Trainee</button>}
+        actions={
+          <>
+            {isAdmin && <button type="button" className="btn btn-secondary" onClick={() => setImporting(true)}><UsersIcon /> Import CSV</button>}
+            <button type="button" className="btn btn-primary" onClick={openAdd}><PlusIcon /> Add Trainee</button>
+          </>
+        }
       />
 
       <div className="filters-bar">
@@ -407,6 +414,7 @@ export function TraineesPage() {
         />
       )}
 
+      {importing && <ImportTraineesModal onClose={() => setImporting(false)} onImported={() => void loadTrainees()} />}
       {profileId !== null && <TraineeProfile traineeId={profileId} passMark={passMark} onClose={() => setProfileId(null)} />}
     </div>
   );

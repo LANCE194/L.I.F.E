@@ -11,6 +11,7 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { compressionFraction } from './lib/ccf.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATABASE_DIR = path.join(__dirname, '..', 'database');
@@ -27,6 +28,7 @@ const UTC_DATETIME_COLUMNS = new Set([
     'created_at',
     'updated_at',
     'last_session',
+    'expires_at',
 ]);
 const SQLITE_DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -61,6 +63,8 @@ function runMigrations() {
     addColumnIfMissing('sessions', 'procedure_steps', "TEXT DEFAULT '{}'");
     addColumnIfMissing('users', 'must_change_password', 'INTEGER DEFAULT 0');
     addColumnIfMissing('users', 'token_version', 'INTEGER DEFAULT 0');
+    addColumnIfMissing('sessions', 'observation', "TEXT DEFAULT '{}'");
+    addColumnIfMissing('trainees', 'weekly_goal', 'INTEGER DEFAULT 3');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_client_session_id ON sessions(client_session_id)');
     migrateUsersForTraineeAccounts();
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_trainee ON users(trainee_id) WHERE trainee_id IS NOT NULL');
@@ -70,7 +74,26 @@ function runMigrations() {
     if (version < 4) {
         db.prepare("UPDATE settings SET value = '0.012' WHERE key = 'peak_prominence' AND CAST(value AS REAL) = 0.02").run();
     }
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '4')").run();
+    // Schema v5: chest compression fraction for sessions saved before it was recorded, worked out
+    // from their stored compression times.
+    if (version < 5) backfillCompressionFraction();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '5')").run();
+}
+
+function backfillCompressionFraction() {
+    const sessions = db.prepare(`
+        SELECT session_id, duration_sec, counts FROM sessions
+        WHERE json_extract(counts, '$.ccf_pct') IS NULL AND duration_sec > 0
+    `).all();
+    if (!sessions.length) return;
+    const times = db.prepare('SELECT ts FROM session_details WHERE session_id = ? ORDER BY ts');
+    const update = db.prepare("UPDATE sessions SET counts = json_set(counts, '$.ccf_pct', ?) WHERE session_id = ?");
+    db.transaction(() => {
+        for (const session of sessions) {
+            const ccf = compressionFraction(times.all(session.session_id).map(row => row.ts), session.duration_sec);
+            if (ccf !== null) update.run(ccf, session.session_id);
+        }
+    })();
 }
 
 /**

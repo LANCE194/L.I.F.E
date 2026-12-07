@@ -1,0 +1,64 @@
+/* Coaching tips */
+.coaching-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.coaching-list li { padding: 12px 14px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius-sm); background: var(--surface); }
+.coaching-list li.importance-high { border-left-color: var(--accent); }
+.coaching-list li.importance-medium { border-left-color: var(--warning); }
+.coaching-list li.importance-low { border-left-color: var(--border-strong); }
+.coaching-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.coaching-detail { font-size: 13.5px; color: var(--text-muted); margin-top: 4px; }
+.coaching-drill { font-size: 13.5px; color: var(--text); margin-top: 6px; }
+.coaching-none { display: flex; align-items: center; gap: 8px; color: var(--success); font-weight: 600; }
+.coaching-strengths { margin-top: 14px; font-size: 13.5px; }
+.coaching-strengths ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; color: var(--success); }
+.coaching-strengths li { display: flex; align-items: center; gap: 6px; }
+
+/* Badges */
+.badge-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px;
+}
+.badge-grid.compact { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.badge-grid li {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.badge-grid li.locked { background: var(--surface-muted); }
+.badge-grid li.locked .badge-text strong { color: var(--text-muted); }
+.badge-medal {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%;
+}
+.badge-grid li.earned .badge-medal { background: var(--gold-50); color: var(--gold-dark); border: 1px solid #f0dca8; }
+.badge-grid li.locked .badge-medal { background: var(--border); color: var(--text-subtle); }
+.badge-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.badge-text strong { font-size: 13.5px; color: var(--text); }
+.badge-text small { font-size: 12px; color: var(--text-muted); }
+.badge-progress { display: block; height: 4px; margin-top: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.badge-progress span { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Weekly goal and streak */
+.goal-streak { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .goal-streak { grid-template-columns: 1fr; } }
+.goal-head { display: flex; align-items: center; justify-content: space-between; }
+.goal-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.goal-value { font-size: 15px; color: var(--text-muted); margin: 4px 0 8px; }
+.goal-value strong { font-size: 26px; color: var(--text); font-variant-numeric: tabular-nums; }
+.goal-bar { height: 8px; border-radius: 8px; background: var(--border); overflow: hidden; }
+.goal-bar span { display: block; height: 100%; background: var(--info); border-radius: 8px; transition: width 0.3s ease; }
+.goal-bar span.met { background: var(--success); }
+.goal-hint { font-size: 12.5px; color: var(--text-muted); margin-top: 6px; }
+.goal-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.goal-edit input { width: 72px; }
+
+/* Announcements */
+.announcements-feed { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.announcement {
+  display: flex; gap: 12px; padding: 12px 16px;
+  border: 1px solid #c9dcf2; border-radius: var(--radius); background: var(--info-50); color: var(--text);
+}
+.announcement.pinned { border-color: #f0dca8; background: var(--gold-50); }
+.announcement > svg { flex: none; margin-top: 2px; color: var(--info); }
+.announcement.pinned > svg { color: var(--gold-dark); }
+.announcement p { font-size: 14px; margin-top: 2px; white-space: pre-line; }
+.announcement small { font-size: 12px; color: var(--text-muted); }
