@@ -962,3 +962,13 @@ textarea.form-input {
 /* Inline text button (e.g. "Download a template") */
 .btn-link { background: none; border: 0; padding: 0; color: var(--info); font: inherit; text-decoration: underline; cursor: pointer; }
 .btn-link:hover { color: var(--primary); }
+
+/* Rescuer fatigue (session summary and Session History) */
+.fatigue-card { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.fatigue-card.tired { border-color: #f0dca8; background: #fffbf0; }
+.fatigue-card.muted { background: var(--surface-muted); }
+.fatigue-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.fatigue-head .badge { display: inline-flex; align-items: center; gap: 4px; }
+.fatigue-table { font-size: 13px; margin-bottom: 6px; }
+.fatigue-table th, .fatigue-table td { padding: 6px 8px; }
+.fatigue-table .num { text-align: right; font-variant-numeric: tabular-nums; }

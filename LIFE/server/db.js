@@ -12,6 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { compressionFraction } from './lib/ccf.js';
+import { fatigueAnalysis, fatigueCounts } from './lib/fatigue.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATABASE_DIR = path.join(__dirname, '..', 'database');
@@ -26,6 +27,7 @@ const UTC_DATETIME_COLUMNS = new Set([
     'date_time',
     'date_registered',
     'created_at',
+    'due_date',
     'updated_at',
     'last_session',
     'expires_at',
@@ -77,7 +79,27 @@ function runMigrations() {
     // Schema v5: chest compression fraction for sessions saved before it was recorded, worked out
     // from their stored compression times.
     if (version < 5) backfillCompressionFraction();
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '5')").run();
+    // Schema v6: rescuer fatigue (start vs end of the session) for sessions saved before it was
+    // recorded, from their stored compression records.
+    if (version < 6) backfillFatigue();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '6')").run();
+}
+
+function backfillFatigue() {
+    const sessions = db.prepare(`
+        SELECT session_id FROM sessions WHERE json_extract(counts, '$.fatigued') IS NULL
+    `).all();
+    if (!sessions.length) return;
+    const setting = (key, fallback) => Number(db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback);
+    const range = { bpmMin: setting('bpm_min', 100), bpmMax: setting('bpm_max', 120) };
+    const details = db.prepare('SELECT ts, bpm, elbow_angle, elbow_locked FROM session_details WHERE session_id = ? ORDER BY ts');
+    const update = db.prepare('UPDATE sessions SET counts = json_patch(counts, ?) WHERE session_id = ?');
+    db.transaction(() => {
+        for (const session of sessions) {
+            const values = fatigueCounts(fatigueAnalysis(details.all(session.session_id), range));
+            if (Object.keys(values).length) update.run(JSON.stringify(values), session.session_id);
+        }
+    })();
 }
 
 function backfillCompressionFraction() {

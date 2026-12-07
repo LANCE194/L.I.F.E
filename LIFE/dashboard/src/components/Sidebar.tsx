@@ -44,6 +44,7 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
     { path: '/live', label: 'Live Session', icon: CameraIcon, audience: 'all', traineeLabel: 'Practice', tag: 'AI' },
     { path: '/leaderboard', label: 'Leaderboard', icon: TrophyIcon, audience: 'all' },
     { path: '/guide', label: 'CPR Guide', icon: HeartPulseIcon, audience: 'all' },
+    { path: '/quiz', label: 'CPR Quiz', icon: FileIcon, audience: 'all' },
     { path: '/survey', label: 'Evaluation Survey', icon: CheckCircleIcon, audience: 'all' },
   ]},
   { section: 'Manage', items: [

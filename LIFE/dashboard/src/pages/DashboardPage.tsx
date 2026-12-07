@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom';
 import { CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, XAxis, YAxis, ReferenceLine } from 'recharts';
 import { api, downloadBlob, type Announcement, type DashboardResponse, type SessionScope, type Settings } from '../api/client';
 import { AnnouncementsFeed } from '../components/TraineeMotivation';
+import { CompetencyBadge } from '../components/Competency';
+import type { CompetencyOverview } from '../api/types';
 import { useAuth } from '../hooks/useAuth';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
@@ -18,9 +20,9 @@ import { LiveMonitor } from '../components/LiveMonitor';
 import { AccuracyBar, Banner, EmptyState, Kpi, Person, ResultBadge, SCOPE_DESCRIPTION, ScopeSwitch } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
-  ArrowRightIcon, BarChartIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, TrophyIcon, UsersIcon,
+  ArrowRightIcon, BarChartIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, ShieldIcon, TrophyIcon, UsersIcon,
 } from '../components/icons';
-import { accuracyClass, errorMessage, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
+import { accuracyClass, errorMessage, formatDate, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
 import './DashboardPage.css';
 
 const REFRESH_MS = 60_000;
@@ -41,7 +43,9 @@ export function DashboardPage() {
   const [scope, setScope] = useChoicePreference<SessionScope>('life_dashboard_scope', 'all', SCOPES);
   const [backingUp, setBackingUp] = useState(false);
 
+  const [competency, setCompetency] = useState<CompetencyOverview | null>(null);
   const load = useCallback(async () => {
+    api.getCompetency().then(setCompetency).catch(() => undefined);
     try {
       setData(await api.getDashboardStats(scope));
       setError('');
@@ -221,6 +225,8 @@ export function DashboardPage() {
             </div>
           </div>
 
+          {competency && competency.summary.trainees > 0 && <CompetencyPanel overview={competency} />}
+
           <div className="card mt-4">
             <div className="card-header">
               <div>
@@ -279,3 +285,63 @@ export function DashboardPage() {
 }
 
 export default DashboardPage;
+
+/** Competency and refresher status of active trainees; who needs a refresher or assessment first. */
+function CompetencyPanel({ overview }: { overview: CompetencyOverview }) {
+  const { summary } = overview;
+  const urgent = overview.trainees
+    .filter(row => row.competency.status === 'refresher_due' || row.competency.status === 'due_soon' || row.overdue_assignments > 0)
+    .sort((a, b) => (a.competency.days_left ?? -9999) - (b.competency.days_left ?? -9999))
+    .slice(0, 6);
+  const competentPct = summary.trainees ? Math.round(((summary.competent + summary.due_soon) / summary.trainees) * 100) : 0;
+  const tiles: [string, number, string][] = [
+    ['Competent', summary.competent, 'success'],
+    ['Refresher due soon', summary.due_soon, 'warning'],
+    ['Refresher due', summary.refresher_due, 'danger'],
+    ['In training', summary.in_training, 'info'],
+    ['Not started', summary.not_started, 'neutral'],
+  ];
+  return (
+    <div className="card mt-4">
+      <div className="card-header">
+        <div>
+          <h2 className="card-title"><ShieldIcon size={18} /> Competency and refreshers</h2>
+          <div className="card-subtitle">
+            {competentPct}% of {summary.trainees} active trainee{summary.trainees === 1 ? '' : 's'} currently competent · assessments valid {overview.refresher_days} days
+          </div>
+        </div>
+        <Link to="/trainees" className="btn btn-ghost btn-sm">Trainees</Link>
+      </div>
+      <div className="card-body">
+        <div className="competency-tiles">
+          {tiles.map(([label, value, tone]) => (
+            <div key={label} className={`competency-tile tone-${tone}`}>
+              <span className="competency-tile-value">{value}</span>
+              <span className="competency-tile-label">{label}</span>
+            </div>
+          ))}
+        </div>
+        {urgent.length > 0 ? (
+          <div className="table-container mt-3">
+            <table className="table">
+              <thead><tr><th>Needs attention</th><th>Organization</th><th>Competency</th><th>Ends / ended</th><th>Overdue practice</th></tr></thead>
+              <tbody>
+                {urgent.map(row => (
+                  <tr key={row.trainee_id}>
+                    <td><strong>{row.full_name}</strong></td>
+                    <td>{row.organization || <span className="text-muted">—</span>}</td>
+                    <td><CompetencyBadge competency={row.competency} /></td>
+                    <td>{row.competency.expires_at ? formatDate(row.competency.expires_at) : <span className="text-muted">—</span>}</td>
+                    <td>{row.overdue_assignments || <span className="text-muted">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="form-help mt-3">No refreshers due and no overdue practice.</p>
+        )}
+      </div>
+    </div>
+  );
+}

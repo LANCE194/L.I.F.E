@@ -35,6 +35,7 @@ export const SETTING_RULES = {
     camera_width: { min: 320, max: 1920, integer: true },
     camera_height: { min: 240, max: 1080, integer: true },
     camera_framerate: { min: 15, max: 60, integer: true },
+    refresher_days: { min: 30, max: 730, integer: true },
 };
 
 function readSettings() {

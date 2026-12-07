@@ -42,11 +42,12 @@ export const SETTING_GROUPS: { title: string; description: string; fields: Field
   },
   {
     title: 'Session',
-    description: 'Timer, pass mark and metronome',
+    description: 'Timer, pass mark, metronome and competency refresher',
     fields: [
       { key: 'session_duration_sec', label: 'Session length (seconds)', min: 30, max: 600, step: 10, integer: true, defaultValue: 120, help: 'Length of the session timer.' },
       { key: 'pass_mark_pct', label: 'Pass mark (%)', min: 50, max: 100, step: 1, defaultValue: 80, help: 'Minimum accuracy for a "Pass".' },
       { key: 'metronome_bpm', label: 'Metronome speed (BPM)', min: 80, max: 140, step: 1, integer: true, defaultValue: 110, help: 'Click rate when the metronome is turned on during a session.' },
+      { key: 'refresher_days', label: 'Competency valid for (days)', min: 30, max: 730, step: 1, integer: true, defaultValue: 180, help: 'How long a competency assessment stays valid before a refresher is due (CPR skills fade within months).' },
     ],
   },
   {

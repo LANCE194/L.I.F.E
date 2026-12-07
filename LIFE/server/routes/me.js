@@ -21,6 +21,7 @@ import { sessionTypeLabel } from '../lib/sessionFilters.js';
 import { achievements, coachingTips } from '../lib/progress.js';
 import { buildAnalytics } from '../lib/analytics.js';
 import { optionalNumber } from '../lib/validate.js';
+import { traineeAssignments, traineeCompetency, traineeQuizAttempts } from '../lib/records.js';
 
 const router = express.Router();
 
@@ -88,6 +89,8 @@ router.get('/progress', (req, res) => {
         ranking: ownRank(req.user.traineeId),
         achievements: achievements(all, { weeklyGoal: trainee.weekly_goal ?? 3, tzOffsetMin, ...thresholds }),
         coaching: coachingTips(all, thresholds),
+        competency: traineeCompetency(req.user.traineeId, all),
+        assignments: traineeAssignments(req.user.traineeId, all),
         practice_vs_actual: {
             practice: comparison.summary.practice,
             actual: comparison.summary.actual,
@@ -110,8 +113,9 @@ router.put('/goal', (req, res) => {
 
 /**
  * GET /api/me/export?format=json|csv|pdf
- * The trainee's own data: json = full personal backup (profile, statistics, every session with
- * its compression-by-compression record); csv = one row per session; pdf = progress report.
+ * The trainee's own data: json = full personal backup (profile, statistics, competency, practice
+ * assignments, quiz attempts, every session with its compression-by-compression record);
+ * csv = one row per session; pdf = progress report.
  */
 router.get('/export', (req, res) => {
     const result = loadOwn(req, res);
@@ -161,6 +165,13 @@ router.get('/export', (req, res) => {
             ['Passed', `${stats.pass_rate}% (pass mark ${passMark}%)`],
             ['Leaderboard', ranking ? `#${ranking.rank} of ${ranking.total_ranked}` : 'Not ranked yet'],
         ]);
+        const competency = traineeCompetency(req.user.traineeId);
+        summaryRow(doc, [
+            ['Competency', competency.label],
+            [competency.status === 'refresher_due' ? 'Ended' : 'Valid until', competency.expires_at ? formatDate(competency.expires_at, tz) : '—'],
+            ['Best quiz score', competency.best_quiz_pct === null ? 'Not taken' : `${Math.round(competency.best_quiz_pct)}%`],
+            ['Requirements left', String(competency.remaining)],
+        ]);
         heading(doc, 'Sessions');
         table(doc, [
             { label: 'Date / time', width: 1.5, value: row => formatDateTime(row.date_time, tz) },
@@ -188,6 +199,9 @@ router.get('/export', (req, res) => {
         pass_mark_pct: passMark,
         stats,
         ranking: ownRank(req.user.traineeId),
+        competency: traineeCompetency(req.user.traineeId),
+        assignments: traineeAssignments(req.user.traineeId, undefined, { includeCancelled: true }),
+        quiz_attempts: traineeQuizAttempts(req.user.traineeId),
         sessions: sessions.map(session => ({
             ...session,
             session_type: sessionTypeLabel(session.counts).toLowerCase(),

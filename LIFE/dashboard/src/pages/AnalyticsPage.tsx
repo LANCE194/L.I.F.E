@@ -7,23 +7,22 @@
  *   Self-practice - a trainee practising on their own account (Practice mode)
  *   Actual        - run by a trainer, or recorded by a trainee as an actual session
  *
- * "Demo data" previews the page with sample sessions generated in the browser (nothing is saved).
+ * Every figure comes from the sessions saved in the database (GET /api/stats/analytics); there is
+ * no sample or generated data.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { api, downloadBlob, type AnalyticsRange, type AnalyticsResponse } from '../api/client';
 import type { AnalyticsSummary } from '../api/types';
-import { buildAnalytics } from '../../../server/lib/analytics.js';
-import { demoSessions } from '../utils/analyticsDemo';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
 import { Banner, DownloadMenu, EmptyState, Spinner } from '../components/ui';
 import {
-  BarChartIcon, CalendarIcon, ChartIcon, CheckCircleIcon, HistoryIcon, InfoIcon, PulseIcon, SparkleIcon, UsersIcon,
+  BarChartIcon, CalendarIcon, ChartIcon, CheckCircleIcon, HistoryIcon, PulseIcon, SparkleIcon, UsersIcon,
 } from '../components/icons';
 import { errorMessage, formatDate, formatDuration, formatShortDay, todayLocal } from '../utils/format';
 import './AnalyticsPage.css';
@@ -38,7 +37,6 @@ const RANGES: { value: AnalyticsRange; label: string; title: string }[] = [
   { value: 'all', label: 'All time', title: 'Every recorded session' },
 ];
 const RANGE_VALUES = RANGES.map(range => range.value);
-const DEMO_ORGANIZATIONS = ['Barangay Responders', 'Nursing Batch 2026', 'Red Cross Youth'];
 const REFRESH_MS = 60_000;
 
 const AXIS_TICK = { fontSize: 11, fill: '#5b6880' };
@@ -132,6 +130,8 @@ function headToHeadRows(bpmMin: number, bpmMax: number): MetricRow[] {
     { label: 'Procedure score', hint: 'Step-by-step checklist followed', value: s => s.procedure_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: true },
     { label: 'Compression fraction', hint: 'Share of the session spent compressing (AHA: ≥60%, ideally ≥80%)', value: s => s.ccf_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: true },
     { label: 'Test-mode sessions', hint: 'Recorded without coaching cues', value: s => s.test_mode_sessions, format: v => numText(v, 0) },
+    { label: 'Quality drop (fatigue)', hint: 'Fall in correct compressions from the first to the last third of a session', value: s => s.fatigue_drop_pts, format: v => (v === null ? '–' : `${v.toFixed(1)} pts`), unit: 'pts', higherIsBetter: false },
+    { label: 'Sessions showing fatigue', hint: 'Quality, elbow lock or rate fell clearly by the end', value: s => s.fatigued_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: false },
     { label: 'Compressions per session', hint: 'Average count', value: s => s.avg_compressions, format: v => numText(v, 0), unit: '' },
     { label: 'Session length', hint: 'Average duration', value: s => s.avg_duration_sec, format: v => (v === null ? '–' : formatDuration(v)), unit: 's' },
     { label: 'Not scorable', hint: 'Compressions the camera could not judge', value: s => s.unscorable_pct, format: v => pctText(v), unit: 'pts', higherIsBetter: false },
@@ -209,15 +209,14 @@ function Insights({ data }: { data: AnalyticsResponse }) {
 
 export function AnalyticsPage() {
   const [range, setRange] = useChoicePreference<AnalyticsRange>('life_analytics_range', '30', RANGE_VALUES);
-  const [demo, setDemo] = useState(false);
-  const [real, setReal] = useState<AnalyticsResponse | null>(null);
+  const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [error, setError] = useState('');
   const [showTable, setShowTable] = useState(false);
   const [organization, setOrganization] = useState('');
 
   const load = useCallback(async () => {
     try {
-      setReal(await api.getAnalytics(range, organization));
+      setData(await api.getAnalytics(range, organization));
       setError('');
     } catch (err) {
       setError(errorMessage(err, 'Failed to load analytics'));
@@ -232,21 +231,7 @@ export function AnalyticsPage() {
 
   useOnSessionsSynced(() => void load());
 
-  const demoData = useMemo(() => {
-    if (!demo) return null;
-    const passMark = real?.pass_mark_pct ?? 80;
-    const sample = demoSessions(Date.now(), passMark);
-    return buildAnalytics(organization ? sample.filter(s => s.organization === organization) : sample, {
-      days: range === 'all' ? 0 : Number(range),
-      tzOffsetMin: new Date().getTimezoneOffset(),
-      passMark,
-      bpmMin: real?.bpm_min ?? 100,
-      bpmMax: real?.bpm_max ?? 120,
-    });
-  }, [demo, range, organization, real?.pass_mark_pct, real?.bpm_min, real?.bpm_max]);
-  const organizations = demo ? DEMO_ORGANIZATIONS : real?.organizations ?? [];
-
-  const data = demoData ?? real;
+  const organizations = data?.organizations ?? [];
   const hasData = Boolean(data && (data.summary.practice.sessions + data.summary.actual.sessions) > 0);
   const rangeTitle = RANGES.find(item => item.value === range)?.title ?? '';
 
@@ -281,10 +266,7 @@ export function AnalyticsPage() {
               {organizations.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           )}
-          <button type="button" className={`btn btn-sm ${demo ? 'btn-gold' : 'btn-secondary'}`} aria-pressed={demo} onClick={() => { setDemo(on => !on); setOrganization(''); }}>
-            <SparkleIcon size={14} /> {demo ? 'Showing demo data' : 'Demo data'}
-          </button>
-          {!demo && hasData && (
+          {hasData && (
             <DownloadMenu
               label="Download"
               variant="btn-secondary btn-sm"
@@ -298,26 +280,14 @@ export function AnalyticsPage() {
         </div>
       </div>
 
-      {demo && (
-        <div className="demo-banner" role="status">
-          <InfoIcon size={18} />
-          <div>
-            <strong>Demo data, not real sessions.</strong> 12 sample trainees generated in this browser to show how the page
-            compares self-practice with actual sessions. Nothing is saved, and other pages are not affected.
-          </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDemo(false)}>Show real data</button>
-        </div>
-      )}
-
       {!data && !error && <div className="page-loading"><Spinner size={24} /> Loading analytics...</div>}
 
       {data && !hasData && (
         <div className="card">
           <EmptyState icon={<BarChartIcon />} title="No sessions in this period">
-            <p>Analytics appear once sessions are recorded. Try a longer period, or preview the page with sample data.</p>
+            <p>Analytics are worked out from saved sessions only. Record sessions (or choose a longer period{organization ? ' or all organizations' : ''}) to see the figures.</p>
             <div className="empty-actions">
-              <button type="button" className="btn btn-primary" onClick={() => setDemo(true)}><SparkleIcon size={16} /> Preview with demo data</button>
-              <Link to="/live" className="btn btn-secondary">Start a live session</Link>
+              <Link to="/live" className="btn btn-primary">Start a live session</Link>
             </div>
           </EmptyState>
         </div>

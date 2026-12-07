@@ -44,7 +44,14 @@ import type {
   SurveyForm,
   SurveyResults,
   ImportRow,
-  ImportResult
+  ImportResult,
+  Competency,
+  CompetencyOverview,
+  Assignment,
+  AssignmentInput,
+  QuizForm,
+  QuizResult,
+  QuizResults
 } from './types';
 
 export type {
@@ -88,7 +95,14 @@ export type {
   SurveyForm,
   SurveyResults,
   ImportRow,
-  ImportResult
+  ImportResult,
+  Competency,
+  CompetencyOverview,
+  Assignment,
+  AssignmentInput,
+  QuizForm,
+  QuizResult,
+  QuizResults
 };
 
 const API_BASE = '/api';
@@ -377,6 +391,55 @@ class ApiClient {
 
   async exportSurvey(): Promise<Blob> {
     return this.download('/survey/export');
+  }
+
+  // CPR knowledge quiz
+  async getQuiz(): Promise<QuizForm> {
+    return this.request('/quiz');
+  }
+
+  async submitQuiz(answers: Record<string, number>): Promise<QuizResult> {
+    return this.request('/quiz/attempts', { method: 'POST', body: JSON.stringify({ answers }) });
+  }
+
+  async getQuizResults(organization = ''): Promise<QuizResults> {
+    return this.request(`/quiz/results${organization ? `?organization=${encodeURIComponent(organization)}` : ''}`);
+  }
+
+  // Competency and practice assignments (staff)
+  async getCompetency(organization = ''): Promise<CompetencyOverview> {
+    return this.request(`/stats/competency${organization ? `?organization=${encodeURIComponent(organization)}` : ''}`);
+  }
+
+  async getAssignments(params: { traineeId?: number; state?: Assignment['progress']['state'] | 'all' } = {}): Promise<{ assignments: Assignment[] }> {
+    const query = new URLSearchParams();
+    if (params.traineeId) query.set('trainee_id', String(params.traineeId));
+    if (params.state) query.set('state', params.state);
+    return this.request(`/assignments${query.toString() ? `?${query.toString()}` : ''}`);
+  }
+
+  async createAssignment(input: AssignmentInput): Promise<{ assignment: Assignment }> {
+    return this.request('/assignments', { method: 'POST', body: JSON.stringify(input) });
+  }
+
+  async updateAssignment(id: number, input: AssignmentInput): Promise<{ assignment: Assignment }> {
+    return this.request(`/assignments/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+  }
+
+  async deleteAssignment(id: number): Promise<{ message: string }> {
+    return this.request(`/assignments/${id}`, { method: 'DELETE' });
+  }
+
+  /** Staff: every trainee quiz attempt as CSV (one 1/0 column per question). */
+  async exportQuizResults(organization: string): Promise<Blob> {
+    return this.download(`/quiz/results/export${organization ? `?organization=${encodeURIComponent(organization)}` : ''}`);
+  }
+
+  async exportClassReport(organization: string, format: ExportFormat): Promise<Blob> {
+    const query = exportQuery(format);
+    if (format === 'csv') query.set('format', 'csv');
+    if (organization) query.set('organization', organization);
+    return this.download(`/export/class-report?${query.toString()}`);
   }
 
   /** Trainee accounts: own data as a JSON backup (with every compression), CSV or PDF report. */

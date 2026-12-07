@@ -1,9 +1,8 @@
 /**
- * The analytics aggregation (server/lib/analytics.js) and the demo sessions the page previews.
+ * The analytics aggregation (server/lib/analytics.js) that the Analytics page shows.
  */
 import { describe, expect, it } from 'vitest';
 import { buildAnalytics, type AnalyticsSessionInput } from '../../../server/lib/analytics.js';
-import { demoSessions } from './analyticsDemo';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z'); // a Monday
 const at = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString();
@@ -65,24 +64,5 @@ describe('buildAnalytics', () => {
     expect(scene).toMatchObject({ practice: 100, actual: 0, practice_applicable: 1, actual_applicable: 1 });
     expect(data.missed_items.find(item => item.key === 'pauses_under_10s')).toMatchObject({ practice: 100, actual: 100 });
     expect(data.missed_items.some(item => item.key === 'aed_in_order')).toBe(false); // never applied
-  });
-});
-
-describe('demo sessions', () => {
-  it('are stable for a day and fill every chart', () => {
-    const sessions = demoSessions(NOW);
-    expect(demoSessions(NOW)).toEqual(sessions);
-    const data = buildAnalytics(sessions, { days: 90, now: NOW });
-    expect(data.summary.practice.sessions).toBeGreaterThan(10);
-    expect(data.summary.actual.sessions).toBeGreaterThan(10);
-    expect(data.actual_breakdown.trainee_recorded).toBeGreaterThan(0);
-    expect(data.comparison.trainees_with_both).toBeGreaterThan(3);
-    expect(data.missed_items.length).toBeGreaterThan(4);
-    expect(data.practice_effect.filter(bucket => bucket.trainees > 0).length).toBeGreaterThanOrEqual(3);
-    for (const s of sessions) {
-      expect(s.accuracy_pct).toBeGreaterThanOrEqual(0);
-      expect(s.accuracy_pct).toBeLessThanOrEqual(100);
-      expect(Date.parse(s.date_time)).toBeLessThan(NOW);
-    }
   });
 });

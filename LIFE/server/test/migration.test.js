@@ -70,7 +70,7 @@ test('v4: databases on the old peak-prominence default move to the calibrated va
         db.close();
         // Run the upgrade in a separate process (db.js keeps one open database per process).
         const out = execFileSync(process.execPath, [helper, dbPath], { encoding: 'utf-8' }).trim();
-        assert.deepEqual(JSON.parse(out), { peak_prominence: expected, schema_version: '5' });
+        assert.deepEqual(JSON.parse(out), { peak_prominence: expected, schema_version: '6' });
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });

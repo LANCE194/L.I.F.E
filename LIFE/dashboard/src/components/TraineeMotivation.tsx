@@ -7,13 +7,13 @@
  */
 
 import { useState } from 'react';
-import type { Achievements, Announcement, CoachingTips } from '../api/types';
+import type { Achievements, Announcement, CoachingTip, CoachingTips } from '../api/types';
 import { formatDate } from '../utils/format';
 import { CheckCircleIcon, InfoIcon, MedalIcon, SparkleIcon, TrophyIcon } from './icons';
 import { Spinner } from './ui';
 import './TraineeMotivation.css';
 
-export function CoachingCard({ coaching, audience = 'trainee' }: { coaching: CoachingTips; audience?: 'trainee' | 'staff' }) {
+export function CoachingCard({ coaching, audience = 'trainee', onAssign }: { coaching: CoachingTips; audience?: 'trainee' | 'staff'; onAssign?: (tip: CoachingTip) => void }) {
   if (!coaching.based_on) return null;
   const you = audience === 'trainee';
   return (
@@ -39,6 +39,11 @@ export function CoachingCard({ coaching, audience = 'trainee' }: { coaching: Coa
                 </div>
                 <p className="coaching-detail">{tip.detail}</p>
                 <p className="coaching-drill"><strong>Drill:</strong> {tip.drill}</p>
+                {onAssign && (
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => onAssign(tip)}>
+                    Assign as practice
+                  </button>
+                )}
               </li>
             ))}
           </ol>

@@ -20,6 +20,8 @@ import type { ScoredCompression, ScoreSummary } from '../vision/scoring';
 import { formatDateTime, formatDuration } from '../utils/format';
 import { CheckCircleIcon, AlertIcon } from './icons';
 import { CCF_MINIMUM_PCT, CCF_TARGET_PCT } from '../../../server/lib/ccf.js';
+import type { FatigueAnalysis } from '../../../server/lib/fatigue.js';
+import { FatigueCard } from './FatigueCard';
 
 export interface SummaryData {
   traineeName: string;
@@ -43,6 +45,8 @@ export interface SummaryData {
   ccfPct?: number | null;
   /** The session ran without coaching cues. */
   testMode?: boolean;
+  /** Start vs end of the session (rescuer fatigue). */
+  fatigue?: FatigueAnalysis | null;
 }
 
 export function mainIssue(summary: ScoreSummary): { text: string; tone: 'good' | 'bad' | 'neutral' } {
@@ -149,6 +153,8 @@ export function SessionSummary({ data, bpmMin, bpmMax }: { data: SummaryData; bp
           </div>
         )}
       </div>
+
+      {data.fatigue !== undefined && <FatigueCard analysis={data.fatigue} />}
 
       {data.procedure && (
         <div className="procedure-result">

@@ -22,6 +22,7 @@ import { sessionTypeLabel } from '../lib/sessionFilters.js';
 import { audit } from '../lib/audit.js';
 import { OBSERVATION_ITEMS } from './sessions.js';
 import { analyticsFor } from './stats.js';
+import { competencyOverview, traineeSessions } from '../lib/records.js';
 
 const wantsPdf = req => String(req.query.format || '').toLowerCase() === 'pdf';
 const fileDate = () => new Date().toISOString().slice(0, 10);
@@ -352,6 +353,89 @@ router.get('/analytics', trainerOrAdmin, (req, res) => {
         ...data.trainees.map(t => ({ section: 'Trainee average accuracy', measure: t.full_name, practice: t.practice_avg ?? '', actual: t.actual_avg ?? '' })),
     ];
     sendCsv(res, `${fileStem}.csv`, { section: 'Section', measure: 'Measure', practice: 'Self-practice', actual: 'Actual' }, rows);
+});
+
+/**
+ * GET /api/export/class-report?organization=&format=pdf|csv (staff)
+ * One row per active trainee of a class (organization): sessions, best and latest accuracy,
+ * compression fraction, knowledge quiz, competency status and open practice assignments.
+ */
+router.get('/class-report', trainerOrAdmin, (req, res) => {
+    const organization = req.query.organization ? String(req.query.organization).trim().slice(0, 200) : '';
+    const overview = competencyOverview(organization);
+    const mean = list => (list.length ? Math.round((list.reduce((sum, value) => sum + value, 0) / list.length) * 10) / 10 : null);
+    const rows = overview.trainees.map(trainee => {
+        const sessions = traineeSessions(trainee.trainee_id);
+        const latest = sessions[sessions.length - 1];
+        const ccf = sessions.filter(s => s.counts.ccf_pct !== undefined).map(s => Number(s.counts.ccf_pct));
+        const c = trainee.competency;
+        return {
+            full_name: trainee.full_name,
+            organization: trainee.organization || '',
+            sessions: sessions.length,
+            actual: sessions.filter(s => !s.counts.self_practice).length,
+            practice: sessions.filter(s => s.counts.self_practice).length,
+            best_accuracy: sessions.length ? Math.max(...sessions.map(s => Number(s.accuracy_pct) || 0)) : null,
+            latest_accuracy: latest ? Number(latest.accuracy_pct) : null,
+            latest_date: latest?.date_time ?? null,
+            avg_ccf: mean(ccf),
+            quiz_best: c.best_quiz_pct,
+            status: c.label,
+            status_key: c.status,
+            valid_until: c.expires_at,
+            remaining: c.criteria.filter(item => !item.met).map(item => item.label).join('; '),
+            open_assignments: trainee.open_assignments,
+            overdue_assignments: trainee.overdue_assignments,
+        };
+    });
+    const s = overview.summary;
+    const stem = `life_class_report_${(organization || 'all').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'class'}_${fileDate()}`;
+    const pct = value => (value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}%`);
+
+    if (wantsPdf(req)) {
+        const tz = tzOffsetFrom(req.query);
+        const doc = startReport(res, {
+            filename: `${stem}.pdf`, title: 'Class Report: Competency and Progress',
+            filters: [organization ? `Organization: ${organization}` : 'All organizations', `Competency valid for ${overview.refresher_days} days`],
+            tzOffsetMin: tz,
+        });
+        summaryRow(doc, [
+            ['Trainees', String(s.trainees)],
+            ['Competent', `${s.competent + s.due_soon} (${s.trainees ? Math.round(((s.competent + s.due_soon) / s.trainees) * 100) : 0}%)`],
+            ['Refresher due', `${s.refresher_due} now · ${s.due_soon} soon`],
+            ['In training / not started', `${s.in_training} / ${s.not_started}`],
+            ['Average quiz (best)', pct(mean(rows.filter(r => r.quiz_best !== null).map(r => r.quiz_best)))],
+        ]);
+        heading(doc, 'Trainees');
+        table(doc, [
+            { label: 'Trainee', width: 1.6, bold: true, value: r => r.full_name },
+            { label: 'Sessions (actual / practice)', width: 1.1, align: 'right', value: r => `${r.sessions} (${r.actual} / ${r.practice})` },
+            { label: 'Best', width: 0.6, align: 'right', value: r => pct(r.best_accuracy) },
+            { label: 'Latest', width: 0.6, align: 'right', value: r => pct(r.latest_accuracy) },
+            { label: 'Last session', width: 0.9, value: r => (r.latest_date ? formatDate(r.latest_date, tz) : '—') },
+            { label: 'CCF', width: 0.5, align: 'right', value: r => (r.avg_ccf === null ? '—' : `${Math.round(r.avg_ccf)}%`) },
+            { label: 'Quiz', width: 0.5, align: 'right', value: r => (r.quiz_best === null ? '—' : `${Math.round(r.quiz_best)}%`) },
+            { label: 'Competency', width: 1.1, bold: true, value: r => r.status, color: r => (r.status_key === 'competent' ? COLORS.green : r.status_key === 'due_soon' || r.status_key === 'refresher_due' ? COLORS.crimson : undefined) },
+            { label: 'Valid until', width: 0.8, value: r => (r.valid_until ? formatDate(r.valid_until, tz) : '—') },
+            { label: 'Assignments', width: 0.8, align: 'right', value: r => (r.open_assignments ? `${r.open_assignments} open${r.overdue_assignments ? `, ${r.overdue_assignments} late` : ''}` : '—') },
+        ], rows, { emptyText: 'No active trainees in this class.' });
+        const pending = rows.filter(r => r.remaining);
+        if (pending.length) {
+            heading(doc, 'Still needed for competency');
+            table(doc, [
+                { label: 'Trainee', width: 1.4, bold: true, value: r => r.full_name },
+                { label: 'Requirements not yet met', width: 5, value: r => r.remaining },
+            ], pending);
+        }
+        return finishReport(doc);
+    }
+
+    sendCsv(res, `${stem}.csv`, {
+        full_name: 'Trainee', organization: 'Organization', sessions: 'Sessions', actual: 'Actual sessions', practice: 'Self-practice sessions',
+        best_accuracy: 'Best accuracy %', latest_accuracy: 'Latest accuracy %', latest_date: 'Last session', avg_ccf: 'Avg compression fraction %',
+        quiz_best: 'Best quiz score %', status: 'Competency', valid_until: 'Valid until', remaining: 'Requirements not yet met',
+        open_assignments: 'Open assignments', overdue_assignments: 'Overdue assignments',
+    }, rows.map(r => ({ ...r, best_accuracy: r.best_accuracy ?? '', latest_accuracy: r.latest_accuracy ?? '', latest_date: r.latest_date ?? '', avg_ccf: r.avg_ccf ?? '', quiz_best: r.quiz_best ?? '', valid_until: r.valid_until ?? '' })));
 });
 
 /**
@@ -705,8 +789,9 @@ export function sendCertificatePdf(req, res, session) {
 
 /**
  * GET /api/export/all (admin only)
- * Every record as one JSON file: trainees, sign-in accounts (never password hashes), settings and
- * all sessions with their compression-by-compression details. Readable without L.I.F.E.; for a
+ * Every record as one JSON file: trainees, sign-in accounts (never password hashes), settings,
+ * all sessions with their compression-by-compression details, quiz attempts, practice assignments,
+ * survey responses, announcements and the activity log. Readable without L.I.F.E.; for a
  * file that can be restored, use Settings -> Download backup (.db).
  */
 router.get('/all', adminOnly, (req, res) => {
@@ -729,9 +814,15 @@ router.get('/all', adminOnly, (req, res) => {
             ...row,
             counts: safeJson(row.counts),
             procedure_steps: safeJson(row.procedure_steps),
+            observation: safeJson(row.observation),
             session_type: sessionTypeLabel(safeJson(row.counts)).toLowerCase(),
             details: bySession.get(row.session_id) || [],
         })),
+        quiz_attempts: prepare('SELECT * FROM quiz_attempts ORDER BY attempt_id').all().map(row => ({ ...row, answers: safeJson(row.answers) })),
+        assignments: prepare('SELECT * FROM assignments ORDER BY assignment_id').all(),
+        survey_responses: prepare('SELECT * FROM survey_responses ORDER BY response_id').all().map(row => ({ ...row, answers: safeJson(row.answers) })),
+        announcements: prepare('SELECT * FROM announcements ORDER BY announcement_id').all(),
+        activity_log: prepare('SELECT * FROM audit_log ORDER BY log_id').all(),
     };
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', attachmentHeader(`life_full_data_${fileDate()}.json`));

@@ -9,6 +9,7 @@ import { completeLiveSession } from '../lib/liveStatus.js';
 import { authenticate } from '../middleware/auth.js';
 import { trainerOrAdmin, adminOnly, practiceAccess } from '../middleware/roles.js';
 import { compressionFraction } from '../lib/ccf.js';
+import { fatigueAnalysis, fatigueCounts } from '../lib/fatigue.js';
 import { audit } from '../lib/audit.js';
 import {
     optionalNumber,
@@ -167,6 +168,10 @@ router.post('/', practiceAccess, (req, res) => {
     if (ccf !== null) counts.ccf_pct = ccf;
     else if (counts.ccf_pct !== undefined) counts.ccf_pct = Math.min(100, counts.ccf_pct);
     if (counts.test_mode !== undefined) counts.test_mode = counts.test_mode ? 1 : 0;
+    // Rescuer fatigue (start vs end of the session), from the compression records.
+    for (const key of ['fatigue_drop_pts', 'rate_drift_bpm', 'elbow_drop_pts', 'fatigued']) delete counts[key];
+    const setting = (key, fallback) => Number(prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? fallback);
+    Object.assign(counts, fatigueCounts(fatigueAnalysis(details, { bpmMin: setting('bpm_min', 100), bpmMax: setting('bpm_max', 120) })));
 
     // Inactive trainees are accepted so sessions recorded before a deactivation (e.g. queued
     // offline) are not lost; the Live page only offers active trainees.

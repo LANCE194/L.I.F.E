@@ -14,6 +14,7 @@ import { trainerOrAdmin } from '../middleware/roles.js';
 import { buildAnalytics } from '../lib/analytics.js';
 import { achievements, coachingTips } from '../lib/progress.js';
 import { fail } from '../lib/validate.js';
+import { competencyOverview, traineeAssignments, traineeCompetency, traineeQuizAttempts } from '../lib/records.js';
 
 const router = express.Router();
 
@@ -197,6 +198,15 @@ export function computeTraineeStats(traineeId) {
     };
 }
 
+/**
+ * GET /api/stats/competency?organization= (staff)
+ * Competency and refresher status of every active trainee, with a summary.
+ */
+router.get('/competency', trainerOrAdmin, (req, res) => {
+    const organization = typeof req.query.organization === 'string' ? req.query.organization.trim().slice(0, 200) : '';
+    res.json(competencyOverview(organization));
+});
+
 router.get('/trainee/:id', trainerOrAdmin, (req, res) => {
     const traineeId = requiredId(req.params.id, 'Trainee ID');
     const result = computeTraineeStats(traineeId);
@@ -208,6 +218,9 @@ router.get('/trainee/:id', trainerOrAdmin, (req, res) => {
         ...result,
         achievements: achievements(sessions, { weeklyGoal: result.trainee.weekly_goal ?? 3, tzOffsetMin, ...thresholds }),
         coaching: coachingTips(sessions, thresholds),
+        competency: traineeCompetency(traineeId, sessions),
+        assignments: traineeAssignments(traineeId, sessions, { includeCancelled: true }),
+        quiz_attempts: traineeQuizAttempts(traineeId),
     });
 });
 

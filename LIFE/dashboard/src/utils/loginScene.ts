@@ -277,7 +277,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, t
   if (blink) dot(ctx, { x: 22 * dpr, y: 24 * dpr }, 5 * dpr, COLORS.crimson, 10 * dpr);
   ctx.font = `600 ${Math.round(11 * dpr)}px "Segoe UI", system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.fillText('LIVE · POSE TRACKING DEMO', 34 * dpr, 28 * dpr);
+  ctx.fillText('POSE TRACKING · ANIMATION', 34 * dpr, 28 * dpr);
   ctx.restore();
 
   state.lastPhase = phase;

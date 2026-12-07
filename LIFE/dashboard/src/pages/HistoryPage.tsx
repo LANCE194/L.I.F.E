@@ -23,6 +23,8 @@ import {
 } from '../utils/format';
 import { CHECKLIST } from '../cpr/protocol';
 import { ObservationForm } from '../components/ObservationForm';
+import { FatigueCard } from '../components/FatigueCard';
+import { fatigueAnalysis } from '../../../server/lib/fatigue.js';
 import './HistoryPage.css';
 
 const PROCEDURE_STEP_LABELS = CHECKLIST.map(item => [item.key, item.done] as const);
@@ -403,6 +405,8 @@ function SessionDetailModal({
           })}
         </ul>
       </div>
+
+      <FatigueCard analysis={fatigueAnalysis(session.details ?? [], { bpmMin: settings.bpm_min, bpmMax: settings.bpm_max })} />
 
       <ObservationForm key={session.session_id} sessionId={session.session_id} initial={session.observation} onSaved={onObservationSaved} />
 

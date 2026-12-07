@@ -2,22 +2,26 @@
  * Trainee profile: summary statistics and accuracy across sessions (per-trainee progress).
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, type TraineeStatsResponse } from '../api/client';
 import { errorMessage, formatDate, formatDuration } from '../utils/format';
 import { Banner, Modal, Spinner } from './ui';
 import { BadgeGrid, CoachingCard } from './TraineeMotivation';
+import { CompetencyCard } from './Competency';
+import { AssignmentManager, assignmentFromTip } from './Assignments';
 
 export function TraineeProfile({ traineeId, passMark, onClose }: { traineeId: number; passMark: number; onClose: () => void }) {
   const [data, setData] = useState<TraineeStatsResponse | null>(null);
   const [error, setError] = useState('');
+  const [prefill, setPrefill] = useState<ReturnType<typeof assignmentFromTip> | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.getTraineeStats(traineeId)
       .then(setData)
       .catch(err => setError(errorMessage(err, 'Failed to load trainee progress')));
   }, [traineeId]);
+  useEffect(load, [load]);
 
   const stats = data?.stats;
 
@@ -67,7 +71,28 @@ export function TraineeProfile({ traineeId, passMark, onClose }: { traineeId: nu
           ) : (
             <p className="text-muted">No sessions recorded yet.</p>
           )}
-          {data.coaching && <div className="mt-4"><CoachingCard coaching={data.coaching} audience="staff" /></div>}
+          {data.competency && <div className="mt-4"><CompetencyCard competency={data.competency} audience="staff" /></div>}
+          {data.quiz_attempts && (
+            <p className="form-help mt-3">
+              CPR knowledge quiz: {data.quiz_attempts.length === 0
+                ? 'not taken yet'
+                : `${data.quiz_attempts.length} attempt${data.quiz_attempts.length === 1 ? '' : 's'} · first ${data.quiz_attempts[0].score_pct.toFixed(0)}% · latest ${data.quiz_attempts[data.quiz_attempts.length - 1].score_pct.toFixed(0)}% · best ${Math.max(...data.quiz_attempts.map(a => a.score_pct)).toFixed(0)}%`}
+            </p>
+          )}
+          {data.coaching && <div className="mt-4"><CoachingCard coaching={data.coaching} audience="staff" onAssign={tip => setPrefill(assignmentFromTip(tip))} /></div>}
+          {data.assignments && (
+            <section className="card mt-4">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title">Practice assignments</h2>
+                  <div className="card-subtitle">Progress counts the trainee's sessions saved after each assignment</div>
+                </div>
+              </div>
+              <div className="card-body">
+                <AssignmentManager traineeId={traineeId} initial={data.assignments} prefill={prefill} onChanged={load} />
+              </div>
+            </section>
+          )}
           {data.achievements && (
             <div className="mt-4">
               <p className="form-help" style={{ marginBottom: 8 }}>

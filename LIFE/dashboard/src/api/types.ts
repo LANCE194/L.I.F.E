@@ -83,6 +83,8 @@ export interface MyProgressResponse {
   bpm_max?: number;
   achievements?: Achievements;
   coaching?: CoachingTips;
+  competency?: Competency;
+  assignments?: Assignment[];
   practice_vs_actual?: {
     practice: AnalyticsSummary;
     actual: AnalyticsSummary;
@@ -233,6 +235,13 @@ export interface SessionCounts {
   procedure_pct?: number;
   /** Chest compression fraction: share of the session spent compressing (0-100). */
   ccf_pct?: number;
+  /** Fall in correct compressions (points) from the first to the last third of the session; negative = improved. */
+  fatigue_drop_pts?: number;
+  /** Change in average rate (per min) from the first to the last third. */
+  rate_drift_bpm?: number;
+  elbow_drop_pts?: number;
+  /** 1 when the quality fell enough to count as rescuer fatigue. */
+  fatigued?: number;
   /** 1 when the session ran in test mode (no coaching cues, metronome or live figures). */
   test_mode?: number;
   /** 1 when a trainee recorded a practice session on their own account (set by the server). */
@@ -474,6 +483,8 @@ export interface AnalyticsSummary {
   /** Average chest compression fraction (sessions that recorded it). */
   ccf_pct: number | null;
   test_mode_sessions: number;
+  fatigue_drop_pts: number | null;
+  fatigued_pct: number | null;
   /** Average procedure score (step-by-step checklist), sessions that tracked it. */
   procedure_pct: number | null;
   /** Compressions the camera could not score, in % of all compressions. */
@@ -572,6 +583,119 @@ export interface TraineeStatsResponse {
   progress: TraineeProgressPoint[];
   achievements?: Achievements;
   coaching?: CoachingTips;
+  competency?: Competency;
+  assignments?: Assignment[];
+  quiz_attempts?: QuizAttempt[];
+}
+
+// Competency and refresher tracking
+export type CompetencyState = 'competent' | 'due_soon' | 'refresher_due' | 'in_training' | 'not_started';
+export interface CompetencyCriterion {
+  key: 'skills' | 'ccf' | 'observation' | 'knowledge';
+  label: string;
+  met: boolean;
+  date: string | null;
+  detail: string;
+  not_required?: boolean;
+}
+export interface Competency {
+  status: CompetencyState;
+  label: string;
+  competent_since: string | null;
+  expires_at: string | null;
+  days_left: number | null;
+  refresher_days: number;
+  assessment_session_id: number | null;
+  last_session_at: string | null;
+  best_quiz_pct: number | null;
+  criteria: CompetencyCriterion[];
+  remaining: number;
+}
+export interface CompetencyOverview {
+  refresher_days: number;
+  summary: Record<CompetencyState, number> & { trainees: number };
+  trainees: {
+    trainee_id: number;
+    full_name: string;
+    organization: string | null;
+    sessions: number;
+    competency: Competency;
+    open_assignments: number;
+    overdue_assignments: number;
+  }[];
+}
+
+// Practice assignments
+export type AssignmentFocus = 'general' | 'rate' | 'elbows' | 'ccf' | 'procedure' | 'test';
+export interface Assignment {
+  assignment_id: number;
+  trainee_id: number;
+  trainee_name?: string;
+  organization?: string | null;
+  title: string;
+  focus: AssignmentFocus;
+  focus_label: string;
+  target_sessions: number;
+  target_accuracy: number | null;
+  due_date: string | null;
+  note: string | null;
+  status: 'open' | 'cancelled';
+  created_by: string | null;
+  created_at: string;
+  progress: {
+    done: number;
+    target: number;
+    pct: number;
+    completed: boolean;
+    completed_at: string | null;
+    state: 'open' | 'completed' | 'overdue' | 'cancelled';
+    rule: string;
+  };
+}
+export interface AssignmentInput {
+  trainee_id?: number;
+  title?: string;
+  focus?: AssignmentFocus;
+  target_sessions?: number;
+  target_accuracy?: number | null;
+  due_date?: string | null;
+  note?: string;
+  status?: 'open' | 'cancelled';
+}
+
+// CPR knowledge quiz
+export interface QuizQuestion { id: string; topic: string; text: string; choices: string[] }
+export interface QuizAttempt { attempt_id: number; score_pct: number; correct: number; total: number; created_at: string }
+export interface QuizForm { questions: QuizQuestion[]; pass_pct: number; attempts: QuizAttempt[] }
+export interface QuizReviewItem extends QuizQuestion { chosen: number; answer: number; correct: boolean; explanation: string }
+export interface QuizResult {
+  attempt: QuizAttempt;
+  correct: number;
+  total: number;
+  score_pct: number;
+  passed: boolean;
+  pass_pct: number;
+  review: QuizReviewItem[];
+  topics: { topic: string; correct: number; total: number }[];
+  attempts: QuizAttempt[];
+}
+export interface QuizResults {
+  pass_pct: number;
+  questions: number;
+  summary: { trainees: number; attempts: number; passed: number; avg_first: number | null; avg_latest: number | null; avg_gain: number | null; retaken: number };
+  trainees: {
+    trainee_id: number;
+    full_name: string;
+    organization: string | null;
+    attempts: number;
+    first: { score_pct: number; created_at: string };
+    latest: { score_pct: number; created_at: string };
+    best: { score_pct: number; created_at: string };
+    passed: boolean;
+    gain: number | null;
+  }[];
+  items: { id: string; topic: string; text: string; choices: string[]; answer: number; attempts: number; pct_correct: number | null; choice_counts: number[] }[];
+  organizations: string[];
 }
 
 // Settings
@@ -590,6 +714,7 @@ export interface Settings {
   visibility_threshold: number;
   bpm_window_intervals: number;
   metronome_bpm: number;
+  refresher_days: number;
 }
 
 export interface SettingsUpdateRequest {
@@ -607,6 +732,7 @@ export interface SettingsUpdateRequest {
   visibility_threshold?: number;
   bpm_window_intervals?: number;
   metronome_bpm?: number;
+  refresher_days?: number;
 }
 
 // Health

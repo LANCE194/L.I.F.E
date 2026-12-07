@@ -1,6 +1,6 @@
 /**
  * L.I.F.E. Reports & Export
- * PDF reports (sessions, trainees, admin test data) with CSV as an option, and the Certificate of
+ * PDF reports (sessions, trainees, class report, admin per-compression data) with CSV as an option, and the Certificate of
  * Practice Completion as a PDF.
  *
  * Certificates are server-rendered HTML with every value escaped. As a second layer, the
@@ -16,18 +16,20 @@ import { DownloadIcon, PrintIcon, WarningIcon } from '../components/icons';
 import { errorMessage, formatDate, formatNumber, localDayEndIso, localDayStartIso, todayLocal } from '../utils/format';
 import './ReportsPage.css';
 
-type ExportType = 'sessions' | 'trainees' | 'test-data';
+type ExportType = 'sessions' | 'trainees' | 'class-report' | 'test-data';
 
 const EXPORT_LABELS: Record<ExportType, string> = {
   sessions: 'Sessions',
   trainees: 'Trainees',
-  'test-data': 'Test data',
+  'class-report': 'Class report',
+  'test-data': 'Per-compression data',
 };
 
 interface TraineeOption {
   trainee_id: number;
   full_name: string;
   is_active: boolean;
+  organization: string | null;
 }
 
 interface SessionOption {
@@ -61,7 +63,7 @@ export function ReportsPage() {
   const [busy, setBusy] = useState<`${ExportType}-${ExportFormat}` | 'certificate' | 'certificate-pdf' | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [exportFilters, setExportFilters] = useState({ trainee_id: '', start_date: '', end_date: '', session_id: '' });
+  const [exportFilters, setExportFilters] = useState({ trainee_id: '', start_date: '', end_date: '', session_id: '', organization: '' });
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [certificateTrainee, setCertificateTrainee] = useState('');
@@ -72,7 +74,7 @@ export function ReportsPage() {
   useEffect(() => {
     Promise.all([api.getTrainees(), api.getSessions({ limit: 500 })])
       .then(([traineesRes, sessionsRes]) => {
-        setTrainees(traineesRes.trainees.map(t => ({ trainee_id: t.trainee_id, full_name: t.full_name, is_active: t.is_active })));
+        setTrainees(traineesRes.trainees.map(t => ({ trainee_id: t.trainee_id, full_name: t.full_name, is_active: t.is_active, organization: t.organization ?? null })));
         setSessions(sessionsRes.sessions.map(s => ({
           session_id: s.session_id,
           trainee_id: s.trainee_id,
@@ -105,6 +107,8 @@ export function ReportsPage() {
         }, format);
       } else if (type === 'trainees') {
         blob = await api.exportTrainees(format);
+      } else if (type === 'class-report') {
+        blob = await api.exportClassReport(exportFilters.organization, format);
       } else {
         blob = await api.exportTestData(exportFilters.session_id ? Number(exportFilters.session_id) : undefined, format);
       }
@@ -249,10 +253,35 @@ export function ReportsPage() {
             {exportButtons('trainees', 'trainee list')}
           </div>
 
+          <div className="export-section">
+            <h3>Class report</h3>
+            <p className="export-desc">
+              One row per active trainee of a class: sessions, best and latest accuracy, compression fraction, knowledge quiz,
+              competency status (with what is still needed) and open practice assignments. For school or program records.
+            </p>
+            <div className="export-filters">
+              <div className="filter-group" style={{ flex: 1, minWidth: 220 }}>
+                <label className="form-label" htmlFor="class-org">Organization / class</label>
+                <select
+                  id="class-org"
+                  className="form-select"
+                  value={exportFilters.organization}
+                  onChange={event => setExportFilters(previous => ({ ...previous, organization: event.target.value }))}
+                >
+                  <option value="">All organizations</option>
+                  {[...new Set(trainees.map(t => t.organization).filter((o): o is string => Boolean(o)))].sort().map(name => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {exportButtons('class-report', 'class report')}
+          </div>
+
           {isAdmin && (
             <>
               <div className="export-section">
-                <h3>Test data (admin only)</h3>
+                <h3>Per-compression data (admin only)</h3>
                 <p className="export-desc">Per-compression data (time, BPM, elbow angle, lock) for accuracy analysis in Chapter 4.</p>
                 <div className="export-filters">
                   <div className="filter-group" style={{ flex: 1, minWidth: 260 }}>
@@ -272,7 +301,7 @@ export function ReportsPage() {
                     </select>
                   </div>
                 </div>
-                {exportButtons('test-data', 'test data')}
+                {exportButtons('test-data', 'per-compression data')}
                 <p className="export-desc" style={{ marginTop: 6 }}>Use <strong>CSV</strong> with the evaluation script (scripts/evaluate.mjs) for Chapter 4.</p>
               </div>
             </>
@@ -340,8 +369,8 @@ export function ReportsPage() {
               <strong>Training aid only. Not a medical device.</strong>
               <p>
                 Certificates of Practice Completion confirm session completion only and do not constitute CPR certification.
-                This system evaluates adult CPR practice for elbow lock and cadence only. A single 2D webcam does not measure
-                compression depth, recoil, hand placement, or rescue breaths.
+                The camera measures elbow lock, compression rate, pauses and stacked hands. A single 2D webcam cannot measure
+                compression depth, chest recoil or rescue breaths: trainers judge depth, recoil and hand position in the trainer observation.
               </p>
             </div>
           </div>

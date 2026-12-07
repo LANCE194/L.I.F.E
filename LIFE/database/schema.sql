@@ -1,7 +1,7 @@
 -- L.I.F.E. Database Schema
 -- SQLite database (better-sqlite3) for Localized Intelligent First-aid Evaluator
 -- Tables: trainees, sessions, session_details, users, settings, live_status, survey_responses,
---         audit_log, announcements
+--         audit_log, announcements, quiz_attempts, assignments
 -- All timestamps are stored in UTC ("YYYY-MM-DD HH:MM:SS"); the API returns them as ISO-8601 with "Z".
 -- PRAGMAs (WAL, foreign keys) are applied by server/db.js when the connection opens.
 -- Columns added after v1 are applied by the migration step in server/db.js.
@@ -82,7 +82,8 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
     ('camera_framerate', '30'),
     ('visibility_threshold', '0.5'),
     ('bpm_window_intervals', '4'),
-    ('metronome_bpm', '110');
+    ('metronome_bpm', '110'),
+    ('refresher_days', '180');
 
 -- Live status table (single row, id=1). No longer written: the server keeps the live status in
 -- memory (server/lib/liveStatus.js). Kept so older databases and tools still match.
@@ -136,6 +137,34 @@ CREATE TABLE IF NOT EXISTS announcements (
     created_at TEXT DEFAULT (datetime('now'))
 );
 
+-- CPR knowledge quiz attempts (any account; trainee_id set for trainee accounts)
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    attempt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    trainee_id INTEGER REFERENCES trainees(trainee_id) ON DELETE CASCADE,
+    score_pct REAL NOT NULL,
+    correct INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    answers TEXT NOT NULL DEFAULT '{}', -- JSON: question id (Q1..) -> chosen option index
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Practice assigned by a trainer to a trainee; progress is worked out from the sessions saved
+-- after the assignment was made
+CREATE TABLE IF NOT EXISTS assignments (
+    assignment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trainee_id INTEGER NOT NULL REFERENCES trainees(trainee_id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    focus TEXT NOT NULL DEFAULT 'general' CHECK (focus IN ('general', 'rate', 'elbows', 'ccf', 'procedure', 'test')),
+    target_sessions INTEGER NOT NULL DEFAULT 3,
+    target_accuracy REAL,  -- only sessions at or above this accuracy count; NULL = any session
+    due_date TEXT,         -- UTC end of the due day; NULL = no deadline
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'cancelled')),
+    created_by TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_sessions_trainee ON sessions(trainee_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(date_time);
@@ -143,3 +172,6 @@ CREATE INDEX IF NOT EXISTS idx_session_details_session ON session_details(sessio
 CREATE INDEX IF NOT EXISTS idx_trainees_active ON trainees(is_active);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user ON quiz_attempts(user_id);
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_trainee ON quiz_attempts(trainee_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_trainee ON assignments(trainee_id);

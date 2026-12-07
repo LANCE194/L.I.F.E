@@ -27,6 +27,8 @@ import meRoutes from './routes/me.js';
 import surveyRoutes from './routes/survey.js';
 import auditRoutes from './routes/audit.js';
 import announcementsRoutes from './routes/announcements.js';
+import quizRoutes from './routes/quiz.js';
+import assignmentsRoutes from './routes/assignments.js';
 import { seedAdmin } from './seed_admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -106,6 +108,8 @@ export function createApp() {
     app.use('/api/survey', surveyRoutes);
     app.use('/api/audit', auditRoutes);
     app.use('/api/announcements', announcementsRoutes);
+    app.use('/api/quiz', quizRoutes);
+    app.use('/api/assignments', assignmentsRoutes);
     app.use('/api/health', healthRoutes);
 
     // Opening API addresses in a browser: explain instead of a bare "Not found".

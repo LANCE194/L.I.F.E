@@ -27,6 +27,7 @@ const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const CprGuidePage = lazy(() => import('./pages/CprGuidePage'));
 const MyProgressPage = lazy(() => import('./pages/MyProgressPage'));
 const SurveyPage = lazy(() => import('./pages/SurveyPage'));
+const QuizPage = lazy(() => import('./pages/QuizPage'));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
 const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'));
 
@@ -140,6 +141,7 @@ const App = () => (
           {/* Everyone sees the ranking; trainee accounts see their own row marked. */}
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/survey" element={<SurveyPage />} />
+          <Route path="/quiz" element={<QuizPage />} />
           <Route element={<TraineeRoute />}>
             <Route path="/my-progress" element={<MyProgressPage />} />
           </Route>

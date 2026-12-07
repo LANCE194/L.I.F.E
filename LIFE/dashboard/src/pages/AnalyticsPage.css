@@ -14,20 +14,6 @@
 
 .analytics-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.demo-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border: 1px solid #f0dca8;
-  border-radius: var(--radius);
-  background: var(--gold-50);
-  color: var(--text);
-  font-size: 14px;
-}
-.demo-banner > svg { flex: none; color: var(--gold-dark); }
-.demo-banner > div { flex: 1; }
 
 .empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
 
@@ -126,6 +112,5 @@
 @media (max-width: 640px) {
   .analytics-controls { width: 100%; }
   .analytics-controls .segmented { overflow-x: auto; max-width: 100%; }
-  .demo-banner { flex-wrap: wrap; }
 }
 .analytics-org { width: auto; min-width: 180px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }

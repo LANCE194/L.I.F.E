@@ -21,6 +21,8 @@ const GROUPS: [string, string][] = [
   ['export', 'Exports'],
   ['announcement', 'Announcements'],
   ['survey', 'Survey'],
+  ['quiz', 'CPR quiz'],
+  ['assignment', 'Practice assignments'],
 ];
 
 const ACTION_LABEL: Record<string, string> = {
@@ -49,6 +51,13 @@ const ACTION_LABEL: Record<string, string> = {
   'survey.submitted': 'Answered survey',
   'survey.updated': 'Updated survey answers',
   'survey.exported': 'Downloaded survey responses',
+  'quiz.submitted': 'Took CPR quiz',
+  'quiz.exported': 'Downloaded quiz results',
+  'assignment.created': 'Assigned practice',
+  'assignment.updated': 'Edited assignment',
+  'assignment.cancelled': 'Cancelled assignment',
+  'assignment.reopened': 'Reopened assignment',
+  'assignment.deleted': 'Deleted assignment',
 };
 
 export function ActivityLogPage() {

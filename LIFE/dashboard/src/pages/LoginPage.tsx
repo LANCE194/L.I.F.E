@@ -134,9 +134,9 @@ export function LoginPage() {
           <div className="login-disclaimer">
             <WarningIcon />
             <span>
-              <strong>Training aid only. Not a medical device.</strong> This system evaluates adult CPR practice for
-              elbow lock and cadence only. A single 2D webcam does not measure compression depth, recoil, hand
-              placement, or rescue breaths.
+              <strong>Training aid only. Not a medical device.</strong> The camera measures elbow lock, compression
+              rate and pauses in adult CPR practice. A single 2D webcam cannot measure compression depth, chest recoil
+              or rescue breaths; trainers judge these.
             </span>
           </div>
         </div>

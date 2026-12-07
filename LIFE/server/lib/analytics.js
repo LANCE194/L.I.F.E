@@ -81,7 +81,7 @@ function summarize(sessions, { passMark, bpmMin, bpmMax }) {
         return {
             sessions: 0, trainees: 0, total_compressions: 0, avg_accuracy: null, best_accuracy: null, pass_rate: null,
             avg_bpm: null, rate_in_target_pct: null, elbow_lock_pct: null, avg_compressions: null,
-            avg_duration_sec: null, procedure_pct: null, unscorable_pct: null, ccf_pct: null, test_mode_sessions: 0,
+            avg_duration_sec: null, procedure_pct: null, unscorable_pct: null, ccf_pct: null, test_mode_sessions: 0, fatigue_drop_pts: null, fatigued_pct: null,
         };
     }
     const totalCompressions = sessions.reduce((sum, s) => sum + num(s.total_compressions), 0);
@@ -105,6 +105,13 @@ function summarize(sessions, { passMark, bpmMin, bpmMax }) {
         unscorable_pct: pct(unscorable, counted),
         ccf_pct: meanOrNull(withCcf.map(s => num(s.counts.ccf_pct))),
         test_mode_sessions: sessions.filter(s => s.counts?.test_mode === 1).length,
+        // Rescuer fatigue: average fall in correct compressions from the first to the last third
+        // of a session, and the share of sessions flagged as tiring.
+        fatigue_drop_pts: meanOrNull(sessions.filter(s => s.counts?.fatigue_drop_pts !== undefined).map(s => num(s.counts.fatigue_drop_pts))),
+        fatigued_pct: (() => {
+            const measured = sessions.filter(s => s.counts?.fatigued !== undefined);
+            return measured.length ? Math.round((measured.filter(s => s.counts.fatigued === 1).length / measured.length) * 1000) / 10 : null;
+        })(),
     };
 }
 

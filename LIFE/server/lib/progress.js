@@ -154,6 +154,18 @@ export function coachingTips(sessions, options = {}) {
         strengths.push(`You keep your hands on the chest for ${ccf.toFixed(0)}% of the session.`);
     }
 
+    // Rescuer fatigue: quality falling from the start to the end of the session.
+    const measured = recent.filter(s => s.counts?.fatigued !== undefined);
+    const tired = measured.filter(s => s.counts.fatigued === 1);
+    if (measured.length && tired.length >= Math.max(1, Math.ceil(measured.length / 2))) {
+        const drops = tired.map(s => num(s.counts.fatigue_drop_pts)).filter(v => v > 0);
+        const drop = avg(drops);
+        focus.push({ key: 'fatigue', priority: 2, title: 'Keep your quality to the end', detail: `Your compressions got worse towards the end in ${tired.length} of ${measured.length} session${measured.length === 1 ? '' : 's'}${drop ? ` (about ${drop.toFixed(0)} points fewer correct)` : ''}.`,
+            drill: 'Use your body weight, not your arms: shoulders over hands and elbows locked tire you less. In a real rescue, switch compressors every 2 minutes.' });
+    } else if (measured.length >= 2 && !tired.length) {
+        strengths.push('Your compressions stay good from start to finish.');
+    }
+
     const handsValues = recent.filter(s => s.counts?.hands_stacked_pct !== undefined).map(s => num(s.counts.hands_stacked_pct));
     const hands = avg(handsValues);
     if (hands !== null && hands < HANDS_STACKED_TARGET_PCT) {

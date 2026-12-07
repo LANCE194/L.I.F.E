@@ -13,6 +13,8 @@ import { ChartIcon, EditIcon, KeyIcon, PlusIcon, RefreshIcon, TrashIcon, UsersIc
 import { CredentialsModal } from '../components/CredentialsModal';
 import { TraineeProfile } from '../components/TraineeProfile';
 import { ImportTraineesModal } from '../components/ImportTraineesModal';
+import { CompetencyBadge } from '../components/Competency';
+import type { Competency } from '../api/types';
 import { errorMessage, formatDate } from '../utils/format';
 import './TraineesPage.css';
 
@@ -30,6 +32,7 @@ const EMPTY_FORM: TraineeForm = { full_name: '', organization: '', notes: '', co
 export function TraineesPage() {
   const { isAdmin } = useAuth();
   const [importing, setImporting] = useState(false);
+  const [competency, setCompetency] = useState<Map<number, Competency>>(new Map());
   const [trainees, setTrainees] = useState<Trainee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +66,10 @@ export function TraineesPage() {
         is_active: statusFilter === 'all' ? undefined : statusFilter === 'active',
       });
       setTrainees(res.trainees);
+      // Competency is worked out from sessions, quiz attempts and observations (active trainees).
+      api.getCompetency().then(overview => {
+        setCompetency(new Map(overview.trainees.map(row => [row.trainee_id, row.competency])));
+      }).catch(() => undefined);
     } catch (err) {
       setError(errorMessage(err, 'Failed to load trainees'));
     } finally {
@@ -261,7 +268,7 @@ export function TraineesPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Name</th><th>Organization</th><th>Consent</th><th>Status</th><th>Sign-in</th><th>Registered</th>
+                    <th>Name</th><th>Organization</th><th>Consent</th><th>Status</th><th title="Competency assessment and refresher status">Competency</th><th>Sign-in</th><th>Registered</th>
                     <th style={{ width: isAdmin ? 190 : 110 }}>Actions</th>
                   </tr>
                 </thead>
@@ -279,6 +286,11 @@ export function TraineesPage() {
                         <span className={`badge ${trainee.is_active ? 'badge-success' : 'badge-neutral'}`}>
                           {trainee.is_active ? 'Active' : 'Inactive'}
                         </span>
+                      </td>
+                      <td>
+                        {competency.get(trainee.trainee_id)
+                          ? <CompetencyBadge competency={competency.get(trainee.trainee_id)!} />
+                          : <span className="text-muted">—</span>}
                       </td>
                       <td>
                         {trainee.account ? (

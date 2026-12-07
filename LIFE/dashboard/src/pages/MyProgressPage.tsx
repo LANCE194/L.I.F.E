@@ -11,6 +11,8 @@ import { api, downloadBlob, type Announcement, type MyProgressResponse } from '.
 import { AnnouncementsFeed, BadgeGrid, CoachingCard, GoalAndStreak } from '../components/TraineeMotivation';
 import { hasObservation, ObservationView } from '../components/ObservationForm';
 import { SERIES } from '../utils/seriesColors';
+import { CompetencyCard } from '../components/Competency';
+import { AssignmentList } from '../components/Assignments';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { Banner, DownloadMenu, EmptyState, Kpi, ResultBadge, Spinner } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
@@ -175,6 +177,20 @@ export function MyProgressPage() {
               </div>
             </div>
           )}
+
+          {data.assignments && data.assignments.length > 0 && (
+            <section className="card mt-4">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title"><CheckCircleIcon size={18} /> Practice from your trainer</h2>
+                  <div className="card-subtitle">Updates by itself as you save sessions</div>
+                </div>
+              </div>
+              <div className="card-body"><AssignmentList assignments={data.assignments} /></div>
+            </section>
+          )}
+
+          {data.competency && <div className="mt-4"><CompetencyCard competency={data.competency} /></div>}
 
           {data.coaching && <CoachingCard coaching={data.coaching} />}
 

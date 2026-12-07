@@ -32,6 +32,7 @@ import { CprStepper, type AedView } from '../components/CprStepper';
 import { pose } from '../vision/pose';
 import { aedStepText, CUE_LANGUAGES, cueText, pickVoice, promptText, speechLanguage, type CueLanguage } from '../vision/cueText';
 import { compressionFraction } from '../../../server/lib/ccf.js';
+import { fatigueAnalysis } from '../../../server/lib/fatigue.js';
 import { ObservationForm } from '../components/ObservationForm';
 import './LiveSessionPage.css';
 
@@ -393,6 +394,10 @@ export function LiveSessionPage() {
       procedure,
       ccfPct: compressionFraction(compressions.map(item => item.timestamp), elapsed),
       testMode: testModeRef.current,
+      fatigue: fatigueAnalysis(
+        compressions.map(item => ({ ts: item.timestamp, bpm: item.bpm, elbow_angle: item.elbowAngle, elbow_locked: item.elbowLocked })),
+        { bpmMin: settings.bpm_min, bpmMax: settings.bpm_max },
+      ),
     };
     setSummaryData(data);
     setSavedSessionId(null);

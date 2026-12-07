@@ -1,0 +1,37 @@
+.competency-card.status-refresher_due { border-color: #f1c2c9; }
+.competency-card.status-due_soon { border-color: #f0dca8; }
+.competency-headline { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); margin-bottom: 12px; }
+.status-refresher_due .competency-headline { color: var(--accent); font-weight: 600; }
+.status-due_soon .competency-headline { color: var(--warning); font-weight: 600; }
+.competency-criteria { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.competency-criteria li {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.competency-criteria li.met { background: #f2faf5; border-color: #cde8d7; }
+.criterion-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; display: inline-flex; align-items: center; justify-content: center; color: var(--success); }
+.criterion-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border-strong); }
+.criterion-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.criterion-text strong { font-size: 13.5px; color: var(--text); }
+.criterion-text small { font-size: 12.5px; color: var(--text-muted); }
+.competency-how { margin-top: 12px; }
+
+/* Assignments */
+.assignment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.assignment-list li { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.assignment-list li.state-completed { background: #f2faf5; border-color: #cde8d7; }
+.assignment-list li.state-overdue { border-color: #f1c2c9; }
+.assignment-list li.state-cancelled { opacity: 0.6; }
+.assignment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.assignment-head strong { font-size: 14px; color: var(--text); }
+.assignment-meta { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+.assignment-note { font-size: 13px; color: var(--text); margin-top: 6px; white-space: pre-line; }
+.assignment-bar { height: 6px; border-radius: 6px; background: var(--border); overflow: hidden; margin-top: 8px; }
+.assignment-bar span { display: block; height: 100%; background: var(--info); border-radius: 6px; }
+.state-completed .assignment-bar span { background: var(--success); }
+.state-overdue .assignment-bar span { background: var(--accent); }
+.assignment-actions { display: flex; gap: 6px; margin-top: 8px; }
+.assignment-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.assignment-form .span-2 { grid-column: span 2; }
+@media (max-width: 640px) { .assignment-form { grid-template-columns: 1fr; } .assignment-form .span-2 { grid-column: auto; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
