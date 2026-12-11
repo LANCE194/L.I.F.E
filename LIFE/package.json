@@ -9,6 +9,9 @@
   },
   "scripts": {
     "start": "node start_life.js",
+    "emergency": "node start_life.js --emergency",
+    "emergency:status": "node server/emergency.js status",
+    "emergency:link": "node server/emergency.js link",
     "dev": "node scripts/dev.mjs",
     "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
     "test": "npm --prefix server test && npm --prefix dashboard test && node --test scripts/evaluate.test.mjs",

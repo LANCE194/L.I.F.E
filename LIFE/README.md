@@ -164,6 +164,35 @@ If the server stops or the network fails in the middle of training, L.I.F.E. kee
 - The Live Session and Practice use the trainee list and settings copied the last time the page loaded online (names, organization and consent only). Finished sessions go to the existing outbox (IndexedDB) and upload automatically. If the sign-in expired meanwhile, the app asks to sign in again instead of leaving the page, and the sessions upload after that.
 - Pages that show stored records (History, Dashboard figures, reports) need the server. Signing out deletes the offline copies. Offline mode only works in the built app (`npm start` / the desktop shortcut), not in `npm run dev`.
 
+## Emergency server (everyone keeps working during an outage)
+
+Offline mode keeps one computer going. When the online site cannot be reached at all (no internet at the venue, or the hosting is down), a training laptop can run **the whole system for everyone** on a copy of the online data, and send every change back when the online site returns.
+
+**Prepare once, while the internet works** (on the training laptop, in the `LIFE` folder):
+
+1. Double-click **`run_emergency.bat`** (or run `npm run emergency`).
+2. Type the online site address, an admin username and its password. The laptop is linked (a link key is saved in `database/emergency/link.json`; the password is not stored) and downloads a copy of all the data.
+3. Close the window. Every later start while online sends any changes still waiting on the laptop and refreshes the copy, so run it now and then (for example before each training day) to keep the copy current.
+
+**During an emergency:**
+
+1. Double-click **`run_emergency.bat`** on the laptop. If the online site cannot be reached it starts with the last copy.
+2. Everyone signs in with **their usual username and password** and can use every function: trainees, sections, Live Session and practice with the camera, History, reports, quiz, survey, messages, accounts and settings.
+3. Other phones and computers join the laptop's Wi-Fi or phone hotspot and open the **https** address shown in the window (for example `https://192.168.1.25:3443`). Accept the security warning once: the laptop uses its own certificate, and browsers allow the camera only over HTTPS. The laptop itself uses `http://localhost:3001`.
+4. A top-bar **Emergency server** chip and a banner show which copy is in use.
+
+**When the internet returns:** the emergency server checks the online site every minute and sends the changes by itself. The banner then says **The online site is working again** with a link back; everyone returns to the online site.
+
+How the changes are merged (`server/lib/emergencySync.js`, `server/routes/emergency.js`):
+
+- The laptop keeps the copy it started from (`base.db`) next to the one it runs on (`working.db`), and sends only the rows added, changed or deleted, table by table.
+- Rows created on the laptop get ids far above the online ones (from 10,000,000), so the online site may also be used during the outage without collisions.
+- The online site merges per column: an offline change is applied only where the online value is still the one the laptop started from. A value changed on both sides keeps the online value; a record deleted offline is kept if it was changed online or if records were added to it online (for example a session recorded online for a trainee deleted on the laptop); a record that points to something deleted online is left out. The whole merge is one transaction, and sending the same changes twice changes nothing.
+- Every upload is written to `database/emergency/reports/` (what was added, changed and deleted, and any change not applied). Admins see the number not applied in the banner.
+- Photos and files attached to messages on the laptop are uploaded before the messages that use them. Files attached online before the outage are not copied to the laptop.
+- The emergency server never uses the Turso cloud storage, and creating a new link (`npm run emergency:link`) disconnects the previous laptop. `npm run emergency:status` shows the copy's date and any unsent changes.
+- Use one emergency laptop at a time. `database/emergency/` holds personal data and the link key: it is not committed to Git.
+
 ## Data, backups and privacy
 
 - Database: `database/life.db` (SQLite in WAL mode, so a crash or power cut cannot corrupt it). Not committed to Git.

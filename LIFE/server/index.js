@@ -4,6 +4,8 @@
  */
 
 import express from 'express';
+import fs from 'fs';
+import https from 'https';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
@@ -16,6 +18,7 @@ import { fileVaultStatus, reconcile as reconcileCloudFiles, startFileVault } fro
 import { getJwtSecret } from './lib/secret.js';
 import { removeOrphanFiles } from './lib/attachments.js';
 import { closeAllStreams } from './lib/messageEvents.js';
+import { startEmergencySync } from './lib/emergencyLink.js';
 
 import authRoutes from './routes/auth.js';
 import traineesRoutes from './routes/trainees.js';
@@ -34,6 +37,7 @@ import quizRoutes from './routes/quiz.js';
 import assignmentsRoutes from './routes/assignments.js';
 import messagesRoutes from './routes/messages.js';
 import sectionsRoutes from './routes/sections.js';
+import emergencyRoutes from './routes/emergency.js';
 import { seedAdmin } from './seed_admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +49,11 @@ export const CLOUD = Boolean(process.env.RENDER) || process.env.LIFE_CLOUD === '
 // Local-only by default. Set HOST=0.0.0.0 to allow other devices on the network (not recommended
 // on shared school Wi-Fi, because trainee records would be reachable).
 const HOST = process.env.HOST || (CLOUD ? '0.0.0.0' : '127.0.0.1');
+// Emergency server on the training laptop during an outage (start_life.js --emergency).
+export const EMERGENCY = process.env.LIFE_EMERGENCY === '1';
+// Optional second listener over HTTPS (the emergency server uses it so phones and other
+// computers on the network can use the camera, which browsers allow only over HTTPS).
+const HTTPS_PORT = Number(process.env.LIFE_HTTPS_PORT) || 0;
 const DEV_ORIGINS = new Set(['http://localhost:5173', 'http://127.0.0.1:5173']);
 const QUIET_PATHS = new Set(['/api/live', '/api/health']);
 // Body-tracking models/runtime (~25 MB) and brand images: cached for a day instead of being
@@ -128,6 +137,7 @@ export function createApp() {
     app.use('/api/messages', messagesRoutes);
     app.use('/api/sections', sectionsRoutes);
     app.use('/api/health', healthRoutes);
+    app.use('/api/emergency', emergencyRoutes);
 
     // Opening API addresses in a browser: explain instead of a bare "Not found".
     app.get('/api', (req, res) => {
@@ -187,7 +197,8 @@ async function startServer() {
     let cloudSync = null;
     try {
         // Permanent online storage (Turso): bring back the saved data before opening the database.
-        const cloud = cloudSyncConfig();
+        // The emergency server runs on a copy of the online data: it must never write to Turso.
+        const cloud = EMERGENCY ? null : cloudSyncConfig();
         const cloudTransport = cloud ? createHttpTransport(cloud) : null;
         const cloudStore = cloudTransport ? createSnapshotStore(cloudTransport) : null;
         if (cloudStore) {
@@ -205,7 +216,8 @@ async function startServer() {
             console.log('      To keep data for free, set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN (docs/deploy-render.md).');
         }
         getJwtSecret();
-        seedAdmin();
+        // The emergency server's copy already has every account; it must not change any of them.
+        if (!EMERGENCY) seedAdmin();
         startAutoBackups(resolveDbPath());
         // Files left behind by deleted accounts or interrupted uploads: at start and every 6 hours.
         const sweepAttachments = () => {
@@ -219,6 +231,7 @@ async function startServer() {
         };
         sweepAttachments();
         setInterval(sweepAttachments, 6 * 60 * 60 * 1000).unref();
+        if (EMERGENCY) startEmergencySync(getDatabase);
         if (cloudStore) {
             cloudSync = startCloudSync(getDatabase, cloudStore);
             await cloudSync.flush().catch(() => {}); // retried automatically in the background
@@ -230,7 +243,18 @@ async function startServer() {
         process.exit(1);
     }
 
-    const server = createApp().listen(PORT, HOST, () => {
+    const app = createApp();
+    let secureServer = null;
+    if (HTTPS_PORT && process.env.LIFE_TLS_KEY && process.env.LIFE_TLS_CERT) {
+        secureServer = https.createServer({
+            key: fs.readFileSync(process.env.LIFE_TLS_KEY),
+            cert: fs.readFileSync(process.env.LIFE_TLS_CERT),
+        }, app);
+        secureServer.requestTimeout = 0;
+        secureServer.on('error', err => console.error(`HTTPS on port ${HTTPS_PORT} is not available: ${err.message}`));
+        secureServer.listen(HTTPS_PORT, HOST);
+    }
+    const server = app.listen(PORT, HOST, () => {
         const url = `http://localhost:${PORT}`;
         console.log('');
         console.log('  L.I.F.E. Server - Localized Intelligent First-aid Evaluator');
@@ -261,6 +285,7 @@ async function startServer() {
         console.log('\nShutting down...');
         closeAllStreams(); // open live-message connections would otherwise keep the server from closing
         server.close();
+        secureServer?.close();
         if (cloudSync) {
             // Save the last changes before the machine goes away (Render allows about 30 s).
             cloudSync.stop();

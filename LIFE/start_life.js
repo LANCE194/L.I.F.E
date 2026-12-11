@@ -8,12 +8,15 @@
  *  4. Starts the server (it creates/migrates the database and the first admin itself).
  *  5. Waits until the server answers, then opens the browser.
  *
- * Options: --no-browser (or LIFE_NO_BROWSER=1), --rebuild (force a dashboard build).
- * The port comes from PORT (default 3001).
+ * Options: --no-browser (or LIFE_NO_BROWSER=1), --rebuild (force a dashboard build),
+ *          --emergency (run as the emergency server on a copy of the online data; see
+ *          run_emergency.bat and the README section "Emergency server").
+ * The port comes from PORT (default 3001); the emergency server also uses HTTPS_PORT (3443).
  */
 
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +25,8 @@ const PORT = Number(process.env.PORT) || 3001;
 const URL_BASE = `http://localhost:${PORT}`;
 const args = new Set(process.argv.slice(2));
 const openBrowserAfterStart = !args.has('--no-browser') && process.env.LIFE_NO_BROWSER !== '1';
+const EMERGENCY = args.has('--emergency');
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const MIN_NODE_MAJOR = 20;
 const HEALTH_TIMEOUT_MS = 30_000;
 
@@ -71,13 +76,55 @@ async function ensureDashboardBuild() {
   await run('npm', ['run', 'build'], dashboard);
 }
 
-async function isHealthy() {
+async function health() {
   try {
     const response = await fetch(`${URL_BASE}/api/health`, { signal: AbortSignal.timeout(2000) });
-    return response.ok;
+    return response.ok ? await response.json().catch(() => ({})) : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+async function isHealthy() {
+  return (await health()) !== null;
+}
+
+/** This computer's addresses on the local network (Wi-Fi, cable or a phone hotspot). */
+function lanAddresses() {
+  return Object.values(networkInterfaces()).flat()
+    .filter(net => net && net.family === 'IPv4' && !net.internal)
+    .map(net => net.address);
+}
+
+/**
+ * Emergency server: send unsent changes and refresh the copy when the online site answers,
+ * then run on the copy, open to the network, never writing to the cloud storage.
+ */
+async function emergencyEnvironment() {
+  log('Emergency', 'Emergency server: everyone signs in here with their usual account while the online site is down.');
+  // Node itself, without a shell (its path may contain spaces, e.g. C:\Program Files).
+  const code = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['emergency.js', 'prepare'], { cwd: join(ROOT, 'server'), stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', resolve);
+  });
+  if (code !== 0) throw new Error('The emergency server was not started (see the message above).');
+  const dir = process.env.LIFE_EMERGENCY_DIR || join(ROOT, 'database', 'emergency');
+  const env = {
+    ...process.env,
+    LIFE_EMERGENCY: '1',
+    LIFE_EMERGENCY_DIR: dir,
+    LIFE_DB_PATH: join(dir, 'working.db'),
+    HOST: process.env.HOST || '0.0.0.0',
+    LIFE_HTTPS_PORT: String(HTTPS_PORT),
+    LIFE_TLS_KEY: join(dir, 'tls', 'key.pem'),
+    LIFE_TLS_CERT: join(dir, 'tls', 'cert.pem'),
+    TURSO_DATABASE_URL: '',
+    TURSO_AUTH_TOKEN: '',
+  };
+  delete env.RENDER;
+  delete env.LIFE_CLOUD;
+  return env;
 }
 
 async function waitForHealth(server) {
@@ -115,7 +162,14 @@ async function main() {
   }
   log('System', `Node.js ${process.version}`);
 
-  if (await isHealthy()) {
+  const running = await health();
+  if (running && EMERGENCY && !running.emergency) {
+    throw new Error(`The normal L.I.F.E. server is already running on port ${PORT}. Close its window first, then start the emergency server again.`);
+  }
+  if (running && !EMERGENCY && running.emergency) {
+    throw new Error(`The emergency server is running on port ${PORT}. Close its window first, then start L.I.F.E. again.`);
+  }
+  if (running) {
     log('System', `L.I.F.E. is already running at ${URL_BASE}`);
     if (openBrowserAfterStart) openBrowser(URL_BASE);
     return;
@@ -124,9 +178,10 @@ async function main() {
   await ensureDependencies('server', 'Server');
   await ensureDependencies('dashboard', 'Dashboard');
   await ensureDashboardBuild();
+  const serverEnv = EMERGENCY ? await emergencyEnvironment() : process.env;
 
   log('Server', 'Starting...');
-  const server = spawn(process.execPath, ['index.js'], { cwd: join(ROOT, 'server'), stdio: 'inherit', env: process.env });
+  const server = spawn(process.execPath, ['index.js'], { cwd: join(ROOT, 'server'), stdio: 'inherit', env: serverEnv });
 
   const stop = () => {
     if (server.exitCode === null) server.kill();
@@ -139,7 +194,15 @@ async function main() {
   if (await waitForHealth(server)) {
     console.log('');
     log('System', `Ready: ${URL_BASE}`);
-    log('System', 'First time? Sign in as "admin" with the initial password from the README; you will be asked to choose your own.');
+    if (EMERGENCY) {
+      log('Emergency', 'Other phones and computers on the same Wi-Fi or hotspot can open:');
+      for (const address of lanAddresses()) {
+        log('Emergency', `  https://${address}:${HTTPS_PORT}   (camera works; accept the security warning once)`);
+      }
+      log('Emergency', 'Changes are sent to the online site automatically as soon as it can be reached.');
+    } else {
+      log('System', 'First time? Sign in as "admin" with the initial password from the README; you will be asked to choose your own.');
+    }
     log('System', 'Keep this window open while using L.I.F.E. Press Ctrl+C to stop.');
     console.log('');
     if (openBrowserAfterStart) openBrowser(URL_BASE);

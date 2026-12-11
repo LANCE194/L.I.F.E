@@ -7,6 +7,7 @@ import express from 'express';
 import { prepare } from '../db.js';
 import { cloudSyncStatus } from '../lib/cloudSync.js';
 import { fileVaultStatus } from '../lib/fileVault.js';
+import { emergencyStatus } from '../lib/emergencyLink.js';
 
 const router = express.Router();
 
@@ -32,7 +33,9 @@ router.get('/', (req, res) => {
             service: 'L.I.F.E. Server',
             version: '1.0.0',
             database: 'connected',
-            storage: storageStatus()
+            storage: storageStatus(),
+            // Only on the emergency server (the training laptop during an outage).
+            emergency: emergencyStatus()
         });
     } catch (err) {
         res.status(503).json({

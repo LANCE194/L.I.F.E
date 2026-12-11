@@ -11,6 +11,8 @@ dashboard/build/
 database/*.db
 database/*.db-*
 database/backups/
+# Emergency server copy, link key and HTTPS key (start_life.js --emergency)
+database/emergency/
 # Files attached to messages (may contain personal data)
 database/attachments/
 

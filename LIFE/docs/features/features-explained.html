@@ -235,7 +235,8 @@
   <dl class="facts">
     <dt>What it is</dt><dd>Each session is stored in the browser first, then sent to the server. If the server is off or the sign-in expired, it waits and uploads later; a badge in the top bar shows anything waiting.</dd>
     <dt>What it is for</dt><dd>No session is lost and none is saved twice. Sessions where the camera failed or nobody was in view are not saved, so bad data does not spoil results.</dd>
-    <dt>Emergency offline mode</dt><dd>The app and the AI models are stored on the computer (top bar: <b>Offline ready</b>). If the server or network goes down, the site still opens for the last account used there, and a Live Session or practice runs with the saved trainee list; results upload when the connection returns.</dd>
+    <dt>Emergency offline mode</dt><dd>The app and the AI models are stored on the computer (top bar: <b>Offline ready</b>). If the server goes down, the last account used there can still run a Live Session or practice; results upload later.</dd>
+    <dt>Emergency server</dt><dd>If the online site cannot be reached at all, the training laptop runs the whole system for everyone on a copy of the online data (<b>run_emergency.bat</b>). Everyone signs in with their usual account and uses every function; the changes go back to the online site by themselves when it returns.</dd>
   </dl>
 </section>
 

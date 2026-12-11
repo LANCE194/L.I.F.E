@@ -110,6 +110,17 @@
   box-shadow: 0 0 0 3px rgba(227, 182, 87, 0.25);
 }
 
+.status-chip.emergency {
+  color: #ffd0cc;
+  background: rgba(239, 83, 80, 0.16);
+  border-color: rgba(239, 83, 80, 0.55);
+}
+
+.status-chip.emergency::before {
+  background: #ef5350;
+  box-shadow: 0 0 0 3px rgba(239, 83, 80, 0.25);
+}
+
 .user-menu-wrapper {
   display: flex;
   align-items: center;

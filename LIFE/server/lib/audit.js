@@ -21,7 +21,9 @@ export function audit(user, action, target = null, details = null) {
         writesSincePrune += 1;
         if (writesSincePrune >= 200) {
             writesSincePrune = 0;
-            prepare('DELETE FROM audit_log WHERE log_id <= (SELECT MAX(log_id) FROM audit_log) - ?').run(MAX_ENTRIES);
+            // Keep the newest MAX_ENTRIES by count: ids are not contiguous (entries made on an emergency
+            // server during an outage arrive with ids far above the others).
+            prepare('DELETE FROM audit_log WHERE log_id < (SELECT log_id FROM audit_log ORDER BY log_id DESC LIMIT 1 OFFSET ?)').run(MAX_ENTRIES - 1);
         }
     } catch (err) {
         console.error('Activity log write failed:', err.message);

@@ -10,6 +10,7 @@ import { useOutbox } from '../hooks/useOutbox';
 import { formatDateTime } from '../utils/format';
 import { useConnection } from '../offline/connection';
 import { isOfflineReady, useOfflineReadiness } from '../offline/serviceWorker';
+import { useEmergencyServer } from '../offline/emergencyServer';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { ChevronDownIcon, CloudOffIcon, KeyIcon, LogoutIcon, MenuIcon } from './icons';
 import { Banner, Modal } from './ui';
@@ -29,6 +30,7 @@ export function TopBar({ title, onMenuClick, menuOpen = false }: TopBarProps) {
   const navigate = useNavigate();
   const online = useConnection();
   const offlineReady = isOfflineReady(useOfflineReadiness());
+  const emergency = useEmergencyServer();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showOutbox, setShowOutbox] = useState(false);
@@ -84,6 +86,10 @@ export function TopBar({ title, onMenuClick, menuOpen = false }: TopBarProps) {
         {!online ? (
           <span className="status-chip offline" title="The server cannot be reached. Live Session and practice still work; results upload when the connection returns.">
             Offline mode
+          </span>
+        ) : emergency ? (
+          <span className="status-chip emergency" title="L.I.F.E. is running on the training laptop with a copy of the online data; changes are sent to the online site automatically">
+            Emergency server
           </span>
         ) : offlineReady && (
           <span className="status-chip offline-ready" title="The app and the tracking models are stored on this computer: the Live Session works even without internet or server">
