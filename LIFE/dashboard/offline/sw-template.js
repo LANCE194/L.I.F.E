@@ -15,6 +15,10 @@
  *    under the same name), so pages also open faster.
  *  - Stored files are matched by address only (ignoreVary): the server marks them as varying by
  *    Origin and Accept-Encoding, and a module worker asks with other headers than the page.
+ *  - Files are stored from a complete copy in memory, never by streaming the download into the
+ *    store: streaming a large compressed file (the 11 MB tracking runtime) into Cache Storage fails
+ *    in Chromium with "Cache.put() encountered a network error". Storing is always best effort:
+ *    a file that cannot be stored is still given to the page.
  *  - The data API (/api/...) is never stored here: sessions recorded offline are kept by the
  *    app's own outbox (IndexedDB) and uploaded when the connection returns.
  */
@@ -26,16 +30,33 @@ const MODEL_CACHE = 'life-models';
 const NAVIGATION_TIMEOUT_MS = 4000;
 const MATCH = { ignoreSearch: true, ignoreVary: true };
 
+/** Stores a complete in-memory copy of the response (see the note at the top). */
+async function store(cache, request, response) {
+  const body = await response.arrayBuffer();
+  const headers = new Headers(response.headers);
+  // The body is already decoded: the stored copy must not claim to be compressed.
+  headers.delete('Content-Encoding');
+  headers.delete('Content-Length');
+  await cache.put(request, new Response(body, { status: response.status, statusText: response.statusText, headers }));
+}
+
+async function download(url) {
+  const response = await fetch(new Request(url, { cache: 'reload' }));
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  return response;
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const shell = await caches.open(SHELL_CACHE);
     // The app itself must be stored completely, or this version is not installed.
-    await shell.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })));
+    const pages = await Promise.all(SHELL.map(async url => [url, await download(url)]));
+    for (const [url, response] of pages) await store(shell, url, response);
     // Models: best effort, one at a time (large files); anything missing is stored on first use.
     const models = await caches.open(MODEL_CACHE);
     for (const url of MODELS) {
       try {
-        if (!(await models.match(url, MATCH))) await models.add(new Request(url, { cache: 'reload' }));
+        if (!(await models.match(url, MATCH))) await store(models, url, await download(url));
       } catch {
         // stored later, when the Live Session first loads it
       }
@@ -68,13 +89,15 @@ function isStaticFile(pathname) {
   return pathname.startsWith('/assets/') || pathname.startsWith('/brand/');
 }
 
-async function cacheFirst(request, cacheName) {
+async function cacheFirst(event, cacheName) {
+  const request = event.request;
   const cached = await caches.match(request, MATCH);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok && response.type === 'basic') {
-    const cache = await caches.open(cacheName);
-    await cache.put(request, response.clone());
+  if (response.ok && response.status === 200 && response.type === 'basic') {
+    // In the background: the page gets the file at once, whether or not it can be stored.
+    const copy = response.clone();
+    event.waitUntil(caches.open(cacheName).then(cache => store(cache, request.url, copy)).catch(() => {}));
   }
   return response;
 }
@@ -86,8 +109,8 @@ async function networkFirstPage(request) {
     const response = await fetch(request, { signal: controller.signal });
     clearTimeout(timer);
     if (response.ok) {
-      const shell = await caches.open(SHELL_CACHE);
-      await shell.put('/index.html', response.clone());
+      const copy = response.clone();
+      caches.open(SHELL_CACHE).then(shell => store(shell, '/index.html', copy)).catch(() => {});
     }
     return response;
   } catch {
@@ -112,9 +135,9 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstPage(request));
   } else if (isModelFile(url.pathname)) {
-    event.respondWith(cacheFirst(request, MODEL_CACHE));
+    event.respondWith(cacheFirst(event, MODEL_CACHE));
   } else if (isStaticFile(url.pathname)) {
-    event.respondWith(cacheFirst(request, ASSET_CACHE));
+    event.respondWith(cacheFirst(event, ASSET_CACHE));
   }
 });
 

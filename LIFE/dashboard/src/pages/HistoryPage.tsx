@@ -325,6 +325,11 @@ export function HistoryPage() {
             </EmptyState>
           ) : (
             <div className="table-container">
+              {/* Card view (narrow screens): the table header with its tick box is hidden. */}
+              <label className="select-all-row">
+                <input type="checkbox" checked={allOnPage} onChange={togglePage} />
+                <span>{allOnPage ? 'Unselect the sessions on this page' : `Select all ${sessions.length} on this page`}</span>
+              </label>
               <table className="table">
                 <thead>
                   <tr>

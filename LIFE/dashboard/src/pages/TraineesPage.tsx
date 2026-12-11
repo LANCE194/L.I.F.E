@@ -2,14 +2,19 @@
  * L.I.F.E. Trainees
  * Add / edit / search / filter trainees, record consent, view progress.
  * Deactivating and reactivating is admin-only (enforced by the server too).
+ * Tick boxes (with "select all") act on many trainees at once: assign practice (staff); create
+ * accounts, reset passwords, move to a section, deactivate or reactivate (admin).
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { api, type Section, type Trainee, type TraineeCredentials } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { Banner, EmptyState, Modal, PageHeader, Spinner } from '../components/ui';
-import { ChartIcon, EditIcon, KeyIcon, PlusIcon, RefreshIcon, TrashIcon, UsersIcon } from '../components/icons';
+import { ChartIcon, EditIcon, KeyIcon, LayersIcon, PlusIcon, RefreshIcon, SparkleIcon, TrashIcon, UsersIcon } from '../components/icons';
+import { BulkCredentialsModal } from '../components/BulkCredentialsModal';
+import { AssignmentFields, EMPTY_DRAFT, assignmentInput, type Draft } from '../components/Assignments';
+import type { SlipEntry } from '../components/signInSlips';
 import { CredentialsModal } from '../components/CredentialsModal';
 import { TraineeProfile } from '../components/TraineeProfile';
 import { ImportTraineesModal } from '../components/ImportTraineesModal';
@@ -56,6 +61,12 @@ export function TraineesPage() {
   const [passMark, setPassMark] = useState(80);
   const [credentials, setCredentials] = useState<{ name: string; value: TraineeCredentials; reset: boolean } | null>(null);
   const [accountBusy, setAccountBusy] = useState<number | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState('');
+  const [bulkAssign, setBulkAssign] = useState<Draft | null>(null);
+  const [bulkSection, setBulkSection] = useState<string | null>(null);
+  const [bulkCredentials, setBulkCredentials] = useState<{ entries: SlipEntry[]; failures: { name: string; reason: string }[]; reset: boolean } | null>(null);
+  const allBox = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -221,6 +232,95 @@ export function TraineesPage() {
     }
   };
 
+  // --- Selection (tick boxes) ---------------------------------------------------------------
+  // Only trainees still shown stay selected when the list or the filters change.
+  useEffect(() => {
+    setPicked(current => {
+      const shown = new Set(trainees.map(t => t.trainee_id));
+      const next = new Set([...current].filter(id => shown.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [trainees]);
+  const pickedTrainees = useMemo(() => trainees.filter(t => picked.has(t.trainee_id)), [trainees, picked]);
+  const allShown = trainees.length > 0 && pickedTrainees.length === trainees.length;
+  useEffect(() => {
+    if (allBox.current) allBox.current.indeterminate = picked.size > 0 && !allShown;
+  }, [picked, allShown]);
+  const toggleAll = () => setPicked(allShown ? new Set() : new Set(trainees.map(t => t.trainee_id)));
+  const togglePick = (id: number) => setPicked(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const active = pickedTrainees.filter(t => t.is_active);
+  const inactive = pickedTrainees.filter(t => !t.is_active);
+  const withAccount = active.filter(t => t.account);
+  const withoutAccount = active.filter(t => !t.account);
+  const plural = (n: number, word = 'trainee') => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  /** Runs one request per trainee, in order, showing progress; returns the failures. */
+  const runForEach = async <T,>(label: string, list: Trainee[], action: (t: Trainee) => Promise<T>, onDone?: (t: Trainee, result: T) => void) => {
+    const failures: { name: string; reason: string }[] = [];
+    setError('');
+    for (let i = 0; i < list.length; i += 1) {
+      setBulkBusy(`${label} ${i + 1} of ${list.length}...`);
+      try {
+        onDone?.(list[i], await action(list[i]));
+      } catch (err) {
+        failures.push({ name: list[i].full_name, reason: errorMessage(err, 'failed') });
+      }
+    }
+    setBulkBusy('');
+    return failures;
+  };
+  const report = (done: string, total: number, failures: { name: string; reason: string }[]) => {
+    const ok = total - failures.length;
+    if (ok > 0) setNotice(`${done}: ${plural(ok)}.`);
+    if (failures.length) setError(`Not done for ${failures.length}: ${failures.map(f => `${f.name} (${f.reason})`).join('; ')}`);
+  };
+
+  const bulkDeactivate = async () => {
+    if (!window.confirm(`Deactivate ${plural(active.length)}? Their sessions are kept, but they will no longer appear in the active list or statistics.`)) return;
+    const failures = await runForEach('Deactivating', active, t => api.deleteTrainee(t.trainee_id));
+    report('Deactivated', active.length, failures);
+    setPicked(new Set());
+    await loadTrainees();
+  };
+  const bulkReactivate = async () => {
+    const failures = await runForEach('Reactivating', inactive, t => api.updateTrainee(t.trainee_id, { is_active: true }));
+    report('Reactivated', inactive.length, failures);
+    setPicked(new Set());
+    await loadTrainees();
+  };
+  const bulkAccounts = async (reset: boolean) => {
+    const list = reset ? withAccount : withoutAccount;
+    if (reset && !window.confirm(`Give ${plural(list.length)} a new temporary password? Their current passwords stop working and they are signed out.`)) return;
+    const entries: SlipEntry[] = [];
+    const failures = await runForEach(reset ? 'Resetting passwords' : 'Creating accounts', list,
+      t => (reset ? api.resetTraineePassword(t.trainee_id) : api.createTraineeAccount(t.trainee_id)),
+      (t, res) => entries.push({ full_name: t.full_name, organization: t.organization, ...res.account }));
+    setBulkCredentials({ entries, failures, reset });
+    await loadTrainees();
+  };
+  const bulkAssignSave = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!bulkAssign) return;
+    const draft = bulkAssign;
+    setBulkAssign(null);
+    const failures = await runForEach('Assigning practice', active, t => api.createAssignment(assignmentInput(t.trainee_id, draft)));
+    report(`Practice "${draft.title.trim()}" assigned`, active.length, failures);
+  };
+  const bulkMove = async (event: FormEvent) => {
+    event.preventDefault();
+    if (bulkSection === null) return;
+    const sectionId = bulkSection ? Number(bulkSection) : null;
+    const name = sectionId ? sections.find(sec => sec.section_id === sectionId)?.name ?? 'the section' : 'no section';
+    setBulkSection(null);
+    const failures = await runForEach('Moving', pickedTrainees, t => api.updateTrainee(t.trainee_id, { section_id: sectionId }));
+    report(`Moved to ${name}`, pickedTrainees.length, failures);
+    await loadTrainees();
+  };
+
   const filtered = Boolean(debouncedSearch || organizationFilter || sectionFilter || statusFilter !== 'active');
   const showSections = sectioning && (isAdmin || sections.length > 1);
 
@@ -280,6 +380,50 @@ export function TraineesPage() {
         </div>
       </div>
 
+      {picked.size > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Selected trainees">
+          <div className="bulk-bar-count">
+            {bulkBusy ? <><Spinner size={14} /> {bulkBusy}</> : <><strong>{picked.size}</strong> {picked.size === 1 ? 'trainee' : 'trainees'} selected</>}
+            {!allShown && !bulkBusy && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>Select all {trainees.length} shown</button>
+            )}
+          </div>
+          <div className="bulk-bar-actions">
+            {active.length > 0 && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setBulkAssign(EMPTY_DRAFT)} disabled={bulkBusy !== ''}>
+                <SparkleIcon size={14} /> Assign practice{inactive.length ? ` (${active.length} active)` : ''}
+              </button>
+            )}
+            {isAdmin && withoutAccount.length > 0 && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void bulkAccounts(false)} disabled={bulkBusy !== ''}>
+                <KeyIcon size={14} /> Create {withoutAccount.length === 1 ? 'account' : `${withoutAccount.length} accounts`}
+              </button>
+            )}
+            {isAdmin && withAccount.length > 0 && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void bulkAccounts(true)} disabled={bulkBusy !== ''}>
+                <RefreshIcon size={14} /> Reset {withAccount.length === 1 ? 'password' : `${withAccount.length} passwords`}
+              </button>
+            )}
+            {isAdmin && sectioning && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setBulkSection('')} disabled={bulkBusy !== ''}>
+                <LayersIcon size={14} /> Move to section
+              </button>
+            )}
+            {isAdmin && active.length > 0 && (
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => void bulkDeactivate()} disabled={bulkBusy !== ''}>
+                <TrashIcon size={14} /> Deactivate{inactive.length ? ` ${active.length}` : ''}
+              </button>
+            )}
+            {isAdmin && inactive.length > 0 && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void bulkReactivate()} disabled={bulkBusy !== ''}>
+                <RefreshIcon size={14} /> Reactivate{active.length ? ` ${inactive.length}` : ''}
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())} disabled={bulkBusy !== ''}>Clear</button>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
@@ -290,16 +434,39 @@ export function TraineesPage() {
             </EmptyState>
           ) : (
             <div className="table-container">
+              {/* Card view (narrow screens): the table header with its tick box is hidden. */}
+              <label className="select-all-row">
+                <input type="checkbox" checked={allShown} onChange={toggleAll} />
+                <span>{allShown ? 'Unselect all' : `Select all ${trainees.length} shown`}</span>
+              </label>
               <table className="table">
                 <thead>
                   <tr>
+                    <th className="select-col" aria-label="Select">
+                      <input
+                        ref={allBox}
+                        type="checkbox"
+                        checked={allShown}
+                        onChange={toggleAll}
+                        aria-label={allShown ? 'Unselect all trainees shown' : 'Select all trainees shown'}
+                        title={allShown ? 'Unselect all' : 'Select all'}
+                      />
+                    </th>
                     <th>Name</th><th>Organization</th>{sectioning && <th>Section</th>}<th>Consent</th><th>Status</th><th title="Competency assessment and refresher status">Competency</th><th>Sign-in</th><th>Registered</th>
                     <th style={{ width: isAdmin ? 190 : 110 }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {trainees.map(trainee => (
-                    <tr key={trainee.trainee_id}>
+                    <tr key={trainee.trainee_id} className={picked.has(trainee.trainee_id) ? 'row-picked' : undefined}>
+                      <td className="select-col">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(trainee.trainee_id)}
+                          onChange={() => togglePick(trainee.trainee_id)}
+                          aria-label={`Select ${trainee.full_name}`}
+                        />
+                      </td>
                       <td><strong>{trainee.full_name}</strong></td>
                       <td>{trainee.organization || <span className="text-muted">—</span>}</td>
                       {sectioning && (
@@ -373,6 +540,53 @@ export function TraineesPage() {
           )}
         </div>
       </div>
+
+      {bulkAssign && (
+        <Modal
+          title="Assign practice"
+          subtitle={`To ${plural(active.length, 'active trainee')}`}
+          size="lg"
+          onClose={() => setBulkAssign(null)}
+        >
+          <form onSubmit={event => void bulkAssignSave(event)}>
+            <div className="assignment-form">
+              <AssignmentFields draft={bulkAssign} setDraft={setBulkAssign} idPrefix="bulk-assign" />
+              <div className="span-2" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setBulkAssign(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={!bulkAssign.title.trim()}>Assign to {plural(active.length)}</button>
+              </div>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {bulkSection !== null && (
+        <Modal title="Move to section" subtitle={plural(pickedTrainees.length)} onClose={() => setBulkSection(null)}>
+          <form onSubmit={event => void bulkMove(event)}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="bulk-section">Section</label>
+              <select id="bulk-section" className="form-select" value={bulkSection} onChange={event => setBulkSection(event.target.value)}>
+                <option value="">No section</option>
+                {sections.map(section => <option key={section.section_id} value={section.section_id}>{section.name}</option>)}
+              </select>
+              <small className="form-help">Each trainer has a trainee limit (30 by default); anyone who does not fit is listed afterwards.</small>
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setBulkSection(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Move {plural(pickedTrainees.length)}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {bulkCredentials && (
+        <BulkCredentialsModal
+          entries={bulkCredentials.entries}
+          failures={bulkCredentials.failures}
+          reset={bulkCredentials.reset}
+          onClose={() => { setBulkCredentials(null); setPicked(new Set()); }}
+        />
+      )}
 
       {showForm && (
         <Modal

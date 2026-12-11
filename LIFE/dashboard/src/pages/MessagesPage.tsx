@@ -23,6 +23,8 @@ import { isMessageStreamConnected, subscribeToMessages, type MessageEvent } from
 import './MessagesPage.css';
 
 const ROLE_LABEL: Record<ChatContact['role'], string> = { admin: 'Administrator', trainer: 'Trainer', trainee: 'Trainee' };
+/** People one message can be forwarded to at once (the server's limit too). */
+const FORWARD_LIMIT = 20;
 const MAX_LENGTH = 2000;
 
 const notifyChanged = () => window.dispatchEvent(new Event(MESSAGES_CHANGED_EVENT));
@@ -600,7 +602,23 @@ function ForwardDialog({ message, contacts, onClose, onSent }: { message: ChatMe
   const toggle = (id: number) => setChosen(current => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);
-    else if (next.size < 20) next.add(id);
+    else if (next.size < FORWARD_LIMIT) next.add(id);
+    return next;
+  });
+  // "Select all" picks everyone shown (after the search), up to the limit of one forward.
+  const allShownChosen = shown.length > 0 && shown.slice(0, FORWARD_LIMIT).every(c => chosen.has(c.user_id))
+    && (shown.length <= FORWARD_LIMIT || chosen.size >= FORWARD_LIMIT);
+  const toggleAllShown = () => setChosen(current => {
+    if (allShownChosen) {
+      const next = new Set(current);
+      shown.forEach(c => next.delete(c.user_id));
+      return next;
+    }
+    const next = new Set(current);
+    for (const c of shown) {
+      if (next.size >= FORWARD_LIMIT) break;
+      next.add(c.user_id);
+    }
     return next;
   });
   const send = async () => {
@@ -631,6 +649,18 @@ function ForwardDialog({ message, contacts, onClose, onSent }: { message: ChatMe
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
       <div className="forward-preview">{messageSummary(message)}</div>
       <input className="form-input" type="search" placeholder="Search people" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search people" />
+      {shown.length > 1 && (
+        <label className="forward-all">
+          <input
+            type="checkbox"
+            checked={allShownChosen}
+            ref={box => { if (box) box.indeterminate = !allShownChosen && shown.some(c => chosen.has(c.user_id)); }}
+            onChange={toggleAllShown}
+          />
+          <span>{allShownChosen ? 'Unselect all' : `Select all${shown.length > FORWARD_LIMIT ? ` (first ${FORWARD_LIMIT})` : ''}`}</span>
+          <small>{chosen.size} of at most {FORWARD_LIMIT} chosen</small>
+        </label>
+      )}
       <ul className="forward-list">
         {shown.length === 0 && <li className="forward-empty">No one matches.</li>}
         {shown.map(contact => (

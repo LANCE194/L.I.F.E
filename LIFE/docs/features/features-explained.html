@@ -45,6 +45,9 @@
   .facts { flex: none; display: grid; grid-template-columns: 29mm 1fr; gap: 1.2mm 4mm; margin: 0; }
   .facts dt { font-weight: 700; color: #8a6420; }
   .facts dd { margin: 0; }
+  /* Half-width columns: the label column fits its longest label, so "What it is for" stays on one line. */
+  .col .facts { grid-template-columns: max-content 1fr; gap: 1.2mm 3.5mm; }
+  .col .facts dt { white-space: nowrap; }
   .steps { flex: none; margin: 0; padding: 2.2mm 4mm 2.2mm 9mm; background: #f5f7fb; border-radius: 6px; counter-reset: s; list-style: none; }
   .steps li { position: relative; margin: 0 0 0.9mm; }
   .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: -6mm; top: 0.2mm; width: 4.4mm; height: 4.4mm; border-radius: 50%; background: #0a2e56; color: #fff; font-size: 7.5pt; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -257,6 +260,7 @@
   <div class="fh"><span class="num">12</span><h3>Trainees and sign-in accounts</h3><span class="who">Admin &middot; Trainer</span></div>
   <dl class="facts">
     <dt>What it is</dt><dd>The list of trainees with organization, consent, status, <strong>competency</strong> and sign-in name. Buttons open the profile, edit, reset a password or delete.</dd>
+    <dt>Many at once</dt><dd>Tick trainees, or <b>Select all</b>, then: assign practice to all of them, or (admin) create accounts, reset passwords with printable slips, move to a section, deactivate or reactivate.</dd>
     <dt>What it is for</dt><dd>Managing the class. <strong>Consent must be recorded</strong> before any session can be saved. When an admin adds a trainee, a sign-in account is made with a temporary password shown once (with a printable slip).</dd>
   </dl>
   <figure class="grow"><img src="img/05-trainees-c.png" alt="Trainees page"><figcaption>The Trainees page. The Competency column shows each trainee's status at a glance.</figcaption></figure>
@@ -458,7 +462,7 @@
   <div class="part"><h2>Part 6 &middot; Administration</h2><p>Tools for running the program</p></div>
   <div class="fh"><span class="num">27</span><h3>Announcements</h3><span class="who">Admin writes &middot; everyone reads</span></div>
   <dl class="facts">
-    <dt>What it is</dt><dd>Short messages for trainees (shown on My Progress), staff (Dashboard) or everyone, optionally pinned or with an end date.</dd>
+    <dt>What it is</dt><dd>Short messages for trainees (shown on My Progress), staff (Dashboard) or everyone, optionally pinned or with an end date. Tick boxes with <b>Select all</b> delete several at once.</dd>
     <dt>What it is for</dt><dd>Telling the class about assessments, schedules or reminders inside the system.</dd>
   </dl>
   <figure class="grow fit" style="flex-grow:0.62"><img src="img/18-announcements-c.png" alt="Announcements"><figcaption>The Announcements page.</figcaption></figure>
@@ -578,7 +582,7 @@
   <dl class="facts">
     <dt>Open the menu</dt><dd>Press <b>&middot;&middot;&middot;</b> next to any message (on a phone the button is always shown).</dd>
     <dt>Pin</dt><dd>Keeps an important message, such as the assessment date, in a yellow bar at the top of the chat <strong>for both people</strong>. <em>Show all</em> lists every pin; press one to jump to it, or <em>Unpin</em>.</dd>
-    <dt>Forward</dt><dd>Sends a copy to up to 20 people you are allowed to message. The copy is marked <em>Forwarded</em>; files are forwarded too.</dd>
+    <dt>Forward</dt><dd>Sends a copy to up to 20 people you are allowed to message (<b>Select all</b> ticks everyone shown). The copy is marked <em>Forwarded</em>; files are forwarded too.</dd>
     <dt>Remove</dt><dd><b>Remove for you:</b> only you stop seeing the message. The other person still has it.</dd>
     <dt>Unsend</dt><dd><b>Unsend for everyone</b>, for your own messages: <strong>deleted for everyone</strong>, and its file is deleted from the server. Both people see &ldquo;unsent a message&rdquo;.</dd>
     <dt>Delete chat</dt><dd>The trash button at the top removes the whole conversation <strong>for you only</strong>; the other person keeps it, and new messages show again.</dd>

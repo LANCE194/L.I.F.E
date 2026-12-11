@@ -38,6 +38,9 @@
   .shot.small { max-width: 62%; }
   .shot.mid { max-width: 78%; }
   .shot.tall { width: auto; max-width: 100%; max-height: 215mm; margin-left: auto; margin-right: auto; }
+  /* Screenshots are capped in height so consecutive steps share a page instead of leaving half-empty pages. */
+  .shot:not(.tall) { width: auto; max-height: 112mm; }
+  .side .shot { max-height: 118mm; }
   .caption { font-size: 9.5pt; color: #5b6880; margin: 0 0 2mm; }
   .key { background: #fff3c4; border-radius: 4px; padding: 0 2mm; font-weight: 700; font-family: Consolas, monospace; }
   .btn { display: inline-block; background: #0a2e56; color: #fff; border-radius: 4px; padding: 0 2mm; font-weight: 700; font-size: 10.5pt; }
@@ -50,7 +53,7 @@
   .camera-wrap .cover-cam { position: absolute; left: 3.1%; top: 16.2%; width: 53.9%; height: 59.0%; background: rgba(2,22,64,0.92); color: #f2df9f; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12pt; font-weight: 700; border-radius: 5px; padding: 2mm; }
 
   /* Messages */
-  .msgs { display: grid; grid-template-columns: auto 1fr; gap: 2mm 4mm; align-items: center; margin: 2mm 0; }
+  .msgs { display: grid; grid-template-columns: auto 1fr; gap: 1.4mm 4mm; align-items: center; margin: 2mm 0; }
   .msg { display: inline-block; border-radius: 6px; padding: 1.5mm 3mm; font-weight: 700; color: #fff; font-size: 11.5pt; white-space: nowrap; }
   .m-good { background: #1e8a4c; } .m-bad { background: #a81638; } .m-warn { background: #c98a12; } .m-info { background: #1f5f99; }
 
@@ -137,7 +140,7 @@
         <li>Leave <strong>&ldquo;Create a sign-in account&rdquo;</strong> ticked, so the trainee can see their own results.</li>
         <li>Click <span class="btn">Add trainee</span>.</li>
       </ol>
-      <img class="shot mid" src="img/03a-add-trainee.png" alt="Add trainee form">
+      <img class="shot mid" src="img/03a-add-trainee.png" style="max-height:94mm" alt="Add trainee form">
       <p class="caption">The Add Trainee form: name, organization and the consent box.</p>
     </div>
   </div>
@@ -192,7 +195,7 @@
         <li>Wait until all 4 checks under <strong>&ldquo;Before you start&rdquo;</strong> are <strong style="color:#1e8a4c">green &#10004;</strong>.</li>
       </ol>
       <div class="camera-wrap">
-        <img class="shot" src="img/05a-live-top.png" alt="Live Session page">
+        <img class="shot" src="img/05a-live-top.png" style="max-height:86mm" alt="Live Session page">
         <div class="cover-cam">Your camera picture<br>appears here</div>
       </div>
       <div class="tip"><b>&#10004; Checks not turning green?</b>Step back so the whole arm is on screen, and turn sideways to the camera.</div>
@@ -206,7 +209,7 @@
     <div>
       <h3>Tick the CPR steps in order, then start</h3>
       <div class="side">
-        <img class="shot" src="img/05b-steps-call-911.png" alt="CPR steps panel">
+        <img class="shot" src="img/05b-steps-call-911.png" style="max-height:84mm" alt="CPR steps panel">
         <div>
           <p>In the <strong>&ldquo;Adult CPR, step by step&rdquo;</strong> panel, tick each box <strong>in order</strong> as the trainee does it. The next box unlocks after the one before.</p>
           <ol>
@@ -251,7 +254,7 @@
     <div>
       <h3>See the result</h3>
       <p>When the 2 minutes are up, the result appears. You can open it again later from <strong>History</strong>.</p>
-      <img class="shot" src="img/06-results.png" alt="Session result">
+      <img class="shot" src="img/06-results.png" style="max-height:66mm" alt="Session result">
       <ul>
         <li><strong>Accuracy:</strong> <span style="color:#1e8a4c;font-weight:700">Pass</span> if <strong>80% or more</strong>.</li>
         <li><strong>Correct / Incorrect:</strong> pushes with straight arms at the right speed.</li>
@@ -265,7 +268,7 @@
     <div>
       <h3>Download reports and certificates (PDF)</h3>
       <p>Click <strong>Reports &amp; Export</strong> on the left menu.</p>
-      <img class="shot mid" src="img/07-reports.png" alt="Reports and Export page">
+      <img class="shot mid" src="img/07-reports.png" style="max-height:96mm" alt="Reports and Export page">
       <ul>
         <li><span class="btn">Download sessions (PDF)</span>: all results.</li>
         <li><span class="btn">Download trainee list (PDF)</span>: all trainees.</li>
@@ -285,6 +288,7 @@
       <ul>
         <li>Use the switch on the Dashboard: <span class="btn">All sessions</span>, <span class="btn">Supervised</span> (only sessions you ran) or <span class="btn">Self-practice</span>.</li>
         <li>In <strong>Session History</strong>, tick one or more sessions (or <span class="btn">Select all</span>), then <span class="btn">Download data</span>: <strong>Results with graphs (PDF)</strong> or <strong>Data table (CSV)</strong>. Admins can also click <span class="btn">Delete selected</span>.</li>
+        <li>On <strong>Trainees</strong>, tick trainees (or <span class="btn">Select all</span>) to <strong>assign practice</strong> to all of them at once. Admins can also create their accounts or reset their passwords (and print every slip), move them to a section, or deactivate them.</li>
       </ul>
     </div>
   </div>
@@ -306,7 +310,7 @@
 </section>
 
 <!-- ===================== PART B ===================== -->
-<section class="page-break">
+<section>
   <div class="part"><h2>Part B &mdash; For the trainee</h2><p>Practise by yourself, see your results and download your data.</p></div>
 
   <div class="step">
@@ -326,7 +330,7 @@
     <div>
       <h3>See your progress</h3>
       <p>Your page shows your <strong>average accuracy</strong>, number of sessions, best and average accuracy, your latest session with a tip for next time, a chart of your progress, and all your results (supervised and self-practice).</p>
-      <img class="shot tall" src="img/08-my-progress.png" alt="My Progress page">
+      <img class="shot tall" style="max-height:110mm" src="img/08-my-progress.png" alt="My Progress page">
     </div>
   </div>
 

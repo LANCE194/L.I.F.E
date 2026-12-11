@@ -11,6 +11,7 @@ import type { ImportResult, ImportRow } from '../api/types';
 import { errorMessage } from '../utils/format';
 import { Banner, Modal, Spinner } from './ui';
 import { DownloadIcon, PrintIcon, WarningIcon } from './icons';
+import { downloadSignInList, printSignInSlips } from './signInSlips';
 
 const MAX_ROWS = 500;
 const HEADERS: Record<keyof ImportRow, string[]> = {
@@ -73,7 +74,6 @@ export function toImportRows(table: string[][]): { rows: ImportRow[]; columns: s
 }
 
 const TEMPLATE = 'full_name,organization,consent,notes\nJuan Dela Cruz,Nursing Batch 2026,Yes,\nAna Reyes,Nursing Batch 2026,Yes,Left-handed\n';
-const csvCell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 export function ImportTraineesModal({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
   const [text, setText] = useState('');
@@ -113,35 +113,14 @@ export function ImportTraineesModal({ onClose, onImported }: { onClose: () => vo
   };
 
   const accounts = result?.created.filter(item => item.account) ?? [];
-  const signInUrl = `${window.location.origin}/login`;
-
-  const downloadCredentials = () => {
-    const lines = ['full_name,organization,username,temporary_password,sign_in_address',
-      ...accounts.map(item => [item.trainee.full_name, item.trainee.organization ?? '', item.account!.username, item.account!.temporary_password, signInUrl].map(csvCell).join(','))];
-    downloadBlob(new Blob([`﻿${lines.join('\n')}\n`], { type: 'text/csv;charset=utf-8' }), 'life_trainee_sign_in.csv');
-  };
-
-  const printSlips = () => {
-    const escape = (value: string) => value.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
-    const slips = accounts.map(item => `<div class="slip"><h1>L.I.F.E. sign-in</h1><p>${escape(item.trainee.full_name)}${item.trainee.organization ? ` · ${escape(item.trainee.organization)}` : ''}</p>
-<p>Address: ${escape(signInUrl)}</p><p>Username: <code>${escape(item.account!.username)}</code></p>
-<p>Temporary password: <code>${escape(item.account!.temporary_password)}</code></p>
-<small>Choose your own password at first sign-in. Keep this slip private.</small></div>`).join('');
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>L.I.F.E. sign-in slips</title><style>
-body{font-family:Segoe UI,Arial,sans-serif;padding:16px;color:#0f2240;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.slip{border:2px dashed #0a2e56;border-radius:8px;padding:12px 16px;break-inside:avoid}
-h1{font-size:15px;margin:0 0 2px;color:#0a2e56}p{margin:4px 0;font-size:13px}code{font-size:15px;font-weight:700;letter-spacing:1px}
-small{color:#5b6880;font-size:11px}</style></head><body>${slips}</body></html>`;
-    frameRef.current?.remove();
-    const frame = document.createElement('iframe');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden;';
-    frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); };
-    frame.srcdoc = html;
-    document.body.appendChild(frame);
-    frameRef.current = frame;
-  };
+  const slipEntries = accounts.map(item => ({
+    full_name: item.trainee.full_name,
+    organization: item.trainee.organization,
+    username: item.account!.username,
+    temporary_password: item.account!.temporary_password,
+  }));
+  const downloadCredentials = () => downloadSignInList(slipEntries);
+  const printSlips = () => { frameRef.current = printSignInSlips(slipEntries, frameRef.current); };
 
   const close = () => { frameRef.current?.remove(); onClose(); };
 

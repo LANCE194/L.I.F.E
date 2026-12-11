@@ -121,6 +121,9 @@
 .forward-person .chat-avatar { width: 32px; height: 32px; font-size: 12px; }
 .forward-name { display: flex; flex-direction: column; font-weight: 650; font-size: 14px; }
 .forward-name small { font-weight: 400; font-size: 12px; color: var(--text-muted); }
+.forward-all { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 6px 12px; font-size: 14px; font-weight: 650; cursor: pointer; }
+.forward-all input { width: 17px; height: 17px; accent-color: var(--primary); }
+.forward-all small { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--text-muted); }
 .forward-empty { padding: 12px; color: var(--text-muted); font-size: 13px; }
 
 .chat-composer { display: flex; align-items: flex-end; gap: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--border); }

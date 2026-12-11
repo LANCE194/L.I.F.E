@@ -21,6 +21,9 @@
   table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 10.5pt; line-height: 1.3; }
   /* Long tables continue on the next page (never splitting a row, header row repeated) so no page is left half empty; short ones stay whole. */
   table.keep { page-break-inside: avoid; break-inside: avoid; }
+  /* Slightly smaller table, so a short table is not split by a single row. */
+  table.compact { font-size: 9.5pt; line-height: 1.25; }
+  table.compact th, table.compact td { padding: 3pt 5pt; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
   table.split tr { break-inside: auto; page-break-inside: auto; }
@@ -307,7 +310,7 @@
 <p>Compression quality also depends on how long one rescuer has been compressing. Studies on rescuer fatigue report that depth and rate can fall within one to two minutes, even before the rescuer feels tired, which is the reason for switching compressors about every 2 minutes <span class="cite">[Cite: rescuer fatigue studies]</span>. The guidelines also use the chest compression fraction, the share of the resuscitation time spent compressing, as a measure of how few interruptions there were. The target is at least 60%, and ideally 80% <span class="cite">[Cite: AHA, 2025; chest compression fraction studies]</span>.</p>
 
 <h2>2.2 Related Studies</h2>
-<table>
+<table class="compact">
   <caption>Table 2. Summary of related studies</caption>
   <thead><tr><th>Study (to be filled)</th><th>Method</th><th>Key finding</th><th>Gap addressed by L.I.F.E.</th></tr></thead>
   <tr><td><span class="cite">[Cite: CPR feedback device study]</span></td><td>Sensor-based feedback manikin</td><td>Real-time feedback improves rate compliance</td><td>Requires costly hardware</td></tr>
@@ -1508,7 +1511,7 @@
   <tr><td>2</td><td>1.81 to 2.60</td><td>Disagree (Fair)</td></tr>
   <tr><td>1</td><td>1.00 to 1.80</td><td>Strongly Disagree (Poor)</td></tr>
 </table>
-<p>The draft questionnaire, included with the project as <em>Project_LIFE_Evaluation_Questionnaire.pdf</em>, has 24 statements, four for each characteristic: functional suitability (FS1&ndash;FS4, e.g. &ldquo;The system correctly shows whether my elbows are locked during compressions&rdquo;), performance efficiency (PE1&ndash;PE4, e.g. &ldquo;The feedback on the screen appears without noticeable delay&rdquo;), usability (US1&ndash;US4), reliability (RE1&ndash;RE4), security (SE1&ndash;SE4, e.g. &ldquo;Trainees can see only their own results&rdquo;) and portability (PO1&ndash;PO4, e.g. &ldquo;The system works without an internet connection once installed&rdquo;). Each respondent also says whether they are a trainee or a trainer, so the two groups can be compared. Before it is used, the questionnaire will be validated by experts, for example an IT instructor and a first-aid trainer. The same 24 statements can be answered in the app on the Evaluation Survey page, with one response per account. Administrators see the results scored as described in Section 3.10 and can download the responses in the format the evaluation script reads. Trainers and administrators can also edit, add, reorder, remove and restore statements on the <em>Edit statements</em> tab, but the six characteristics stay fixed because the results are scored by characteristic. A removed statement is left out of the results and the export, and its answers are kept. For the study, the 24 validated statements are used unchanged.</p>
+<p>The draft questionnaire, included with the project as <em>Project_<wbr>LIFE_<wbr>Evaluation_<wbr>Questionnaire.pdf</em>, has 24 statements, four for each characteristic: functional suitability (FS1&ndash;FS4, e.g. &ldquo;The system correctly shows whether my elbows are locked during compressions&rdquo;), performance efficiency (PE1&ndash;PE4, e.g. &ldquo;The feedback on the screen appears without noticeable delay&rdquo;), usability (US1&ndash;US4), reliability (RE1&ndash;RE4), security (SE1&ndash;SE4, e.g. &ldquo;Trainees can see only their own results&rdquo;) and portability (PO1&ndash;PO4, e.g. &ldquo;The system works without an internet connection once installed&rdquo;). Each respondent also says whether they are a trainee or a trainer, so the two groups can be compared. Before it is used, the questionnaire will be validated by experts, for example an IT instructor and a first-aid trainer. The same 24 statements can be answered in the app on the Evaluation Survey page, with one response per account. Administrators see the results scored as described in Section 3.10 and can download the responses in the format the evaluation script reads. Trainers and administrators can also edit, add, reorder, remove and restore statements on the <em>Edit statements</em> tab, but the six characteristics stay fixed because the results are scored by characteristic. A removed statement is left out of the results and the export, and its answers are kept. For the study, the 24 validated statements are used unchanged.</p>
 <figure class="fig">
 <svg class="dg" viewBox="0 0 600 825" role="img" aria-label="Entity relationship diagram">
 <rect class="b" x="4" y="6" width="124" height="99"/>

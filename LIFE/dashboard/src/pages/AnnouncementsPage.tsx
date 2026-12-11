@@ -1,10 +1,10 @@
 /**
  * L.I.F.E. Announcements (admin): messages shown on trainees' My Progress and/or the staff
  * Dashboard, e.g. "Assessment on Friday, bring a towel". Pinned ones are shown first; an expiry
- * date hides an announcement automatically.
+ * date hides an announcement automatically. Tick boxes (with "select all") delete several at once.
  */
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type Announcement } from '../api/client';
 import { Banner, EmptyState, Modal, PageHeader, Spinner } from '../components/ui';
 import { EditIcon, InfoIcon, PlusIcon, TrashIcon } from '../components/icons';
@@ -33,6 +33,9 @@ export function AnnouncementsPage() {
   const [editing, setEditing] = useState<Announcement | 'new' | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const allBox = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +79,35 @@ export function AnnouncementsPage() {
     }
   };
 
+  // Only announcements still listed stay selected.
+  useEffect(() => {
+    if (!items) return;
+    setPicked(current => new Set([...current].filter(id => items.some(item => item.announcement_id === id))));
+  }, [items]);
+  const allPicked = Boolean(items?.length) && items!.every(item => picked.has(item.announcement_id));
+  useEffect(() => {
+    if (allBox.current) allBox.current.indeterminate = picked.size > 0 && !allPicked;
+  }, [picked, allPicked]);
+  const toggleAll = () => setPicked(allPicked || !items ? new Set() : new Set(items.map(item => item.announcement_id)));
+  const togglePick = (id: number) => setPicked(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const removePicked = async () => {
+    if (!items || !window.confirm(`Delete ${picked.size} announcement${picked.size === 1 ? '' : 's'}?`)) return;
+    setDeleting(true);
+    let failed = 0;
+    for (const id of picked) {
+      try { await api.deleteAnnouncement(id); } catch { failed += 1; }
+    }
+    setDeleting(false);
+    if (picked.size - failed > 0) setSuccess(`${picked.size - failed} announcement${picked.size - failed === 1 ? '' : 's'} deleted.`);
+    if (failed) setError(`${failed} could not be deleted; try again.`);
+    setPicked(new Set());
+    await load();
+  };
+
   const expired = (item: Announcement) => Boolean(item.expires_at && new Date(item.expires_at).getTime() < Date.now());
 
   return (
@@ -89,6 +121,21 @@ export function AnnouncementsPage() {
         actions={<button type="button" className="btn btn-primary" onClick={() => open('new')}><PlusIcon /> New announcement</button>}
       />
 
+      {picked.size > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Selected announcements">
+          <div className="bulk-bar-count">
+            <strong>{picked.size}</strong> announcement{picked.size === 1 ? '' : 's'} selected
+            {!allPicked && items && <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>Select all {items.length}</button>}
+          </div>
+          <div className="bulk-bar-actions">
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => void removePicked()} disabled={deleting}>
+              {deleting ? <Spinner size={14} /> : <TrashIcon size={14} />} Delete selected
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())} disabled={deleting}>Clear</button>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-body flush">
           {!items ? (
@@ -99,11 +146,24 @@ export function AnnouncementsPage() {
             </EmptyState>
           ) : (
             <div className="table-container">
+              {/* Card view (narrow screens): the table header with its tick box is hidden. */}
+              <label className="select-all-row">
+                <input type="checkbox" checked={allPicked} onChange={toggleAll} />
+                <span>{allPicked ? 'Unselect all' : `Select all ${items.length}`}</span>
+              </label>
               <table className="table">
-                <thead><tr><th>Announcement</th><th>For</th><th>Posted</th><th>Until</th><th style={{ width: 110 }}>Actions</th></tr></thead>
+                <thead><tr>
+                  <th className="select-col" aria-label="Select">
+                    <input ref={allBox} type="checkbox" checked={allPicked} onChange={toggleAll}
+                      aria-label={allPicked ? 'Unselect all announcements' : 'Select all announcements'} title={allPicked ? 'Unselect all' : 'Select all'} />
+                  </th>
+                  <th>Announcement</th><th>For</th><th>Posted</th><th>Until</th><th style={{ width: 110 }}>Actions</th></tr></thead>
                 <tbody>
                   {items.map(item => (
-                    <tr key={item.announcement_id} style={expired(item) ? { opacity: 0.6 } : undefined}>
+                    <tr key={item.announcement_id} className={picked.has(item.announcement_id) ? 'row-picked' : undefined} style={expired(item) ? { opacity: 0.6 } : undefined}>
+                      <td className="select-col">
+                        <input type="checkbox" checked={picked.has(item.announcement_id)} onChange={() => togglePick(item.announcement_id)} aria-label={`Select ${item.title}`} />
+                      </td>
                       <td style={{ whiteSpace: 'normal', minWidth: 260 }}>
                         <strong>{item.title}</strong> {item.pinned && <span className="badge badge-gold">Pinned</span>} {expired(item) && <span className="badge badge-neutral">Expired</span>}
                         {item.body && <div className="text-muted" style={{ fontSize: 13, whiteSpace: 'pre-line' }}>{item.body}</div>}

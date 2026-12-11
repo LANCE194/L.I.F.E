@@ -1,27 +1,5 @@
 /* History Page Styles */
 
-/* Selection bar: shown while sessions are selected (download data, delete). */
-.bulk-bar {
-  position: sticky;
-  top: 8px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--primary);
-  background: var(--surface, #fff);
-  box-shadow: 0 6px 18px rgba(10, 46, 86, 0.12);
-}
-.bulk-bar-count { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; }
-.bulk-bar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.table .select-col { width: 40px; text-align: center; }
-.table .select-col input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary); }
-.table tr.row-picked td { background: rgba(29, 111, 184, 0.07); }
 
 .pagination {
   display: flex;
@@ -148,25 +126,3 @@
 }
 .self-badge { margin-left: 6px; font-size: 10px; vertical-align: middle; }
 
-/* Cards (narrow screens): the tick box sits in the card's top-right corner and the date stays the title. */
-.table.stacked tr:has(> td.select-col) { position: relative; }
-.table.stacked tr > td.select-col {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  width: auto !important;
-  padding: 0;
-  border: none;
-}
-.table.stacked tr > td.select-col::before { display: none; }
-.table.stacked tr > td.select-col + td {
-  justify-content: flex-start;
-  padding-right: 34px;
-  font-size: 15px;
-  font-weight: 650;
-  text-align: left;
-}
-.table.stacked tr > td.select-col + td::before { display: none; }
-.table.stacked tr.row-picked { border-color: var(--primary); }
-.table.stacked tr.row-picked td { background: transparent; }
-.table.stacked tr.row-picked { background: rgba(29, 111, 184, 0.06); }

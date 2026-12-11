@@ -81,13 +81,66 @@ export function AssignmentList({ assignments, onCancel, onReopen, onDelete, empt
   );
 }
 
-interface Draft { title: string; focus: AssignmentFocus; target_sessions: number; target_accuracy: string; due: string; note: string }
-const EMPTY_DRAFT: Draft = { title: '', focus: 'general', target_sessions: 3, target_accuracy: '', due: '', note: '' };
+export interface Draft { title: string; focus: AssignmentFocus; target_sessions: number; target_accuracy: string; due: string; note: string }
+export const EMPTY_DRAFT: Draft = { title: '', focus: 'general', target_sessions: 3, target_accuracy: '', due: '', note: '' };
 
 function dueIso(day: string): string | null {
   if (!day) return null;
   const date = new Date(`${day}T23:59:59`);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** The assignment to send for one trainee. */
+export function assignmentInput(traineeId: number, draft: Draft) {
+  return {
+    trainee_id: traineeId,
+    title: draft.title.trim(),
+    focus: draft.focus,
+    target_sessions: draft.target_sessions,
+    target_accuracy: draft.target_accuracy === '' ? null : Number(draft.target_accuracy),
+    due_date: dueIso(draft.due),
+    note: draft.note.trim(),
+  };
+}
+
+/** The fields of the "Assign practice" form (one trainee, or many from the Trainees page). */
+export function AssignmentFields({ draft, setDraft, idPrefix = 'assign' }: {
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+  idPrefix?: string;
+}) {
+  const rule = FOCUS_OPTIONS.find(option => option.value === draft.focus)?.rule;
+  return (
+    <>
+      <div className="form-group span-2">
+        <label className="form-label" htmlFor={`${idPrefix}-title`}>What to practise</label>
+        <input id={`${idPrefix}-title`} className="form-input" maxLength={120} required value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Keep the rate at 100–120/min" />
+      </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${idPrefix}-focus`}>Counts when</label>
+        <select id={`${idPrefix}-focus`} className="form-select" value={draft.focus} onChange={event => setDraft({ ...draft, focus: event.target.value as AssignmentFocus })}>
+          {FOCUS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <small className="form-help">{rule}</small>
+      </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${idPrefix}-sessions`}>Number of sessions</label>
+        <input id={`${idPrefix}-sessions`} type="number" min={1} max={30} className="form-input" value={draft.target_sessions} onChange={event => setDraft({ ...draft, target_sessions: Math.max(1, Math.min(30, Number(event.target.value) || 1)) })} />
+      </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${idPrefix}-accuracy`}>Minimum accuracy (optional)</label>
+        <input id={`${idPrefix}-accuracy`} type="number" min={1} max={100} className="form-input" value={draft.target_accuracy} onChange={event => setDraft({ ...draft, target_accuracy: event.target.value })} placeholder="e.g. 80" />
+      </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${idPrefix}-due`}>Due (optional)</label>
+        <input id={`${idPrefix}-due`} type="date" className="form-input" value={draft.due} onChange={event => setDraft({ ...draft, due: event.target.value })} />
+      </div>
+      <div className="form-group span-2">
+        <label className="form-label" htmlFor={`${idPrefix}-note`}>Note for the trainee (optional)</label>
+        <textarea id={`${idPrefix}-note`} className="form-input" rows={2} maxLength={1000} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} />
+      </div>
+    </>
+  );
 }
 
 export function AssignmentManager({ traineeId, initial, prefill, onChanged }: {
@@ -123,21 +176,11 @@ export function AssignmentManager({ traineeId, initial, prefill, onChanged }: {
     if (!draft) return;
     setSaving(true);
     await run(async () => {
-      await api.createAssignment({
-        trainee_id: traineeId,
-        title: draft.title.trim(),
-        focus: draft.focus,
-        target_sessions: draft.target_sessions,
-        target_accuracy: draft.target_accuracy === '' ? null : Number(draft.target_accuracy),
-        due_date: dueIso(draft.due),
-        note: draft.note.trim(),
-      });
+      await api.createAssignment(assignmentInput(traineeId, draft));
       setDraft(null);
     });
     setSaving(false);
   };
-
-  const rule = FOCUS_OPTIONS.find(option => option.value === draft?.focus)?.rule;
 
   return (
     <div className="assignment-manager">
@@ -152,33 +195,7 @@ export function AssignmentManager({ traineeId, initial, prefill, onChanged }: {
       {draft ? (
         <form className="card mt-3" onSubmit={event => void save(event)}>
           <div className="card-body assignment-form">
-            <div className="form-group span-2">
-              <label className="form-label" htmlFor="assign-title">What to practise</label>
-              <input id="assign-title" className="form-input" maxLength={120} required value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Keep the rate at 100–120/min" />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="assign-focus">Counts when</label>
-              <select id="assign-focus" className="form-select" value={draft.focus} onChange={event => setDraft({ ...draft, focus: event.target.value as AssignmentFocus })}>
-                {FOCUS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-              <small className="form-help">{rule}</small>
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="assign-sessions">Number of sessions</label>
-              <input id="assign-sessions" type="number" min={1} max={30} className="form-input" value={draft.target_sessions} onChange={event => setDraft({ ...draft, target_sessions: Math.max(1, Math.min(30, Number(event.target.value) || 1)) })} />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="assign-accuracy">Minimum accuracy (optional)</label>
-              <input id="assign-accuracy" type="number" min={1} max={100} className="form-input" value={draft.target_accuracy} onChange={event => setDraft({ ...draft, target_accuracy: event.target.value })} placeholder="e.g. 80" />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="assign-due">Due (optional)</label>
-              <input id="assign-due" type="date" className="form-input" value={draft.due} onChange={event => setDraft({ ...draft, due: event.target.value })} />
-            </div>
-            <div className="form-group span-2">
-              <label className="form-label" htmlFor="assign-note">Note for the trainee (optional)</label>
-              <textarea id="assign-note" className="form-input" rows={2} maxLength={1000} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} />
-            </div>
+            <AssignmentFields draft={draft} setDraft={setDraft} />
             <div className="span-2" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary btn-sm" disabled={saving || !draft.title.trim()}>{saving ? <Spinner size={14} /> : 'Assign'}</button>
