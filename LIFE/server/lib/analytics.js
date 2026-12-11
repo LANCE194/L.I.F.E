@@ -44,7 +44,7 @@ const meanOrNull = values => {
     return m === null ? null : round1(m);
 };
 const pct = (part, whole) => (whole ? round1((part / whole) * 100) : null);
-// The result saved with the session (pass mark at the time), as on the dashboard and leaderboard.
+// The result saved with the session (pass mark at the time), as on the dashboard and in History.
 const passed = (session, passMark) => (session.result ? session.result === 'Pass' : num(session.accuracy_pct) >= passMark);
 
 /** 'practice' or 'actual' for a session with parsed counts. */

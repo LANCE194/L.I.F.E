@@ -6,7 +6,6 @@
 import express from 'express';
 import { prepare } from '../db.js';
 import { parseScope, scopeCondition, SELF_PRACTICE_COUNT } from '../lib/sessionFilters.js';
-import { rankedLeaderboard } from './leaderboard.js';
 import { parseSessionRow } from './sessions.js';
 import { requiredId, timezoneModifier } from '../lib/validate.js';
 import { authenticate } from '../middleware/auth.js';
@@ -56,17 +55,6 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
         FROM sessions s WHERE ${inScope}
     `).get(...vp);
 
-    const top5 = rankedLeaderboard({ scope, viewer: req.user, section: req.query.section }).slice(0, 5).map(entry => ({
-        trainee_id: entry.trainee_id,
-        full_name: entry.full_name,
-        organization: entry.organization,
-        avg_accuracy: entry.avg_accuracy,
-        best_accuracy: entry.best_accuracy,
-        session_count: entry.total_sessions,
-        self_practice_sessions: entry.self_practice_sessions,
-        rank: entry.rank,
-    }));
-
     const recentSessions = prepare(`
         SELECT s.*, t.full_name as trainee_name, t.organization
         FROM sessions s
@@ -101,7 +89,6 @@ router.get('/dashboard', trainerOrAdmin, (req, res) => {
             total_compressions: totals.total_compressions || 0,
             pass_rate: totalSessions ? Math.round(((totals.passed || 0) / totalSessions) * 100) : 0,
         },
-        top5,
         recent_sessions: recentSessions.map(parseSessionRow),
         accuracy_trend: accuracyTrend.map(t => ({
             ...t,

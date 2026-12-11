@@ -94,10 +94,10 @@
 <!-- 2 OVERVIEW -->
 <section class="sheet">
   <div class="part"><h2>L.I.F.E. in one page</h2><p>What the system does, and who does what</p></div>
-  <p style="margin:0"><strong>L.I.F.E. is an AI CPR training coach.</strong> A laptop webcam watches a trainee doing chest compressions on a cheap practice prop. The computer finds the trainee's shoulder, elbow and wrist in the video and checks two things on every compression: <strong>are the elbows locked (arms straight)?</strong> and <strong>is the speed right (100 to 120 per minute)?</strong> It tells the trainee what to fix right away, walks them through the 2025 American Heart Association (AHA) CPR steps, and saves the results so trainers can follow everyone's progress. Everything runs in the web browser on one laptop, without internet, and <strong>the camera video never leaves the computer</strong>: only numbers are saved.</p>
+  <p style="margin:0"><strong>L.I.F.E. is an AI CPR training coach.</strong> A laptop webcam watches a trainee doing chest compressions on a prop or a &ldquo;human dummy&rdquo; (who is ignored). The computer finds the trainee's shoulder, elbow and wrist in the video and checks two things on every compression: <strong>are the elbows locked (arms straight)?</strong> and <strong>is the speed right (100 to 120 per minute)?</strong> It tells the trainee what to fix right away, walks them through the 2025 American Heart Association (AHA) CPR steps, and saves the results so trainers can follow everyone's progress. Everything runs in the web browser on one laptop, without internet, and <strong>the camera video never leaves the computer</strong>: only numbers are saved.</p>
   <div class="flow">
     <div><b>1. Camera</b>The webcam films the trainee from the side.</div>
-    <div><b>2. AI pose</b>MediaPipe finds 33 body points in every frame.</div>
+    <div><b>2. AI pose</b>MediaPipe finds the rescuer's 33 body points.</div>
     <div><b>3. Check</b>Elbow angle and speed are judged on each push.</div>
     <div><b>4. Coach</b>One message on screen: &ldquo;Lock your elbows&rdquo;.</div>
     <div><b>5. Record</b>Results are saved for the trainee and trainer.</div>
@@ -110,7 +110,7 @@
   </table>
   <h3 style="font-size:12.5pt">The 37 features in this guide</h3>
   <div class="toc">
-    <div><b>1</b>Sign-in and roles</div><div><b>2</b>Live Session (camera coaching)</div><div><b>3</b>Step-by-step CPR guide (AHA 2025)</div><div><b>4</b>English / Filipino cues, voice, metronome</div><div><b>5</b>Test mode</div><div><b>6</b>Session results and scoring</div><div><b>7</b>Compression fraction (CCF)</div><div><b>8</b>Rescuer fatigue check</div><div><b>9</b>Trainer observation</div><div><b>10</b>Saving without losing data</div><div><b>11</b>Dashboard and live monitor</div><div><b>12</b>Trainees and sign-in accounts</div><div><b>13</b>Bulk import from a spreadsheet</div><div><b>14</b>Trainee profile</div><div><b>15</b>Session History</div><div><b>16</b>Leaderboard</div>
+    <div><b>1</b>Sign-in and roles</div><div><b>2</b>Live Session (camera coaching)</div><div><b>3</b>Step-by-step CPR guide (AHA 2025)</div><div><b>4</b>English / Filipino cues, voice, metronome</div><div><b>5</b>Test mode</div><div><b>6</b>Session results and scoring</div><div><b>7</b>Compression fraction (CCF)</div><div><b>8</b>Rescuer fatigue check</div><div><b>9</b>Trainer observation</div><div><b>10</b>Saving without losing data</div><div><b>11</b>Dashboard and live monitor</div><div><b>12</b>Trainees and sign-in accounts</div><div><b>13</b>Bulk import from a spreadsheet</div><div><b>14</b>Trainee profile</div><div><b>15</b>Session History</div><div><b>16</b>Download session data, bulk delete</div>
     <div><b>17</b>Analytics: practice vs actual</div><div><b>18</b>Reports, class report, certificate</div><div><b>19</b>CPR Quiz</div><div><b>20</b>Quiz results (pre-test / post-test)</div><div><b>21</b>Competency and refreshers</div><div><b>22</b>Practice assignments</div><div><b>23</b>Coaching tips</div><div><b>24</b>My Progress (trainee home)</div><div><b>25</b>Badges, weekly goal, streak</div><div><b>26</b>Download my data</div><div><b>27</b>Announcements</div><div><b>28</b>Activity log</div><div><b>29</b>Evaluation survey (ISO/IEC 25010)</div><div><b>30</b>Settings and backups</div><div><b>31</b>CPR Guide</div><div><b>32</b>Works on phones and offline</div><div><b>33</b>Sections (one trainer per section)</div><div><b>34</b>My Sections and the 30-trainee limit</div><div><b>35</b>Editing quiz questions and survey statements</div><div><b>36</b>Messages</div><div><b>37</b>Message options: pin, forward, unsend</div>
   </div>
   <div class="tip"><b>Real data only</b>Every chart, figure and report is calculated from the sessions actually saved in the database. There is no demo or sample data built into the system; when nothing has been recorded yet, the page simply says so.</div>
@@ -134,9 +134,9 @@
   </ol>
   <table style="flex:none">
     <tr><th style="width:18%">Role</th><th>Pages in the menu</th></tr>
-    <tr><td><span class="role r-a">Admin</span></td><td>Dashboard, Analytics, Live Session, Leaderboard, CPR Guide, CPR Quiz, Evaluation Survey, <b>Messages</b> &middot; Trainees, <b>Sections</b>, Session History, Reports &amp; Export &middot; <b>Announcements, Activity Log, Settings &amp; Backup</b></td></tr>
+    <tr><td><span class="role r-a">Admin</span></td><td>Dashboard, Analytics, Live Session, CPR Guide, CPR Quiz, Evaluation Survey, <b>Messages</b> &middot; Trainees, <b>Sections</b>, Session History, Reports &amp; Export &middot; <b>Announcements, Activity Log, Settings &amp; Backup</b></td></tr>
     <tr><td><span class="role r-t">Trainer</span></td><td>The same as the administrator, without the three Administration pages. <b>Sections</b> is called <b>My Sections</b>, and every page shows only the trainer&rsquo;s own trainees.</td></tr>
-    <tr><td><span class="role r-s">Trainee</span></td><td>My Progress, Practice (their own Live Session), Leaderboard, CPR Guide, CPR Quiz, Evaluation Survey, <b>Messages</b></td></tr>
+    <tr><td><span class="role r-s">Trainee</span></td><td>My Progress, Practice (their own Live Session), CPR Guide, CPR Quiz, Evaluation Survey, <b>Messages</b></td></tr>
   </table>
   <figure class="grow"><img src="img/01-login.png" alt="Sign-in page"><figcaption>The sign-in page. The animation on the left shows how the camera reads the arm.</figcaption></figure>
 </section>
@@ -148,7 +148,8 @@
   <dl class="facts">
     <dt>What it is</dt><dd>The main training screen. The webcam shows the trainee; the system draws the arm on the video and shows the elbow angle, the speed (BPM), the accuracy and one big coaching message at a time.</dd>
     <dt>What it is for</dt><dd>Instant, objective feedback so the trainee fixes mistakes <em>while</em> practising: &ldquo;Lock your elbows&rdquo;, &ldquo;Push faster&rdquo;, &ldquo;Slow down&rdquo;, &ldquo;Good &ndash; keep going&rdquo;.</dd>
-    <dt>How it decides</dt><dd>A compression is <strong>correct</strong> only when the elbow is locked (160&deg; or more) <strong>and</strong> the speed is 100&ndash;120 per minute. Accuracy = correct &divide; compressions the camera could judge.</dd>
+    <dt>How it decides</dt><dd>A compression is <strong>correct</strong> only when the elbow is locked (160&deg; or more) <strong>and</strong> the speed is 100&ndash;120 per minute. Accuracy = correct &divide; compressions the camera could judge. Each compression is counted about 0.2 seconds after it happens.</dd>
+    <dt>One person only</dt><dd>The camera follows <strong>only the person doing CPR</strong>. A volunteer lying on the floor as the dummy is recognised as lying down and is never measured or drawn, nor are their hands. The status on the video then reads &ldquo;1 person tracked, dummy ignored&rdquo;.</dd>
   </dl>
   <ol class="steps">
     <li>Choose the trainee (a trainee's own account picks them automatically). The camera turns on.</li>
@@ -163,7 +164,7 @@
 <section class="sheet">
   <div class="row grow">
     <div class="col">
-      <div class="tip"><b>Camera setup</b>Put the laptop 1.5 to 2.5 m away, to the side of the trainee (or at about 45&deg;), at chest height, with even light and no bright window behind. The session can start only once the shoulder, elbow and wrist are visible.</div>
+      <div class="tip"><b>Camera setup</b>Put the laptop 1.5 to 2.5 m away, to the side of the trainee (or at about 45&deg;), at chest height, with even light and no bright window behind. The session can start only once the shoulder, elbow and wrist are visible. The human dummy may lie fully in view.</div>
       <div class="fh"><span class="num">3</span><h3>Step-by-step CPR guide</h3></div>
       <dl class="facts" style="grid-template-columns: 22mm 1fr">
         <dt>What it is</dt><dd>A checklist beside the video that follows the 2025 AHA adult CPR sequence: check the scene, call 911 and get an AED, compress, give breaths, use the AED, keep going.</dd>
@@ -205,6 +206,7 @@
   <dl class="facts">
     <dt>What it is</dt><dd>The summary when the session ends (also opened later from Session History): <strong>Pass</strong> or <strong>Needs Improvement</strong>, accuracy, correct and incorrect compressions, average speed, elbow lock, compression fraction, CPR steps and a chart of every compression.</dd>
     <dt>What it is for</dt><dd>Showing exactly how the trainee did and what to work on. A session passes at 80% accuracy (changeable in Settings).</dd>
+    <dt>Accuracy safeguards</dt><dd>The more precise body model is used when the computer has a graphics chip; a single video frame where a body point jumps is left out of the elbow angle and of the compression count; and only the rescuer&rsquo;s hands are used to check hand position.</dd>
   </dl>
   <figure class="grow"><img src="img/32-session-details.png" alt="Session details"><figcaption>Session details for Carlo: 130 correct of 210, 62% accuracy (Needs Improvement), 95% of the time compressing, and the trainer-confirmed CPR steps.</figcaption></figure>
   <div class="fh"><span class="num">7</span><h3>Compression fraction (CCF)</h3><span class="who">Trainer &middot; Trainee</span></div>
@@ -241,7 +243,7 @@
   <div class="part"><h2>Part 3 &middot; Records for trainers</h2><p>Following each trainee and the whole class</p></div>
   <div class="fh"><span class="num">11</span><h3>Dashboard and live monitor</h3><span class="who">Admin &middot; Trainer</span></div>
   <dl class="facts">
-    <dt>What it is</dt><dd>The staff home page: today's figures (active trainees, sessions, average accuracy, pass rate, average speed), the top 5 trainees, the 30-day accuracy trend, recent sessions, announcements, a <strong>live monitor</strong> of any session running now (even a trainee practising alone), and the <strong>competency panel</strong>.</dd>
+    <dt>What it is</dt><dd>The staff home page: today's figures (active trainees, sessions, average accuracy, pass rate, average speed), the 30-day accuracy trend, recent sessions, announcements, a <strong>live monitor</strong> of any session running now (even a trainee practising alone), and the <strong>competency panel</strong>.</dd>
     <dt>What it is for</dt><dd>Seeing at a glance how the program is going. A switch shows all sessions, actual sessions only, or self-practice only.</dd>
   </dl>
   <figure class="grow"><img src="img/02-dashboard-c.png" alt="Dashboard"><figcaption>The Dashboard for the sample class.</figcaption></figure>
@@ -284,22 +286,25 @@
   <figure class="grow fit" style="flex-grow:1.3"><img src="img/07-profile-competency.png" alt="Competency card in profile"><figcaption>Ana's competency checklist: what is met and what is still needed.</figcaption></figure>
   <div class="fh"><span class="num">15</span><h3>Session History</h3><span class="who">Admin &middot; Trainer</span></div>
   <dl class="facts">
-    <dt>What it is</dt><dd>Every saved session, newest first, with filters for trainee, dates and result. <em>View</em> opens the full details: figures, CPR checklist, fatigue card, trainer observation and a chart of each compression.</dd>
+    <dt>What it is</dt><dd>Every saved session, newest first, with filters for trainee and dates. <em>View</em> opens the full details: figures, CPR checklist, fatigue card, trainer observation and a chart of each compression. A tick box on each session selects it (feature 16).</dd>
     <dt>What it is for</dt><dd>Looking back at any session, adding an observation later, and comparing self-practice (marked <em>Self-practice</em>) with supervised work.</dd>
   </dl>
   <figure class="grow"><img src="img/10-history-c.png" alt="Session History"><figcaption>Session History.</figcaption></figure>
 </section>
 
-<!-- 11 leaderboard -->
+<!-- 11 download data, bulk delete -->
 <section class="sheet">
-  <div class="fh"><span class="num">16</span><h3>Leaderboard</h3><span class="who">Everyone</span></div>
+  <div class="fh"><span class="num">16</span><h3>Download session data with graphs, and bulk delete</h3><span class="who">Admin &middot; Trainer</span></div>
   <dl class="facts">
-    <dt>What it is</dt><dd>Trainees ranked by average accuracy, with a podium for the top 3, filters for dates, organization and session type, and a CSV download.</dd>
-    <dt>What it is for</dt><dd>Friendly motivation. Trainees see their own row marked <em>You</em> and everyone else only as first name and initial (&ldquo;Ana R.&rdquo;). Staff can tick <em>Hide names</em> on a projector.</dd>
+    <dt>What it is</dt><dd>In Session History, tick one or more sessions (or the box at the top for the whole page, then <em>Select all</em> for every session that matches the filters). A bar appears with <b>Download data</b> and, for the administrator, <b>Delete selected</b>. The details window of a session has its own <b>Download data</b> button.</dd>
+    <dt>What you get</dt><dd><strong>Results with graphs (PDF)</strong>: for each session the result, accuracy, speed, elbow lock and compression fraction, a <strong>graph of the speed</strong> and a <strong>graph of the elbow angle</strong> over the whole session, and a table of every compression. <strong>Data table (CSV)</strong>: one row per compression, for Excel or statistics.</dd>
+    <dt>Bulk delete</dt><dd>Removes all the selected sessions and their compression data in one step, after one confirmation. Each deletion is written to the Activity log.</dd>
   </dl>
-  <figure class="grow"><img src="img/13-leaderboard-c.png" alt="Leaderboard staff view"><figcaption>Staff view: full names and the podium.</figcaption></figure>
-  <figure class="grow"><img src="img/30-trainee-leaderboard-c.png" alt="Leaderboard trainee view"><figcaption>Trainee view: &ldquo;You are #N&rdquo;, others as first name and initial.</figcaption></figure>
-  <div class="tip"><b>Privacy</b>Trainees never see other trainees' full names, scores per session or trainer notes, only the ranking with short names.</div>
+  <figure class="grow"><img src="img/56-history-selected-c.png" alt="Selected sessions"><figcaption>Three sessions ticked: the bar shows <em>Download data</em> (PDF with graphs or CSV) and <em>Delete selected</em>.</figcaption></figure>
+  <div class="row grow">
+    <figure class="col grow fit"><img src="img/57-session-data.png" alt="Session data PDF"><figcaption>The PDF for one of Ana&rsquo;s sessions: speed fell below the target band after a minute.</figcaption></figure>
+    <figure class="col grow fit"><img src="img/58-details-download.png" alt="Download from session details"><figcaption>Downloading one session from its details window.</figcaption></figure>
+  </div>
 </section>
 
 <!-- 12 analytics -->
@@ -410,7 +415,7 @@
   <div class="part"><h2>Part 5 &middot; For trainees</h2><p>The trainee's own pages</p></div>
   <div class="fh"><span class="num">24</span><h3>My Progress (trainee home)</h3><span class="who">Trainee</span></div>
   <dl class="facts">
-    <dt>What it is</dt><dd>The trainee's own page: average and best accuracy, sessions passed, rank, latest session, practice from the trainer, competency, coaching tips, practice vs actual comparison, badges, accuracy chart and every session with the trainer's feedback.</dd>
+    <dt>What it is</dt><dd>The trainee's own page: average and best accuracy, sessions passed, latest session, practice from the trainer, competency, coaching tips, practice vs actual comparison, badges, accuracy chart and every session with the trainer's feedback.</dd>
     <dt>What it is for</dt><dd>Following one's own improvement and practising between supervised sessions. <em>Start practice</em> opens the Live Session for the trainee only.</dd>
   </dl>
   <figure class="grow"><img src="img/23-my-progress-c.png" alt="My Progress"><figcaption>My Progress for Ana.</figcaption></figure>
@@ -438,7 +443,7 @@
   <div class="fh"><span class="num">32</span><h3>Works on phones and offline</h3><span class="who">Everyone</span></div>
   <div class="row grow" style="flex-grow:1">
     <div class="col">
-      <p>Every page fits the screen, from a small phone to a large monitor, with nothing to scroll sideways: a table too wide for the screen shows each row as a card. Trainees can check their progress, assignments, announcements and the leaderboard, take the CPR Quiz and answer the survey on their own phones. Camera practice is done on the training laptop.</p>
+      <p>Every page fits the screen, from a small phone to a large monitor, with nothing to scroll sideways: a table too wide for the screen shows each row as a card. Trainees can check their progress, assignments and announcements, take the CPR Quiz and answer the survey on their own phones. Camera practice is on the laptop. Pages open at once (loaded ahead in the background).</p>
       <p>On the training laptop, L.I.F.E. starts from one desktop shortcut and needs <strong>no internet</strong>: the AI model, the server and the database are all on the computer. An optional online copy can be used for demonstrations.</p>
       <div class="tip"><b>Privacy by design</b>The camera picture is processed inside the browser and never uploaded or saved. Only numbers (angles, speed, counts) are stored, and each trainee sees only their own records.</div>
     </div>
@@ -496,8 +501,8 @@
   <div class="fh"><span class="num">33</span><h3>Sections (one trainer per section)</h3><span class="who">Admin</span></div>
   <dl class="facts">
     <dt>What it is</dt><dd>Groups of trainees, such as one class (<em>BSN 2-A</em>). The administrator makes each section and chooses <strong>one trainer</strong> for it. A trainer can handle more than one section.</dd>
-    <dt>What it is for</dt><dd>Each trainer sees <strong>only the trainees in their own sections</strong>: the trainee list, sessions, history, dashboard, analytics, leaderboard, live monitor, quiz results, competency, assignments, reports and messages. The administrator still sees everyone.</dd>
-    <dt>Good to know</dt><dd>Nothing changes until the first section is made. Trainees without a section are seen by the administrator only, and the page warns about them. Deleting a section keeps its trainees, without a section. A trainee&rsquo;s leaderboard ranks only their own section.</dd>
+    <dt>What it is for</dt><dd>Each trainer sees <strong>only the trainees in their own sections</strong>: the trainee list, sessions, history, dashboard, analytics, live monitor, quiz results, competency, assignments, reports and messages. The administrator still sees everyone.</dd>
+    <dt>Good to know</dt><dd>Nothing changes until the first section is made. Trainees without a section are seen by the administrator only, and the page warns about them. Deleting a section keeps its trainees, without a section.</dd>
   </dl>
   <ol class="steps">
     <li>Open <b>Sections</b> and press <b>New section</b>. Type a name, choose the trainer, then <b>Create section</b>.</li>
@@ -604,7 +609,7 @@
   <table>
     <tr><th style="width:24%">Feature</th><th>What it does</th><th style="width:29%">Who</th></tr>
     <tr><td>Sign-in and roles</td><td>Private accounts; each role sees only what it needs</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
-    <tr><td>Live Session</td><td>Checks locked elbows and speed on every compression; one coaching message at a time</td><td><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
+    <tr><td>Live Session</td><td>Checks locked elbows and speed on every compression; tracks only the rescuer, never the dummy</td><td><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
     <tr><td>Step-by-step CPR guide</td><td>AHA 2025 sequence: 911, compressions, breaths, AED, switch; procedure score</td><td><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
     <tr><td>EN / FIL, voice, metronome</td><td>Cues in English or Filipino, read aloud; rhythm at 110 per minute</td><td><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
     <tr><td>Test mode</td><td>No help shown; measures what the trainee can do alone</td><td><span class="role r-t">Trainer</span></td></tr>
@@ -613,11 +618,11 @@
     <tr><td>Fatigue check</td><td>Compares the start and end of a session for drops in quality</td><td><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
     <tr><td>Trainer observation</td><td>Depth, recoil and hand position: what the camera cannot see</td><td><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Saving without losing data</td><td>Sessions wait in the browser and upload when possible</td><td>Automatic</td></tr>
-    <tr><td>Dashboard and live monitor</td><td>Today's figures, trends, top 5, sessions running now, competency panel</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
+    <tr><td>Dashboard and live monitor</td><td>Today's figures, trends, sessions running now, competency panel</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Trainees, accounts, import</td><td>Class list, consent, sign-in accounts, bulk import from a spreadsheet</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Trainee profile</td><td>Everything about one trainee in one window</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Session History</td><td>Every session with full details and charts</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
-    <tr><td>Leaderboard</td><td>Ranking by accuracy, with privacy for trainees</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>
+    <tr><td>Download data, bulk delete</td><td>Results with graphs (PDF) or every compression (CSV) for chosen sessions; delete many at once</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Analytics</td><td>Self-practice vs actual sessions over time, from real records only</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>Reports and class report</td><td>PDF/CSV of sessions, trainees, a class, per-compression data; certificates</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span></td></tr>
     <tr><td>CPR Quiz and results</td><td>18 editable questions with explanations; pre/post-test and hardest questions</td><td><span class="role r-a">Admin</span><span class="role r-t">Trainer</span><span class="role r-s">Trainee</span></td></tr>

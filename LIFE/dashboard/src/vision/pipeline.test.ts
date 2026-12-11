@@ -148,3 +148,36 @@ describe('Coach', () => {
     expect(coach.update({ ...base, currentBpm: 90 }, 1600).kind).toBe('faster');
   });
 });
+
+describe('SessionPipeline robustness', () => {
+  it('leaves one-frame wrist glitches out of the compression count', () => {
+    const run = (glitches: boolean) => {
+      const pipeline = new SessionPipeline();
+      feed(pipeline, 0, 1500, { bpm: 0 });
+      pipeline.startScoring();
+      let frame = 0;
+      for (const t of frameTimes(1500, 15000, FPS)) {
+        frame += 1;
+        // Every 13th frame the wrist "jumps" far down the picture for one frame (a landmark
+        // glitch, which would otherwise look like an extra, mistimed compression).
+        const y = glitches && frame % 13 === 0 ? 0.9 : wristY(t, 110);
+        pipeline.processFrame({ landmarks: armPose('left', y), timestamp: t, inferenceMs: 12 });
+      }
+      pipeline.stopScoring();
+      return pipeline.summary();
+    };
+    const clean = run(false);
+    const glitchy = run(true);
+    expect(Math.abs(glitchy.totalCompressions - clean.totalCompressions)).toBeLessThanOrEqual(1);
+    expect(Math.abs((glitchy.avgBpm as number) - 110)).toBeLessThanOrEqual(2);
+    expect(glitchy.accuracyPct).toBeGreaterThanOrEqual(clean.accuracyPct - 3);
+  });
+
+  it('reports how many other people (e.g. the dummy) are ignored', () => {
+    const pipeline = new SessionPipeline();
+    pipeline.processFrame({ landmarks: armPose('left', 0.6), timestamp: 0, inferenceMs: 10, ignoredPeople: 1 });
+    expect(pipeline.snapshot().ignoredPeople).toBe(1);
+    pipeline.processFrame({ landmarks: armPose('left', 0.6), timestamp: 33, inferenceMs: 10 });
+    expect(pipeline.snapshot().ignoredPeople).toBe(0);
+  });
+});

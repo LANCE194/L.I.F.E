@@ -5,6 +5,7 @@
 
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import helmet from 'helmet';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -20,7 +21,6 @@ import authRoutes from './routes/auth.js';
 import traineesRoutes from './routes/trainees.js';
 import sessionsRoutes from './routes/sessions.js';
 import liveRoutes from './routes/live.js';
-import leaderboardRoutes from './routes/leaderboard.js';
 import statsRoutes from './routes/stats.js';
 import exportRoutes from './routes/export.js';
 import settingsRoutes from './routes/settings.js';
@@ -84,6 +84,17 @@ export function createApp() {
         origin: (origin, callback) => callback(null, !origin || DEV_ORIGINS.has(origin)),
     }));
 
+    // gzip/brotli for pages, scripts, styles, JSON and the tracking runtime (about 3-4x smaller
+    // downloads, so pages open faster on a slow connection). The live message stream is not
+    // compressed: it must reach the browser the moment each event is written.
+    app.use(compression({
+        filter: (req, res) => {
+            if (String(res.getHeader('Content-Type') || '').startsWith('text/event-stream')) return false;
+            if (String(req.headers.accept || '').includes('text/event-stream')) return false;
+            return compression.filter(req, res);
+        },
+    }));
+
     app.use(express.json({ limit: '1mb' }));
 
     app.use((req, res, next) => {
@@ -104,7 +115,6 @@ export function createApp() {
     app.use('/api/trainees', traineesRoutes);
     app.use('/api/sessions', sessionsRoutes);
     app.use('/api/live', liveRoutes);
-    app.use('/api/leaderboard', leaderboardRoutes);
     app.use('/api/stats', statsRoutes);
     app.use('/api/export', exportRoutes);
     app.use('/api/settings', settingsRoutes);

@@ -4,6 +4,14 @@
  * Frames are processed in a requestVideoFrameCallback loop (requestAnimationFrame fallback).
  * Each frame's landmarks go straight to a callback — no React state per frame — and the
  * skeleton overlay is drawn in the same callback.
+ *
+ * One person only: the model looks for up to two people (the rescuer and the person lying on
+ * the floor as the dummy) and RescuerTracker keeps the rescuer, never the person lying down
+ * (see person.ts). Only the rescuer is scored and drawn, and only the rescuer's hands are used.
+ *
+ * Model: the "full" pose model (more accurate landmarks) when the graphics processor (GPU) is
+ * available; the "lite" model on the processor (CPU) fallback, so slower computers keep a
+ * smooth frame rate.
  */
 
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
@@ -11,8 +19,12 @@ import type { Landmark } from '../api/types';
 import { ARM_LANDMARKS, type ArmSide } from './angle';
 import { mapVideoPointToCanvas, prepareInferenceFrame } from './inferenceFrame';
 import { analyzeHands, handTracker, FINGER_TIPS, HAND_CONNECTIONS, HAND_RESULT_MAX_AGE_MS, NO_HANDS, type HandsAnalysis } from './hands';
+import { RescuerTracker, rescuerHands } from './person';
 
+/** Lite model (CPU fallback, and the default for tests). */
 export const POSE_MODEL_PATH = '/mediapipe/models/pose_landmarker.task';
+/** Full model: more accurate landmarks, used with the GPU. */
+export const POSE_MODEL_FULL_PATH = '/mediapipe/models/pose_landmarker_full.task';
 export const WASM_PATH = '/mediapipe/wasm';
 
 export interface PoseFrame {
@@ -21,6 +33,8 @@ export interface PoseFrame {
   inferenceMs: number;
   /** Hand position and finger landmarks (latest hand result, at most a few frames old). */
   hands: HandsAnalysis;
+  /** Other people in view who are not tracked (e.g. the person lying down as the dummy). */
+  ignoredPeople: number;
 }
 
 export interface OverlayState {
@@ -32,21 +46,8 @@ export interface OverlayState {
 
 type FrameCallback = (frame: PoseFrame) => void;
 
-const CORE_LANDMARKS = [11, 12, 23, 24];
 /** Thumb, index, middle, ring, little finger. */
 const FINGERTIP_COLORS = ['#ff3b5c', '#e3b657', '#3ddc84', '#4fc3f7', '#ce93d8'];
-
-/** Treat a detection as a person only when the torso is reasonably visible. */
-export function selectPerson(candidates: Landmark[][], minVisibility = 0.3): Landmark[] | null {
-  for (const landmarks of candidates) {
-    const core = CORE_LANDMARKS.map(index => landmarks[index]?.visibility ?? 0);
-    const visibleCore = core.filter(value => value >= 0.25);
-    if (visibleCore.length >= 2 && visibleCore.reduce((a, b) => a + b, 0) / visibleCore.length >= minVisibility) {
-      return landmarks;
-    }
-  }
-  return null;
-}
 
 class PoseManager {
   private landmarker: PoseLandmarker | null = null;
@@ -62,6 +63,9 @@ class PoseManager {
   private lastLandmarks: Landmark[] | null = null;
   private lastHands: HandsAnalysis = NO_HANDS;
   private handsEnabled = true;
+  private rescuer = new RescuerTracker();
+  /** Which model and processor are in use (shown in diagnostics). */
+  modelInfo: { model: 'full' | 'lite'; delegate: 'GPU' | 'CPU' } | null = null;
 
   get isLoaded(): boolean {
     return this.landmarker !== null;
@@ -75,16 +79,17 @@ class PoseManager {
   }
 
   /** Load the model once (GPU delegate with CPU fallback). Safe to call repeatedly. */
-  initialize(modelPath = POSE_MODEL_PATH): Promise<void> {
+  initialize(fullModelPath = POSE_MODEL_FULL_PATH, liteModelPath = POSE_MODEL_PATH): Promise<void> {
     if (this.landmarker) return Promise.resolve();
     if (this.loading) return this.loading;
 
     this.loading = (async () => {
       const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
       const options = {
-        baseOptions: { modelAssetPath: modelPath },
         runningMode: 'VIDEO' as const,
-        numPoses: 1,
+        // Two people: the rescuer and the person lying down as the dummy, so the rescuer can be
+        // told apart and the dummy ignored (a single-person model may lock onto the dummy).
+        numPoses: 2,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -92,13 +97,15 @@ class PoseManager {
       try {
         this.landmarker = await PoseLandmarker.createFromOptions(vision, {
           ...options,
-          baseOptions: { ...options.baseOptions, delegate: 'GPU' },
+          baseOptions: { modelAssetPath: fullModelPath, delegate: 'GPU' },
         });
+        this.modelInfo = { model: 'full', delegate: 'GPU' };
       } catch {
         this.landmarker = await PoseLandmarker.createFromOptions(vision, {
           ...options,
-          baseOptions: { ...options.baseOptions, delegate: 'CPU' },
+          baseOptions: { modelAssetPath: liteModelPath, delegate: 'CPU' },
         });
+        this.modelInfo = { model: 'lite', delegate: 'CPU' };
       }
       // Finger tracking loads in the background; pose tracking never waits for it.
       if (this.handsEnabled) void handTracker.initialize();
@@ -130,6 +137,7 @@ class PoseManager {
     this.lastMediaTime = -1;
     this.lastLandmarks = null;
     this.lastHands = NO_HANDS;
+    this.rescuer.reset();
     handTracker.reset();
     if (this.canvas) this.canvas.getContext('2d')?.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.canvas = null;
@@ -171,7 +179,7 @@ class PoseManager {
     const started = performance.now();
     try {
       const result = landmarker.detectForVideo(frame, Math.round(timestamp));
-      landmarks = selectPerson(result.landmarks as Landmark[][]);
+      landmarks = this.rescuer.select(result.landmarks as Landmark[][], timestamp);
     } catch (error) {
       console.error('Pose detection error:', error);
     }
@@ -180,13 +188,14 @@ class PoseManager {
     let handPoints: { x: number; y: number }[][] = [];
     if (this.handsEnabled && handTracker.isLoaded) {
       const latest = handTracker.update(frame, timestamp);
-      if (timestamp - latest.at <= HAND_RESULT_MAX_AGE_MS) handPoints = latest.hands;
+      // Only the rescuer's hands: the lying person's hands are never counted or drawn.
+      if (timestamp - latest.at <= HAND_RESULT_MAX_AGE_MS) handPoints = rescuerHands(latest.hands, landmarks);
     }
     const hands = analyzeHands(handPoints, landmarks, this.overlay().visibilityThreshold);
 
     this.lastLandmarks = landmarks;
     this.lastHands = hands;
-    this.onFrame?.({ landmarks, timestamp, inferenceMs, hands });
+    this.onFrame?.({ landmarks, timestamp, inferenceMs, hands, ignoredPeople: this.rescuer.ignored });
     this.draw();
   }
 

@@ -7,6 +7,10 @@
  *    and the smoothing buffer is cleared after a short gap so stale angles are not reused.
  *  - A short history of per-frame states lets the scorer read the elbow state at the exact
  *    moment of each compression peak instead of when the peak was detected.
+ *  - Smoothing is a moving average that leaves out glitch frames: an angle more than 25° away
+ *    from the median of the window (a landmark that jumped for a frame) is not averaged in, so
+ *    one bad frame cannot flip "locked" / "bent" on its own. Ordinary jitter and real bending,
+ *    which changes the angle step by step, are averaged exactly as before.
  */
 
 import type { Landmark } from '../api/types';
@@ -77,6 +81,20 @@ export function armVisibility(landmarks: Landmark[], side: ArmSide): number {
 
 const HISTORY_MS = 2000;
 
+/** Angles further than this from the window's median are treated as one-frame glitches. */
+export const GLITCH_DEGREES = 25;
+
+/** Mean of the values within GLITCH_DEGREES of their median (plain mean for fewer than 3 values). */
+export function robustMean(values: number[]): number {
+  const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  if (values.length < 3) return mean(values);
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  const kept = values.filter(value => Math.abs(value - median) <= GLITCH_DEGREES);
+  return mean(kept.length ? kept : values);
+}
+
 export class ElbowDetector {
   private config: AngleConfig;
   private window: number[] = [];
@@ -105,7 +123,7 @@ export class ElbowDetector {
       this.lastVisibleAt = timestamp;
       this.window.push(rawAngle);
       while (this.window.length > Math.max(1, Math.round(this.config.smoothingWindow))) this.window.shift();
-      const smoothedAngle = this.window.reduce((sum, value) => sum + value, 0) / this.window.length;
+      const smoothedAngle = robustMean(this.window);
       state = {
         timestamp,
         visible: true,

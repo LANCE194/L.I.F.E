@@ -4,7 +4,7 @@
  * Who can talk to whom:
  *   administrator <-> trainer, administrator <-> administrator, administrator <-> trainee
  *   trainer <-> trainer, trainer <-> trainee
- *   trainees cannot message other trainees (their privacy is kept, as on the leaderboard).
+ *   trainees cannot message other trainees (their privacy is kept).
  * Once sections are used, a trainer and a trainee can message each other only when the trainee is
  * in one of that trainer's sections (administrators can still message everyone).
  *

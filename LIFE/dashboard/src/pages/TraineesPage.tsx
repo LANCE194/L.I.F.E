@@ -174,7 +174,7 @@ export function TraineesPage() {
   };
 
   const handleDeactivate = async (trainee: Trainee) => {
-    if (!window.confirm(`Deactivate "${trainee.full_name}"? Their sessions are kept, but they will no longer appear in the active list or leaderboard.`)) return;
+    if (!window.confirm(`Deactivate "${trainee.full_name}"? Their sessions are kept, but they will no longer appear in the active list or statistics.`)) return;
     try {
       await api.deleteTrainee(trainee.trainee_id);
       setNotice(`${trainee.full_name} was deactivated.`);

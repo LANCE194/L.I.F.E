@@ -1,6 +1,6 @@
 /**
  * L.I.F.E. Trainee self-service routes (trainee accounts only).
- * A trainee can read and download only their own profile, statistics, ranking and sessions.
+ * A trainee can read and download only their own profile, statistics and sessions.
  */
 
 import express from 'express';
@@ -9,7 +9,6 @@ import { authenticate } from '../middleware/auth.js';
 import { traineeOnly } from '../middleware/roles.js';
 import { computeTraineeStats } from './stats.js';
 import { parseSessionRow } from './sessions.js';
-import { rankedLeaderboard } from './leaderboard.js';
 import { sendCsv, sendCertificatePdf } from './export.js';
 import { attachmentHeader } from '../lib/escape.js';
 import { requiredId } from '../lib/validate.js';
@@ -50,14 +49,6 @@ function ownSessions(traineeId, limit = 100) {
     `).all(traineeId, limit).map(parseSessionRow);
 }
 
-/** The trainee's place on the overall leaderboard (all sessions), or null if not ranked yet. */
-function ownRank(traineeId) {
-    // Ranked among the trainee's own section once sections are used (the same as their Leaderboard).
-    const full = rankedLeaderboard({ scope: 'all', viewer: { role: 'trainee', traineeId } });
-    const entry = full.find(row => row.trainee_id === traineeId);
-    return entry ? { rank: entry.rank, total_ranked: full.length, avg_accuracy: entry.avg_accuracy } : null;
-}
-
 function loadOwn(req, res) {
     const result = req.user.traineeId ? computeTraineeStats(req.user.traineeId) : null;
     if (!result) {
@@ -68,7 +59,7 @@ function loadOwn(req, res) {
 }
 
 /**
- * GET /api/me/progress -> { trainee, stats, progress, sessions, pass_mark_pct, ranking }
+ * GET /api/me/progress -> { trainee, stats, progress, sessions, pass_mark_pct }
  */
 router.get('/progress', (req, res) => {
     const result = loadOwn(req, res);
@@ -87,7 +78,6 @@ router.get('/progress', (req, res) => {
         pass_mark_pct: thresholds.passMark,
         bpm_min: thresholds.bpmMin,
         bpm_max: thresholds.bpmMax,
-        ranking: ownRank(req.user.traineeId),
         achievements: achievements(all, { weeklyGoal: trainee.weekly_goal ?? 3, tzOffsetMin, ...thresholds }),
         coaching: coachingTips(all, thresholds),
         competency: traineeCompetency(req.user.traineeId, all),
@@ -152,7 +142,6 @@ router.get('/export', (req, res) => {
 
     if (format === 'pdf') {
         const tz = tzOffsetFrom(req.query);
-        const ranking = ownRank(req.user.traineeId);
         const doc = startReport(res, {
             filename: `life_my_progress_${slug}_${fileDate()}.pdf`,
             title: 'My Progress Report',
@@ -164,7 +153,6 @@ router.get('/export', (req, res) => {
             ['Average accuracy', `${fixed1(stats.avg_accuracy)}%`],
             ['Best accuracy', `${fixed1(stats.best_accuracy)}%`],
             ['Passed', `${stats.pass_rate}% (pass mark ${passMark}%)`],
-            ['Leaderboard', ranking ? `#${ranking.rank} of ${ranking.total_ranked}` : 'Not ranked yet'],
         ]);
         const competency = traineeCompetency(req.user.traineeId);
         summaryRow(doc, [
@@ -199,7 +187,6 @@ router.get('/export', (req, res) => {
         trainee: publicProfile(trainee),
         pass_mark_pct: passMark,
         stats,
-        ranking: ownRank(req.user.traineeId),
         competency: traineeCompetency(req.user.traineeId),
         assignments: traineeAssignments(req.user.traineeId, undefined, { includeCancelled: true }),
         quiz_attempts: traineeQuizAttempts(req.user.traineeId),

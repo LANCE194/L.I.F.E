@@ -45,6 +45,7 @@ const ACTION_LABEL: Record<string, string> = {
   'backup.created': 'Saved backup on server',
   'backup.downloaded': 'Downloaded backup',
   'export.full_data': 'Downloaded full data (JSON)',
+  'export.session_data': 'Downloaded session data and graphs',
   'announcement.created': 'Posted announcement',
   'announcement.updated': 'Edited announcement',
   'announcement.deleted': 'Deleted announcement',

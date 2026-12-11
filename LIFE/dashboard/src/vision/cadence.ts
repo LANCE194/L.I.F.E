@@ -4,8 +4,12 @@
  *
  * Design (replaces scipy.signal.find_peaks; validated with synthetic signals in tests):
  *  - Image y grows downward, so the bottom of each compression is a local MAXIMUM of y.
- *  - A candidate peak is decided only once a full prominence window (default ±300 ms) of data
- *    exists on both sides, so each decision is final and peaks are never re-scored.
+ *  - A candidate peak is confirmed as soon as the wrist has come back up by the prominence on
+ *    the right side (typically 100-150 ms after the bottom of the compression), or rejected once
+ *    a full prominence window (default ±300 ms) shows it was not one. Either way the decision
+ *    is final and peaks are never re-scored. Confirming early gives exactly the same peaks as
+ *    waiting for the whole window (a drop that is already there stays there), only sooner, so
+ *    the count and coaching on screen follow the trainee with less delay.
  *  - Prominence and spacing are measured in milliseconds, not samples, so results do not
  *    depend on the camera frame rate.
  *  - BPM uses the median of the latest N intervals (default 4), so it reflects what the
@@ -124,27 +128,41 @@ export class CadenceDetector {
   }
 
   private detect(newest: number): CompressionPeak[] {
-    const { prominenceWindowMs, minPeakDistanceMs, peakProminence } = this.config;
+    const { prominenceWindowMs, minPeakDistanceMs, peakProminence, smoothingHalfWindowMs } = this.config;
     const samples = this.smoothed();
-    const decideBefore = newest - prominenceWindowMs;
+    // A smoothed value is final once every raw sample of its averaging window has arrived.
+    const finalUntil = newest - smoothingHalfWindowMs;
     const found: CompressionPeak[] = [];
 
     for (let i = 1; i < samples.length - 1; i += 1) {
       const { t, y } = samples[i];
       if (t <= this.evaluatedUntil) continue;
-      if (t > decideBefore) break;
-      this.evaluatedUntil = t;
+      if (samples[i + 1].t > finalUntil) break; // its neighbour may still change
 
-      if (this.lastPeakAt !== null && t - this.lastPeakAt < minPeakDistanceMs) continue;
+      if (this.lastPeakAt !== null && t - this.lastPeakAt < minPeakDistanceMs) { this.evaluatedUntil = t; continue; }
       // Local maximum (">=" on the left accepts the end of a flat top).
-      if (!(y >= samples[i - 1].y && y > samples[i + 1].y)) continue;
+      if (!(y >= samples[i - 1].y && y > samples[i + 1].y)) { this.evaluatedUntil = t; continue; }
 
       let leftMin = Infinity;
-      let rightMin = Infinity;
       for (let j = i - 1; j >= 0 && t - samples[j].t <= prominenceWindowMs; j -= 1) leftMin = Math.min(leftMin, samples[j].y);
-      for (let j = i + 1; j < samples.length && samples[j].t - t <= prominenceWindowMs; j += 1) rightMin = Math.min(rightMin, samples[j].y);
-      if (!Number.isFinite(leftMin) || !Number.isFinite(rightMin)) continue;
-      if (y - Math.max(leftMin, rightMin) < peakProminence) continue;
+      if (!Number.isFinite(leftMin) || y - leftMin < peakProminence) { this.evaluatedUntil = t; continue; }
+
+      // Right side, early: confirmed as soon as a FINAL sample within the window has dropped by
+      // the prominence (that sample no longer changes, so the full-window rule below would
+      // accept this peak too, only later).
+      let confirmed = false;
+      for (let j = i + 1; j < samples.length && samples[j].t - t <= prominenceWindowMs && samples[j].t <= finalUntil; j += 1) {
+        if (y - samples[j].y >= peakProminence) { confirmed = true; break; }
+      }
+      if (!confirmed) {
+        // Otherwise decide once the whole window is in, exactly as before (calibrated rule).
+        if (t > newest - prominenceWindowMs) break; // not decided yet: wait for more frames
+        let rightMin = Infinity;
+        for (let j = i + 1; j < samples.length && samples[j].t - t <= prominenceWindowMs; j += 1) rightMin = Math.min(rightMin, samples[j].y);
+        confirmed = Number.isFinite(rightMin) && y - rightMin >= peakProminence;
+      }
+      this.evaluatedUntil = t;
+      if (!confirmed) continue;
 
       const peakTime = refinePeakTime(samples[i - 1], samples[i], samples[i + 1]);
       if (this.lastPeakAt !== null && peakTime - this.lastPeakAt < minPeakDistanceMs) continue;

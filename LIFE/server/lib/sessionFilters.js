@@ -10,7 +10,7 @@ export const SUPERVISED_SESSION = "COALESCE(json_extract(s.counts, '$.self_pract
 export const SELF_PRACTICE_SESSION = "COALESCE(json_extract(s.counts, '$.self_practice'), 0) = 1";
 
 /**
- * Which sessions the leaderboard and dashboard statistics count:
+ * Which sessions the dashboard statistics count:
  *   all        - every recorded session (default): trainer-supervised and trainee self-practice
  *   supervised - trainer-supervised sessions only (the Chapter 4 evaluation set)
  *   self       - trainee self-practice sessions only

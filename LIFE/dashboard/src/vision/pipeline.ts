@@ -41,6 +41,8 @@ export interface FrameInput {
   timestamp: number;    // ms, monotonic (frame capture/presentation time)
   inferenceMs: number;  // time spent in pose inference for this frame
   hands?: HandsAnalysis;
+  /** Other people in view who are not tracked (e.g. the person lying down as the dummy). */
+  ignoredPeople?: number;
 }
 
 export interface HandsSnapshot {
@@ -66,6 +68,8 @@ export interface PipelineSnapshot {
   /** Person and arm have been continuously visible long enough to start. */
   readyToStart: boolean;
   hands: HandsSnapshot;
+  /** Other people in view who are not tracked (e.g. the person lying down as the dummy). */
+  ignoredPeople: number;
 }
 
 /**
@@ -79,7 +83,7 @@ export function snapshotKey(s: PipelineSnapshot): string {
     s.scoring, s.personVisible, s.side, s.armVisible, s.elbowAngle, s.elbowLocked,
     s.currentBpm === null ? null : Math.round(s.currentBpm), s.fps, s.latencyMs, s.cue.kind, s.cue.text, s.readyToStart,
     m.totalCompressions, m.scorableCompressions, m.correctCompressions, m.unscorableCompressions, m.accuracyPct,
-    m.avgBpm, m.elbowLockPct, s.hands.handCount, s.hands.stacked, s.hands.source, s.hands.stackedPct,
+    m.avgBpm, m.elbowLockPct, s.hands.handCount, s.hands.stacked, s.hands.source, s.hands.stackedPct, s.ignoredPeople,
   ].join('|');
 }
 
@@ -94,6 +98,15 @@ const SIDE_SWITCH_AFTER_MS = 1000;
 const HANDS_HISTORY_MS = 3000;
 const READY_AFTER_MS = 1000;
 const VISIBILITY_EMA = 0.15;
+/**
+ * Largest believable change of the wrist height between two frames (fraction of the frame
+ * height). A real compression moves the wrist a few hundredths per frame; a bigger jump is a
+ * tracking glitch and is left out of the compression signal. If the wrist stays at the new
+ * height for MAX_JUMP_FRAMES frames, it really moved (e.g. the camera was bumped) and the
+ * signal restarts from there.
+ */
+const MAX_WRIST_JUMP = 0.12;
+const MAX_JUMP_FRAMES = 3;
 
 export class SessionPipeline {
   private config: PipelineConfig;
@@ -122,6 +135,9 @@ export class SessionPipeline {
   /** Compressions with a hand reading, and how many of them had the hands stacked. */
   private handsJudged = 0;
   private handsStacked = 0;
+  private ignoredPeople = 0;
+  private lastSignal: { y: number; t: number } | null = null;
+  private jumpFrames = 0;
 
   constructor(config: Partial<PipelineConfig> = {}) {
     this.config = { ...DEFAULT_PIPELINE_CONFIG, ...config };
@@ -164,6 +180,8 @@ export class SessionPipeline {
     this.elbow.reset();
     this.coach.reset();
     this.signalSource = null;
+    this.lastSignal = null;
+    this.jumpFrames = 0;
     this.armMissingSince = null;
     this.side = this.sideEma.left >= this.sideEma.right ? 'left' : 'right';
     this.sideLocked = true;
@@ -195,12 +213,16 @@ export class SessionPipeline {
     this.handsHistory = [];
     this.handsJudged = 0;
     this.handsStacked = 0;
+    this.ignoredPeople = 0;
+    this.lastSignal = null;
+    this.jumpFrames = 0;
   }
 
   processFrame(input: FrameInput): ScoredCompression[] {
     const { landmarks, timestamp, inferenceMs } = input;
     this.trackPerformance(timestamp, inferenceMs, Boolean(landmarks));
     this.hands = input.hands ?? NO_HANDS;
+    this.ignoredPeople = input.ignoredPeople ?? 0;
     this.handsHistory.push({ t: timestamp, stacked: this.hands.stacked });
     while (this.handsHistory.length > 0 && timestamp - this.handsHistory[0].t > HANDS_HISTORY_MS) this.handsHistory.shift();
 
@@ -230,17 +252,18 @@ export class SessionPipeline {
         if (signal.source !== this.signalSource) {
           this.cadence.resetSignal(); // never mix wrist and shoulder heights in one signal
           this.signalSource = signal.source;
+          this.lastSignal = null;
+          this.jumpFrames = 0;
         }
-        for (const peak of this.cadence.addSample(signal.y, timestamp)) {
-          const scored = this.scorer.add(peak, this.elbow.stateAt(peak.timestamp));
-          for (const compression of scored) {
-            compression.handsStacked = this.handsAt(compression.timestamp);
-            if (compression.handsStacked !== null) {
-              this.handsJudged += 1;
-              if (compression.handsStacked) this.handsStacked += 1;
-            }
-          }
-          newlyScored = newlyScored.concat(scored);
+        const previous = this.lastSignal;
+        const jumped = previous !== null && timestamp - previous.t < 200 && Math.abs(signal.y - previous.y) > MAX_WRIST_JUMP;
+        if (jumped && ++this.jumpFrames < MAX_JUMP_FRAMES) {
+          // Tracking glitch: leave this frame out of the compression signal.
+        } else {
+          if (jumped) this.cadence.resetSignal(); // the wrist really moved: restart from here
+          this.jumpFrames = 0;
+          this.lastSignal = { y: signal.y, t: timestamp };
+          newlyScored = newlyScored.concat(this.addSignal(signal.y, timestamp));
         }
       }
     }
@@ -264,6 +287,23 @@ export class SessionPipeline {
     }, timestamp);
 
     return newlyScored;
+  }
+
+  /** One wrist-height sample into the cadence detector; returns the compressions it scored. */
+  private addSignal(y: number, timestamp: number): ScoredCompression[] {
+    let scoredNow: ScoredCompression[] = [];
+    for (const peak of this.cadence.addSample(y, timestamp)) {
+      const scored = this.scorer.add(peak, this.elbow.stateAt(peak.timestamp));
+      for (const compression of scored) {
+        compression.handsStacked = this.handsAt(compression.timestamp);
+        if (compression.handsStacked !== null) {
+          this.handsJudged += 1;
+          if (compression.handsStacked) this.handsStacked += 1;
+        }
+      }
+      scoredNow = scoredNow.concat(scored);
+    }
+    return scoredNow;
   }
 
   /** Hand reading nearest a compression (within 400 ms), or null. */
@@ -393,6 +433,7 @@ export class SessionPipeline {
         source: this.hands.source,
         stackedPct: this.handsStackedPct(),
       },
+      ignoredPeople: this.ignoredPeople,
     };
   }
 }

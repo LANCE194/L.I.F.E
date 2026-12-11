@@ -91,7 +91,7 @@ export function assignableSectionIds(user) {
 /**
  * What `user` may see, as an SQL condition on a trainee-id column (starting with " AND"):
  *   - trainer: his sections' trainees (traineeScope);
- *   - trainee: his own section's trainees (the leaderboard ranks classmates);
+ *   - trainee: his own section's trainees;
  *   - admin: everyone.
  * `section` ('none', a section id, or empty) narrows it further, e.g. the admin's Section filter.
  */

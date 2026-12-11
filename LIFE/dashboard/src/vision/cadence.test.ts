@@ -116,3 +116,19 @@ describe('CadenceDetector on synthetic signals', () => {
     expect(detector.addSample(Number.NaN, 200)).toEqual([]);
   });
 });
+
+describe('detection delay', () => {
+  it('confirms each compression soon after its bottom, well before the full 300 ms window', () => {
+    for (const fps of [20, 30]) {
+      const detector = new CadenceDetector();
+      const delays: number[] = [];
+      for (const t of frameTimes(0, 10000, fps)) {
+        for (const peak of detector.addSample(wristY(t, 110), t)) delays.push(t - peak.timestamp);
+      }
+      expect(delays.length).toBeGreaterThan(15);
+      const mean = delays.reduce((a, b) => a + b, 0) / delays.length;
+      // Previously every compression appeared >= 300 ms (plus smoothing) after it happened.
+      expect(mean).toBeLessThan(260);
+    }
+  });
+});

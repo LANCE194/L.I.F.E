@@ -51,6 +51,21 @@ export function fitTable(table: HTMLTableElement): void {
   if (overflows(table, box)) table.classList.add('stacked');
 }
 
+/** True when a DOM change is inside a table, or adds or removes one. */
+function touchesTable(record: MutationRecord): boolean {
+  const target = record.target as Element;
+  if (target.nodeType === 1 && target.closest('table')) return true;
+  const hasTable = (nodes: NodeList) => {
+    for (const node of Array.from(nodes)) {
+      if (node.nodeType !== 1) continue;
+      const element = node as Element;
+      if (element.tagName === 'TABLE' || element.querySelector('table')) return true;
+    }
+    return false;
+  };
+  return hasTable(record.addedNodes) || hasTable(record.removedNodes);
+}
+
 /** Keeps every `table.table` on the page (dialogs included) fitted while the app runs. */
 export function useResponsiveTables(): void {
   useEffect(() => {
@@ -79,8 +94,15 @@ export function useResponsiveTables(): void {
       for (const box of observed) if (!boxes.has(box)) { observed.delete(box); resize.unobserve(box); }
     };
     const schedule = () => { if (frame === null) frame = requestAnimationFrame(scan); };
-    // Rows and pages come and go: check again after each change (once per frame at most).
-    const mutations = new MutationObserver(schedule);
+    // Rows and pages come and go: check again after a change that involves a table (once per
+    // frame at most). Other changes, such as live figures updating many times a second during
+    // a session, are ignored, so they never make the page measure its tables again.
+    const mutations = new MutationObserver(records => {
+      if (frame !== null) return;
+      for (const record of records) {
+        if (touchesTable(record)) { schedule(); return; }
+      }
+    });
     mutations.observe(element, { childList: true, subtree: true });
     scan();
     return () => {

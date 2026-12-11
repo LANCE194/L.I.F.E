@@ -16,23 +16,63 @@ import { LoginBackdrop } from './components/LoginBackdrop';
 import { useResponsiveTables } from './utils/responsiveTables';
 import './App.css';
 
-// Pages are split into separate chunks; MediaPipe only loads with the Live Session page.
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const LiveSessionPage = lazy(() => import('./pages/LiveSessionPage'));
-const TraineesPage = lazy(() => import('./pages/TraineesPage'));
-const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'));
-const HistoryPage = lazy(() => import('./pages/HistoryPage'));
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
-const CprGuidePage = lazy(() => import('./pages/CprGuidePage'));
-const MyProgressPage = lazy(() => import('./pages/MyProgressPage'));
-const SurveyPage = lazy(() => import('./pages/SurveyPage'));
-const QuizPage = lazy(() => import('./pages/QuizPage'));
-const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
-const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'));
-const MessagesPage = lazy(() => import('./pages/MessagesPage'));
-const SectionsPage = lazy(() => import('./pages/SectionsPage'));
+// Pages are split into separate chunks so sign-in opens fast; MediaPipe only loads with the
+// Live Session page. Once signed in, every page is fetched in the background while the browser
+// is idle (preloadPages), so clicking a menu item opens it at once instead of waiting.
+const PAGE_LOADERS = {
+  dashboard: () => import('./pages/DashboardPage'),
+  live: () => import('./pages/LiveSessionPage'),
+  trainees: () => import('./pages/TraineesPage'),
+  history: () => import('./pages/HistoryPage'),
+  reports: () => import('./pages/ReportsPage'),
+  settings: () => import('./pages/SettingsPage'),
+  analytics: () => import('./pages/AnalyticsPage'),
+  guide: () => import('./pages/CprGuidePage'),
+  progress: () => import('./pages/MyProgressPage'),
+  survey: () => import('./pages/SurveyPage'),
+  quiz: () => import('./pages/QuizPage'),
+  announcements: () => import('./pages/AnnouncementsPage'),
+  activity: () => import('./pages/ActivityLogPage'),
+  messages: () => import('./pages/MessagesPage'),
+  sections: () => import('./pages/SectionsPage'),
+};
+const DashboardPage = lazy(PAGE_LOADERS.dashboard);
+const LiveSessionPage = lazy(PAGE_LOADERS.live);
+const TraineesPage = lazy(PAGE_LOADERS.trainees);
+const HistoryPage = lazy(PAGE_LOADERS.history);
+const ReportsPage = lazy(PAGE_LOADERS.reports);
+const SettingsPage = lazy(PAGE_LOADERS.settings);
+const AnalyticsPage = lazy(PAGE_LOADERS.analytics);
+const CprGuidePage = lazy(PAGE_LOADERS.guide);
+const MyProgressPage = lazy(PAGE_LOADERS.progress);
+const SurveyPage = lazy(PAGE_LOADERS.survey);
+const QuizPage = lazy(PAGE_LOADERS.quiz);
+const AnnouncementsPage = lazy(PAGE_LOADERS.announcements);
+const ActivityLogPage = lazy(PAGE_LOADERS.activity);
+const MessagesPage = lazy(PAGE_LOADERS.messages);
+const SectionsPage = lazy(PAGE_LOADERS.sections);
+
+/** Fetch every page's code in the background, one at a time while the browser is idle. */
+function preloadPages(): () => void {
+  const queue = Object.values(PAGE_LOADERS);
+  let cancelled = false;
+  let handle = 0;
+  const idle = (callback: () => void) => (typeof window.requestIdleCallback === 'function'
+    ? window.requestIdleCallback(callback, { timeout: 2000 })
+    : window.setTimeout(callback, 200));
+  const next = () => {
+    if (cancelled) return;
+    const load = queue.shift();
+    if (!load) return;
+    load().catch(() => undefined).finally(() => { handle = idle(next); });
+  };
+  handle = window.setTimeout(next, 600); // after the first page has drawn
+  return () => {
+    cancelled = true;
+    window.clearTimeout(handle);
+    if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(handle);
+  };
+}
 
 function FullScreenLoading() {
   return (
@@ -123,6 +163,7 @@ function AppLayout() {
   const { isTrainee, user } = useAuth();
   const title = pageTitle(location.pathname, isTrainee, user?.role === 'trainer');
   useResponsiveTables();
+  useEffect(() => preloadPages(), []);
 
   useEffect(() => {
     document.title = `${title} · L.I.F.E.`;
@@ -183,8 +224,6 @@ const App = () => (
           <Route path="/guide" element={<CprGuidePage />} />
           {/* Staff run sessions for any trainee; trainee accounts practise as themselves. */}
           <Route path="/live" element={<LiveSessionPage />} />
-          {/* Everyone sees the ranking; trainee accounts see their own row marked. */}
-          <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/survey" element={<SurveyPage />} />
           <Route path="/quiz" element={<QuizPage />} />
           <Route path="/messages" element={<MessagesPage />} />

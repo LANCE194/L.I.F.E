@@ -16,7 +16,7 @@ import { CameraView, type CameraStatus } from '../components/CameraView';
 import { FeedbackOverlay, type SessionPhase } from '../components/FeedbackOverlay';
 import { SessionSummary, type SummaryData } from '../components/SessionSummary';
 import { Banner, Modal } from '../components/ui';
-import { CheckCircleIcon, CloseIcon, HistoryIcon, PlayIcon, RefreshIcon, StopIcon, TrophyIcon, VolumeIcon, VolumeOffIcon } from '../components/icons';
+import { CheckCircleIcon, CloseIcon, HistoryIcon, PlayIcon, RefreshIcon, StopIcon, VolumeIcon, VolumeOffIcon } from '../components/icons';
 import { SessionPipeline, snapshotKey, type PipelineSnapshot } from '../vision/pipeline';
 import { Metronome } from '../utils/metronome';
 import { errorMessage, formatDuration } from '../utils/format';
@@ -415,7 +415,7 @@ export function LiveSessionPage() {
             : null;
 
     if (invalidReason) {
-      setSaveState({ kind: 'invalid', message: `${invalidReason} This session was not saved, so it will not affect history or the leaderboard.` });
+      setSaveState({ kind: 'invalid', message: `${invalidReason} This session was not saved, so it will not affect history or statistics.` });
       void api.resetLiveStatus(traineeId).catch(() => undefined);
       return;
     }
@@ -647,7 +647,7 @@ export function LiveSessionPage() {
             <small>
               {traineeSessionType === 'actual'
                 ? 'Recorded as an actual session: on My Progress, shown to your trainer and counted with actual sessions.'
-                : 'Recorded as self-practice: on My Progress, shown to your trainer and counted on the leaderboard.'}
+                : 'Recorded as self-practice: on My Progress, shown to your trainer and counted with practice sessions.'}
             </small>
           </div>
         ) : (
@@ -890,9 +890,6 @@ export function LiveSessionPage() {
           onClose={() => setShowSummary(false)}
           actions={
             <>
-              <button type="button" className="btn btn-secondary" onClick={() => navigate('/leaderboard')}>
-                <TrophyIcon /> Leaderboard
-              </button>
               <button type="button" className="btn btn-secondary" onClick={() => navigate(isTrainee ? '/my-progress' : '/history')}>
                 <HistoryIcon /> {isTrainee ? 'My Progress' : 'View History'}
               </button>
@@ -906,8 +903,8 @@ export function LiveSessionPage() {
           {saveState?.kind === 'saved' && (
             <Banner kind="success">
               {isTrainee
-                ? `${traineeSessionType === 'actual' ? 'Actual session' : 'Practice session'} saved. It is on My Progress, visible to your trainer and counted on the leaderboard.`
-                : 'Session saved to History and counted on the leaderboard.'}
+                ? `${traineeSessionType === 'actual' ? 'Actual session' : 'Practice session'} saved. It is on My Progress, and visible to your trainer.`
+                : 'Session saved to History.'}
             </Banner>
           )}
           {saveState?.kind === 'queued' && <Banner kind="warning">{saveState.message}</Banner>}

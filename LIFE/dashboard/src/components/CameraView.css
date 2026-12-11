@@ -192,6 +192,7 @@
   font-weight: 500;
 }
 .tracking-status .fps { color: rgba(255, 255, 255, 0.65); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tracking-status .ignored { color: #b8f5cf; font-size: 12px; }
 .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .status-dot.ok { background: var(--pulse); }
 .status-dot.warn { background: var(--gold); }

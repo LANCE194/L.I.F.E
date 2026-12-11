@@ -1,6 +1,6 @@
 /**
  * L.I.F.E. My Progress (trainee accounts)
- * A trainee's own sessions (trainer-supervised and self-practice), accuracy trend, leaderboard
+ * A trainee's own sessions (trainer-supervised and self-practice), accuracy trend,
  * place and procedure results, with downloads of their own data and certificates.
  */
 
@@ -17,7 +17,7 @@ import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { Banner, DownloadMenu, EmptyState, Kpi, ResultBadge, Spinner } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
-  CameraIcon, ChartIcon, CheckCircleIcon, DownloadIcon, HeartPulseIcon, HistoryIcon, MedalIcon, PulseIcon, SparkleIcon, TrophyIcon,
+  CameraIcon, ChartIcon, CheckCircleIcon, DownloadIcon, HeartPulseIcon, HistoryIcon, MedalIcon, PulseIcon, SparkleIcon,
 } from '../components/icons';
 import { accuracyClass, errorMessage, formatDate, formatDateTime, formatDuration, formatNumber, formatShortDay, sessionTypeInfo, todayLocal } from '../utils/format';
 import './MyProgressPage.css';
@@ -63,7 +63,6 @@ export function MyProgressPage() {
   const passMark = data?.pass_mark_pct ?? 80;
   const stats = data?.stats;
   const latest = data?.sessions[0];
-  const ranking = data?.ranking ?? null;
   const firstName = data?.trainee.full_name.split(' ')[0] ?? '';
   const stamp = todayLocal();
   const selfCount = data?.sessions.filter(session => session.counts.self_practice === 1).length ?? 0;
@@ -82,8 +81,8 @@ export function MyProgressPage() {
           </p>
           <div className="hero-stats">
             <div>
-              <div className="hero-stat-value">{ranking ? `#${ranking.rank}` : '—'}</div>
-              <div className="hero-stat-label">{ranking ? `of ${ranking.total_ranked} on the leaderboard` : 'not ranked yet'}</div>
+              <div className="hero-stat-value">{stats?.total_sessions ? `${stats.avg_accuracy.toFixed(1)}%` : '—'}</div>
+              <div className="hero-stat-label">average accuracy</div>
             </div>
             <div><div className="hero-stat-value">{stats?.total_sessions ?? 0}</div><div className="hero-stat-label">sessions recorded</div></div>
             <div><div className="hero-stat-value">{(stats?.total_compressions ?? 0).toLocaleString('en-US')}</div><div className="hero-stat-label">compressions</div></div>
@@ -91,7 +90,7 @@ export function MyProgressPage() {
         </div>
         <div className="hero-actions">
           <Link to="/live" className="btn btn-gold btn-lg"><CameraIcon /> Start practice</Link>
-          <Link to="/leaderboard" className="btn btn-secondary btn-lg"><TrophyIcon /> Leaderboard</Link>
+          <Link to="/quiz" className="btn btn-secondary btn-lg"><CheckCircleIcon /> CPR Quiz</Link>
         </div>
       </section>
 
@@ -100,7 +99,7 @@ export function MyProgressPage() {
       <div className="progress-toolbar">
         <div>
           <h2 className="section-title">Your results</h2>
-          <p className="section-subtitle">Every session you practise is saved, shown to your trainer and counted on the leaderboard.</p>
+          <p className="section-subtitle">Every session you practise is saved and shown to your trainer.</p>
         </div>
         <div className="header-actions">
           <Link to="/guide" className="btn btn-secondary"><HeartPulseIcon /> CPR Guide</Link>

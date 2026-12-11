@@ -25,25 +25,6 @@
   .dashboard-grid { grid-template-columns: 1fr; }
 }
 
-.top5-list { list-style: none; margin: 0; padding: 6px 0; }
-
-.top5-list li {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) minmax(130px, 0.6fr);
-  align-items: center;
-  gap: 14px;
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--border);
-}
-
-.top5-list li:last-child { border-bottom: none; }
-.top5-list li:hover { background: #f6f9fd; }
-
-@media (max-width: 520px) {
-  .top5-list li { grid-template-columns: 36px minmax(0, 1fr); }
-  .top5-list li .mini-bar { grid-column: 2; }
-}
-
 .trainee-cell { display: flex; align-items: center; gap: 8px; }
 
 .chart-container { width: 100%; }

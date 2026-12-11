@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ElbowDetector, armVisibility, calcAngle, getElbowAngle } from './angle';
+import { ElbowDetector, robustMean, armVisibility, calcAngle, getElbowAngle } from './angle';
 import { armPose } from './testUtils';
 
 describe('calcAngle', () => {
@@ -69,8 +69,26 @@ describe('ElbowDetector', () => {
     for (let t = 0; t <= 132; t += 33) detector.process(armPose('left', 0.6), 'left', t);
     detector.process(null, 'left', 165);
     const after = detector.process(armPose('left', 0.6, { bent: true }), 'left', 198);
-    // Window now holds four ~180° values and one ~112.6° value.
-    expect(after.smoothedAngle).toBeCloseTo((4 * 180 + 112.6) / 5, 0);
+    // Window: four ~180° values and one ~112.6° value. The single odd frame is left out as a
+    // glitch, which also shows the old values were kept (after a reset it would read 112.6°).
+    expect(after.smoothedAngle).toBeCloseTo(180, 0);
+  });
+
+  it('ignores a one-frame landmark glitch but follows a real bend', () => {
+    const detector = new ElbowDetector({ smoothingWindow: 5, threshold: 160 });
+    let t = 0;
+    for (; t <= 132; t += 33) detector.process(armPose('left', 0.6), 'left', t);
+    expect(detector.process(armPose('left', 0.6, { bent: true }), 'left', (t += 33)).locked).toBe(true); // glitch
+    expect(detector.process(armPose('left', 0.6), 'left', (t += 33)).locked).toBe(true);
+    // A sudden, sustained bend: unlocked once it is most of the window (third frame).
+    detector.process(armPose('left', 0.6, { bent: true }), 'left', (t += 33));
+    detector.process(armPose('left', 0.6, { bent: true }), 'left', (t += 33));
+    expect(detector.process(armPose('left', 0.6, { bent: true }), 'left', (t += 33)).locked).toBe(false);
+  });
+
+  it('averages gradual bending as before (no frame left out)', () => {
+    expect(robustMean([180, 175, 170, 165, 160])).toBeCloseTo(170, 6);
+    expect(robustMean([170, 168, 172, 100, 171])).toBeCloseTo((170 + 168 + 172 + 171) / 4, 6);
   });
 
   it('applies the configured lock threshold', () => {

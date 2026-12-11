@@ -299,6 +299,37 @@ router.put('/:id/observation', trainerOrAdmin, (req, res) => {
     res.json({ observation: stored });
 });
 
+const MAX_BULK = 500;
+
+/** Distinct positive session ids from a request body (1..MAX_BULK of them). */
+function sessionIdList(value) {
+    if (!Array.isArray(value) || value.length === 0) fail('session_ids must be a non-empty list');
+    if (value.length > MAX_BULK) fail(`At most ${MAX_BULK} sessions at a time`);
+    return [...new Set(value.map(id => requiredId(id, 'session_ids')))];
+}
+
+/**
+ * POST /api/sessions/bulk-delete { session_ids: [..] } (admin only); details cascade.
+ * Deletes the sessions in one transaction and records each one in the activity log.
+ * -> { deleted, not_found: [ids] }
+ */
+router.post('/bulk-delete', adminOnly, (req, res) => {
+    const ids = sessionIdList(req.body?.session_ids);
+    const find = prepare(`
+        SELECT s.session_id, s.date_time, s.accuracy_pct, t.full_name FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
+    `);
+    const remove = prepare('DELETE FROM sessions WHERE session_id = ?');
+    const deleted = transaction(() => ids.map(id => find.get(id)).filter(Boolean).map(session => {
+        remove.run(session.session_id);
+        return session;
+    }));
+    for (const session of deleted) {
+        audit(req.user, 'session.deleted', `Session #${session.session_id} (${session.full_name})`, `Recorded ${session.date_time}, accuracy ${session.accuracy_pct}% (bulk delete)`);
+    }
+    const gone = new Set(deleted.map(session => session.session_id));
+    res.json({ deleted: deleted.length, not_found: ids.filter(id => !gone.has(id)) });
+});
+
 /**
  * DELETE /api/sessions/:id (admin only); details cascade.
  */

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'url';
 import PDFDocumentCtor from 'pdfkit';
 import {
     COLORS, startReport, summaryRow, table, heading, finishReport, logo, safeText, tzOffsetFrom,
-    formatDate, formatDateTime, fixed1, duration,
+    formatDate, formatDateTime, fixed1, duration, lineChart,
 } from '../lib/pdfReport.js';
 import { PROCEDURE_ITEMS, procedureItems, missedItems } from '../lib/procedure.js';
 import { sessionTypeLabel } from '../lib/sessionFilters.js';
@@ -522,6 +522,160 @@ router.get('/trainees', trainerOrAdmin, (req, res) => {
         consent_given: trainee.consent_given ? 'Yes' : 'No',
         is_active: trainee.is_active ? 'Yes' : 'No'
     })));
+});
+
+const settingValue = (key, fallback) => {
+    const value = Number(prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value);
+    return Number.isFinite(value) ? value : fallback;
+};
+
+/** "1,2,3" (or repeated ids=) -> distinct positive ids, 1..200 of them. */
+function idList(value) {
+    const raw = (Array.isArray(value) ? value.join(',') : String(value ?? '')).split(',').map(v => v.trim()).filter(Boolean);
+    if (raw.length === 0) return [];
+    if (raw.length > 200) return null;
+    return [...new Set(raw.map(v => requiredId(v, 'ids')))];
+}
+
+/**
+ * GET /api/export/session-data?ids=1,2,3&format=pdf|csv&tz_offset_min=
+ * The actual recorded data of the chosen sessions (History: one session or a selection).
+ * PDF: per session, the results, the BPM and elbow-angle graphs over time and the
+ * per-compression table. CSV: one row per compression with its session's results.
+ * Sessions the user may not see are left out (as if they did not exist).
+ */
+router.get('/session-data', trainerOrAdmin, (req, res) => {
+    const ids = idList(req.query.ids);
+    if (ids === null) return res.status(400).json({ error: 'At most 200 sessions at a time' });
+    if (ids.length === 0) return res.status(400).json({ error: 'Choose at least one session (ids=1,2,3)' });
+    const findSession = prepare(`
+        SELECT s.*, t.full_name AS trainee_name, t.organization
+        FROM sessions s JOIN trainees t ON s.trainee_id = t.trainee_id WHERE s.session_id = ?
+    `);
+    const findDetails = prepare('SELECT ts, bpm, elbow_angle, elbow_locked FROM session_details WHERE session_id = ? ORDER BY ts');
+    const sessions = ids
+        .map(id => findSession.get(id))
+        .filter(row => row && canSeeTrainee(req.user, row.trainee_id))
+        .map(row => ({ ...row, counts: safeJson(row.counts), procedure_steps: safeJson(row.procedure_steps), details: findDetails.all(row.session_id) }))
+        .sort((a, b) => String(a.date_time).localeCompare(String(b.date_time)) || a.session_id - b.session_id);
+    if (sessions.length === 0) return res.status(404).json({ error: 'Session not found' });
+
+    const bpmMin = settingValue('bpm_min', 100);
+    const bpmMax = settingValue('bpm_max', 120);
+    const angleThreshold = settingValue('angle_threshold', 160);
+    const single = sessions.length === 1;
+    const stem = single ? `life_session_${sessions[0].session_id}_data` : `life_sessions_data_${sessions.length}`;
+
+    if (wantsPdf(req)) {
+        const tz = tzOffsetFrom(req.query);
+        const doc = startReport(res, {
+            filename: `${stem}_${fileDate()}.pdf`,
+            title: single ? 'Session Data and Graphs' : `Session Data and Graphs (${sessions.length} sessions)`,
+            filters: single
+                ? [`Session #${sessions[0].session_id}`, sessions[0].trainee_name]
+                : [`${sessions.length} sessions`, `${new Set(sessions.map(row => row.trainee_id)).size} trainee(s)`],
+            landscape: false,
+            tzOffsetMin: tz,
+        });
+        sessions.forEach((session, index) => {
+            if (index > 0) {
+                doc.addPage();
+                doc.y = doc.page.margins.top;
+            }
+            const counts = session.counts;
+            heading(doc, `Session #${session.session_id} · ${session.trainee_name} · ${formatDateTime(session.date_time, tz)} · ${sessionTypeLabel(counts)}`);
+            doc.y += 4;
+            summaryRow(doc, [
+                ['Result', session.result || '—'],
+                ['Accuracy', `${fixed1(session.accuracy_pct)}%`],
+                ['Duration', duration(session.duration_sec)],
+                ['Compressions', String(session.total_compressions ?? 0)],
+            ]);
+            summaryRow(doc, [
+                ['Correct / incorrect', `${counts.correct ?? '—'} / ${counts.incorrect ?? '—'}`],
+                ['Average rate', `${fixed1(session.avg_bpm)} BPM`],
+                ['Elbow lock', `${fixed1(session.elbow_lock_pct)}%`],
+                ['Compression fraction', counts.ccf_pct === undefined ? '—' : `${Math.round(counts.ccf_pct)}%`],
+            ]);
+            const missed = missedItems(session);
+            doc.font('Helvetica').fontSize(8).fillColor(COLORS.muted).text(safeText([
+                counts.procedure_pct === undefined ? null : `Procedure followed: ${Math.round(counts.procedure_pct)}%`,
+                missed.length ? `Missed: ${missed.join(', ')}` : null,
+                counts.fps ? `Camera: ${fixed1(counts.fps)} frames/s, ${fixed1(counts.latency_ms)} ms per frame` : null,
+            ].filter(Boolean).join('   ·   ') || ' '), doc.page.margins.left, doc.y - 4);
+            doc.y += 8;
+
+            const details = session.details;
+            const start = details[0]?.ts ?? 0;
+            const toPoint = key => details.map(d => ({ x: (d.ts - start) / 1000, y: d[key] }));
+            lineChart(doc, toPoint('bpm'), {
+                title: `Compression rate over time (shaded: target ${bpmMin}–${bpmMax} BPM)`,
+                yMin: 60, yMax: 160, band: [bpmMin, bpmMax], color: '#1d6fb8', emptyText: 'No rate readings were recorded.',
+            });
+            doc.y += 6;
+            lineChart(doc, toPoint('elbow_angle'), {
+                title: `Elbow angle over time (dashed: lock threshold ${angleThreshold}°)`,
+                yMin: 90, yMax: 180, line: angleThreshold, yUnit: '°', color: COLORS.navy, emptyText: 'The elbow was not visible at any compression.',
+            });
+            doc.y += 8;
+
+            heading(doc, `Per-compression data (${details.length} compressions)`);
+            table(doc, [
+                { label: '#', width: 0.5, align: 'right', value: (r, i) => String(i + 1) },
+                { label: 'Time (s)', width: 0.8, align: 'right', value: r => ((r.ts - start) / 1000).toFixed(1) },
+                { label: 'Rate (BPM)', width: 0.9, align: 'right', value: r => fixed1(r.bpm) },
+                { label: 'Elbow angle', width: 0.9, align: 'right', value: r => (r.elbow_angle === null ? 'not visible' : `${fixed1(r.elbow_angle)}°`) },
+                { label: 'Elbow locked', width: 0.9, value: r => (r.elbow_angle === null ? '—' : r.elbow_locked ? 'Yes' : 'No'), color: r => (r.elbow_angle === null ? COLORS.muted : r.elbow_locked ? COLORS.green : COLORS.crimson) },
+                { label: 'Rate in target', width: 0.9, value: r => (r.bpm === null ? '—' : r.bpm >= bpmMin && r.bpm <= bpmMax ? 'Yes' : 'No'), color: r => (r.bpm === null ? COLORS.muted : r.bpm >= bpmMin && r.bpm <= bpmMax ? COLORS.green : COLORS.crimson) },
+            ], details, { fontSize: 7.5, emptyText: 'No per-compression data was recorded for this session.' });
+        });
+        audit(req.user, 'export.session_data', `${sessions.length} session(s) as PDF`, sessions.map(row => `#${row.session_id}`).join(', ').slice(0, 300));
+        return finishReport(doc);
+    }
+
+    const columns = {
+        session_id: 'Session ID',
+        date_time: 'Session Date/Time',
+        trainee_name: 'Trainee',
+        organization: 'Organization',
+        session_type: 'Session Type',
+        result: 'Result',
+        accuracy_pct: 'Session Accuracy %',
+        session_avg_bpm: 'Session Avg BPM',
+        session_elbow_lock_pct: 'Session Elbow Lock %',
+        compression: 'Compression #',
+        time_s: 'Time (s)',
+        bpm: 'Rate (BPM)',
+        elbow_angle: 'Elbow Angle',
+        elbow_locked: 'Elbow Locked',
+        rate_in_target: 'Rate In Target',
+    };
+    const rows = sessions.flatMap(session => {
+        const start = session.details[0]?.ts ?? 0;
+        const base = {
+            session_id: session.session_id,
+            date_time: session.date_time,
+            trainee_name: session.trainee_name,
+            organization: session.organization || '',
+            session_type: sessionTypeLabel(session.counts),
+            result: session.result,
+            accuracy_pct: session.accuracy_pct,
+            session_avg_bpm: session.avg_bpm,
+            session_elbow_lock_pct: session.elbow_lock_pct,
+        };
+        if (session.details.length === 0) return [{ ...base, compression: '', time_s: '', bpm: '', elbow_angle: '', elbow_locked: '', rate_in_target: '' }];
+        return session.details.map((d, i) => ({
+            ...base,
+            compression: i + 1,
+            time_s: ((d.ts - start) / 1000).toFixed(1),
+            bpm: d.bpm ?? '',
+            elbow_angle: d.elbow_angle ?? 'not visible',
+            elbow_locked: d.elbow_angle === null ? '' : d.elbow_locked ? 'Yes' : 'No',
+            rate_in_target: d.bpm === null ? '' : d.bpm >= bpmMin && d.bpm <= bpmMax ? 'Yes' : 'No',
+        }));
+    });
+    audit(req.user, 'export.session_data', `${sessions.length} session(s) as CSV`, sessions.map(row => `#${row.session_id}`).join(', ').slice(0, 300));
+    sendCsv(res, `${stem}_${fileDate()}.csv`, columns, rows);
 });
 
 /**

@@ -1,7 +1,7 @@
 /**
  * L.I.F.E. Dashboard
- * Welcome banner with quick actions, headline figures, live session monitor, top-5 leaderboard,
- * accuracy trend and recent sessions. Statistics count every session by default (trainer-
+ * Welcome banner with quick actions, headline figures, live session monitor, accuracy trend
+ * and recent sessions. Statistics count every session by default (trainer-
  * supervised and trainee self-practice); the scope switch narrows them. Refreshes automatically
  * when a session is saved and every minute.
  */
@@ -17,7 +17,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
 import { useChoicePreference } from '../hooks/usePreference';
 import { LiveMonitor } from '../components/LiveMonitor';
-import { AccuracyBar, Banner, EmptyState, Kpi, Person, ResultBadge, SCOPE_DESCRIPTION, ScopeSwitch } from '../components/ui';
+import { Banner, EmptyState, Kpi, Person, ResultBadge, SCOPE_DESCRIPTION, ScopeSwitch } from '../components/ui';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import {
   ArrowRightIcon, BarChartIcon, CalendarIcon, CameraIcon, CheckCircleIcon, DatabaseIcon, HistoryIcon, PlusIcon, PulseIcon, ShieldIcon, TrophyIcon, UsersIcon,
@@ -121,7 +121,7 @@ export function DashboardPage() {
       <div className="section-bar">
         <div>
           <h2 className="section-title">Performance overview</h2>
-          <p className="section-subtitle">Figures, trend and top 5 count {SCOPE_DESCRIPTION[scope]}.</p>
+          <p className="section-subtitle">Figures and trend count {SCOPE_DESCRIPTION[scope]}.</p>
         </div>
         <div className="section-bar-actions">
           <Link to="/analytics" className="btn btn-ghost btn-sm"><BarChartIcon size={14} /> Practice vs actual analytics</Link>
@@ -160,34 +160,6 @@ export function DashboardPage() {
           </div>
 
           <div className="dashboard-grid">
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h2 className="card-title"><TrophyIcon size={18} /> Top 5 trainees</h2>
-                  <div className="card-subtitle">By average accuracy</div>
-                </div>
-                <Link to="/leaderboard" className="btn btn-ghost btn-sm">Full leaderboard <ArrowRightIcon size={14} /></Link>
-              </div>
-              <div className="card-body flush">
-                {data.top5.length === 0 ? (
-                  <EmptyState icon={<TrophyIcon />} title="No rankings yet"><p>Complete sessions to see the top performers.</p></EmptyState>
-                ) : (
-                  <ol className="top5-list">
-                    {data.top5.map((trainee, index) => (
-                      <li key={trainee.trainee_id}>
-                        <span className={`rank-badge ${index < 3 ? `rank-${index + 1}` : ''}`}>{trainee.rank ?? index + 1}</span>
-                        <Person
-                          name={trainee.full_name}
-                          meta={`${trainee.organization || 'Independent'} · ${trainee.session_count} session${trainee.session_count === 1 ? '' : 's'}`}
-                        />
-                        <AccuracyBar value={trainee.avg_accuracy} tone={accuracyClass(trainee.avg_accuracy, passMark)} />
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </div>
-
             <div className="card">
               <div className="card-header">
                 <div>

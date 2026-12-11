@@ -22,15 +22,11 @@ import type {
   SessionDetailCreateRequest,
   LiveStatus,
   LiveStatusUpdateRequest,
-  LeaderboardResponse,
-  LeaderboardEntry,
-  OrganizationStats,
   DashboardResponse,
   TraineeStatsResponse,
   Settings,
   SettingsUpdateRequest,
   HealthResponse,
-  TopTrainee,
   AccuracyTrendPoint,
   TraineeCredentials,
   MyProgressResponse,
@@ -82,15 +78,11 @@ export type {
   SessionDetailCreateRequest,
   LiveStatus,
   LiveStatusUpdateRequest,
-  LeaderboardResponse,
-  LeaderboardEntry,
-  OrganizationStats,
   DashboardResponse,
   TraineeStatsResponse,
   Settings,
   SettingsUpdateRequest,
   HealthResponse,
-  TopTrainee,
   AccuracyTrendPoint,
   TraineeCredentials,
   MyProgressResponse,
@@ -609,7 +601,6 @@ class ApiClient {
 
   async exportClassReport(organization: string, format: ExportFormat, section = ''): Promise<Blob> {
     const query = exportQuery(format);
-    if (format === 'csv') query.set('format', 'csv');
     if (organization) query.set('organization', organization);
     if (section) query.set('section', section);
     return this.download(`/export/class-report?${query.toString()}`);
@@ -674,6 +665,18 @@ class ApiClient {
     return this.request(`/sessions/${id}`, { method: 'DELETE' });
   }
 
+  /** Admin: delete several sessions at once (their compression data too). */
+  async bulkDeleteSessions(ids: number[]): Promise<{ deleted: number; not_found: number[] }> {
+    return this.request('/sessions/bulk-delete', { method: 'POST', body: JSON.stringify({ session_ids: ids }) });
+  }
+
+  /** The recorded data of one or more sessions: PDF with graphs, or CSV (one row per compression). */
+  async exportSessionData(ids: number[], format: ExportFormat = 'pdf'): Promise<Blob> {
+    const query = exportQuery(format);
+    query.set('ids', ids.join(','));
+    return this.download(`/export/session-data?${query.toString()}`);
+  }
+
   // Live Status
   async updateLiveStatus(data: LiveStatusUpdateRequest): Promise<{ success: boolean }> {
     return this.request('/live', {
@@ -694,30 +697,6 @@ class ApiClient {
       body: JSON.stringify(traineeId ? { trainee_id: traineeId } : {}),
       redirectOn401: false,
     });
-  }
-
-  // Leaderboard
-  async getLeaderboard(params?: {
-    limit?: number;
-    start_date?: string;
-    end_date?: string;
-    organization?: string;
-    hide_names?: boolean;
-    scope?: SessionScope;
-  }): Promise<LeaderboardResponse> {
-    const query = new URLSearchParams();
-    if (params?.scope) query.set('scope', params.scope);
-    if (params?.limit) query.set('limit', String(params.limit));
-    if (params?.start_date) query.set('start_date', params.start_date);
-    if (params?.end_date) query.set('end_date', params.end_date);
-    if (params?.organization) query.set('organization', params.organization);
-    if (params?.hide_names) query.set('hide_names', 'true');
-
-    return this.request(`/leaderboard?${query.toString()}`);
-  }
-
-  async getLeaderboardOrganizations(scope: SessionScope = 'all'): Promise<{ organizations: OrganizationStats[] }> {
-    return this.request(`/leaderboard/organizations?scope=${scope}`);
   }
 
   // Stats

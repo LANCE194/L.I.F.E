@@ -33,7 +33,6 @@ import {
   SettingsIcon,
   ShieldIcon,
   CheckCircleIcon,
-  TrophyIcon,
   UsersIcon,
 } from './icons';
 import { isMessageStreamConnected, subscribeToMessages } from '../utils/messageStream';
@@ -61,7 +60,6 @@ export const NAVIGATION: { section: string; items: NavItem[] }[] = [
     { path: '/analytics', label: 'Analytics', icon: BarChartIcon },
     { path: '/my-progress', label: 'My Progress', icon: ChartIcon, audience: 'trainee' },
     { path: '/live', label: 'Live Session', icon: CameraIcon, audience: 'all', traineeLabel: 'Practice', tag: 'AI' },
-    { path: '/leaderboard', label: 'Leaderboard', icon: TrophyIcon, audience: 'all' },
     { path: '/guide', label: 'CPR Guide', icon: HeartPulseIcon, audience: 'all' },
     { path: '/quiz', label: 'CPR Quiz', icon: FileIcon, audience: 'all' },
     { path: '/survey', label: 'Evaluation Survey', icon: CheckCircleIcon, audience: 'all' },

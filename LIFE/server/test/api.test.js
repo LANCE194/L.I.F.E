@@ -288,9 +288,6 @@ test('date range filters include the whole end day', async () => {
         '/api/sessions?start_date=2026-11-24T16:00:00.000Z&end_date=2026-11-25T16:00:00.000Z',
         { token: trainerToken });
     assert.equal(local.json.sessions.length, 1);
-
-    const leaderboard = await api('GET', '/api/leaderboard?start_date=2026-11-25&end_date=2026-11-25', { token: trainerToken });
-    assert.equal(leaderboard.json.leaderboard.length, 1);
 });
 
 test('sessions-today uses the client time zone', async () => {
@@ -422,7 +419,6 @@ test('admin creates a trainee with a sign-in account; trainee sees only their ow
 
     // Staff data stays closed to trainee accounts.
     // (GET /api/settings is readable for self-practice; changing settings is tested below.)
-    // (GET /api/leaderboard is open to trainees with other names shortened; tested below.)
     for (const url of ['/api/trainees', '/api/sessions', '/api/users', '/api/live', `/api/stats/trainee/${traineeId}`, '/api/export/trainees', '/api/export/all', '/api/settings/backups', '/api/settings/backup/download', '/api/stats/dashboard']) {
         assert.equal((await api('GET', url, { token: traineeToken })).status, 403, url);
     }
@@ -598,10 +594,9 @@ test('trainee actual session: recorded as actual (not self-practice), practice s
     assert.equal(staff.json.session.counts.trainee_recorded, undefined);
 
     // Counted with actual sessions (the actual trainee session and the staff one), not as practice.
-    const board = (scope) => api('GET', `/api/leaderboard?limit=500&scope=${scope}`, { token: adminToken })
-        .then(res => res.json.leaderboard.find(item => item.trainee_id === ownId));
-    assert.equal((await board('supervised')).total_sessions, 2);
-    assert.equal((await board('self')).total_sessions, 2);
+    const own = (await api('GET', `/api/sessions?trainee_id=${ownId}&limit=500`, { token: adminToken })).json.sessions;
+    assert.equal(own.filter(item => item.counts.self_practice !== 1).length, 2);
+    assert.equal(own.filter(item => item.counts.self_practice === 1).length, 2);
 
     // Labelled in the trainee's own export.
     const csv = await api('GET', '/api/me/export?format=csv', { token });
@@ -631,83 +626,34 @@ const sessionBody = (traineeIdValue, accuracy, extra = {}) => ({
     ...extra,
 });
 
-test('self-practice sessions count on the leaderboard by default; scope narrows the ranking', async () => {
-    const { id, token } = await traineeWithAccount('Solo Ranker', 'Solo Club');
+test('self-practice sessions count in the dashboard figures by default; scope narrows them', async () => {
+    const { id, token } = await traineeWithAccount('Solo Practiser', 'Solo Club');
+    const totals = async (scope) => (await api('GET', `/api/stats/dashboard?scope=${scope}`, { token: adminToken })).json.stats.total_sessions;
+    const before = { all: await totals('all'), supervised: await totals('supervised'), self: await totals('self') };
 
-    // A self-practice session puts the trainee on the default (all sessions) leaderboard.
+    // A self-practice session counts in "all" and "self", not in "supervised".
     assert.equal((await api('POST', '/api/sessions', { token, body: sessionBody(id, 100) })).status, 201);
-    let all = (await api('GET', '/api/leaderboard?limit=500', { token: adminToken })).json;
-    assert.equal(all.scope, 'all');
-    let entry = all.leaderboard.find(item => item.trainee_id === id);
-    assert.ok(entry, 'self-practice is ranked');
-    assert.equal(entry.total_sessions, 1);
-    assert.equal(entry.self_practice_sessions, 1);
-    assert.equal(entry.rank, 1);
+    assert.equal(await totals('all'), before.all + 1);
+    assert.equal(await totals('self'), before.self + 1);
+    assert.equal(await totals('supervised'), before.supervised);
+    assert.equal((await api('GET', '/api/stats/dashboard?scope=everyone', { token: adminToken })).status, 400);
 
-    // ...but not on the trainer-supervised ranking, and it is in the self-practice one.
-    const supervised = (await api('GET', '/api/leaderboard?limit=500&scope=supervised', { token: adminToken })).json.leaderboard;
-    assert.equal(supervised.some(item => item.trainee_id === id), false);
-    const self = (await api('GET', '/api/leaderboard?limit=500&scope=self', { token: adminToken })).json.leaderboard;
-    assert.ok(self.every(item => item.self_practice_sessions === item.total_sessions));
-    assert.ok(self.some(item => item.trainee_id === id));
-    assert.equal((await api('GET', '/api/leaderboard?scope=everyone', { token: adminToken })).status, 400);
-
-    // Organizations follow the same scope.
-    const orgs = (await api('GET', '/api/leaderboard/organizations', { token: adminToken })).json.organizations;
-    assert.equal(orgs.find(org => org.organization === 'Solo Club')?.session_count, 1);
-    const orgsSupervised = (await api('GET', '/api/leaderboard/organizations?scope=supervised', { token: adminToken })).json.organizations;
-    assert.equal(orgsSupervised.find(org => org.organization === 'Solo Club')?.session_count ?? 0, 0);
-
-    // A supervised session is added to both views.
+    // A supervised session is added to "all" and "supervised".
     assert.equal((await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, 60) })).status, 201);
-    all = (await api('GET', '/api/leaderboard?limit=500', { token: adminToken })).json;
-    entry = all.leaderboard.find(item => item.trainee_id === id);
-    assert.equal(entry.total_sessions, 2);
-    assert.equal(entry.avg_accuracy, 80);
-    const supervisedEntry = (await api('GET', '/api/leaderboard?limit=500&scope=supervised', { token: adminToken })).json.leaderboard
-        .find(item => item.trainee_id === id);
-    assert.equal(supervisedEntry.total_sessions, 1);
-    assert.equal(supervisedEntry.avg_accuracy, 60);
+    assert.equal(await totals('all'), before.all + 2);
+    assert.equal(await totals('supervised'), before.supervised + 1);
 
-    // The dashboard top 5 counts self-practice by default too.
-    const top5 = (await api('GET', '/api/stats/dashboard', { token: adminToken })).json.top5;
-    assert.ok(top5.some(item => item.trainee_id === id));
-
-    // The trainee's own progress includes both sessions and their leaderboard place.
+    // The trainee's own progress includes both sessions; there is no ranking any more.
     const progress = (await api('GET', '/api/me/progress', { token })).json;
     assert.equal(progress.sessions.length, 2);
-    assert.equal(progress.ranking.total_ranked, all.total_ranked);
-    assert.equal(progress.ranking.rank, entry.rank);
+    assert.equal(progress.ranking, undefined);
+    assert.equal(progress.stats.avg_accuracy, 80);
 });
 
-test('trainees see the leaderboard with their own row marked and other names shortened', async () => {
-    const viewer = await traineeWithAccount('Viewer Trainee');
-    const rival = await traineeWithAccount('Ana Maria Rival', 'Rival Org');
-    await api('POST', '/api/sessions', { token: viewer.token, body: sessionBody(viewer.id, 42) });
-    await api('POST', '/api/sessions', { token: rival.token, body: sessionBody(rival.id, 99.9) });
-
-    const view = await api('GET', '/api/leaderboard?limit=500', { token: viewer.token });
-    assert.equal(view.status, 200);
-    const mine = view.json.leaderboard.find(item => item.trainee_id === viewer.id);
-    assert.equal(mine.is_me, true);
-    assert.equal(mine.full_name, 'Viewer Trainee');
-    const other = view.json.leaderboard.find(item => item.trainee_id === rival.id);
-    assert.equal(other.is_me, false);
-    assert.equal(other.full_name, 'Ana R.');
-    assert.equal(view.json.me.trainee_id, viewer.id);
-
-    // Outside a short top list, the own entry is still returned.
-    const top1 = (await api('GET', '/api/leaderboard?limit=1', { token: viewer.token })).json;
-    assert.equal(top1.leaderboard.length, 1);
-    assert.equal(top1.me.trainee_id, viewer.id);
-    assert.equal((await api('GET', '/api/leaderboard/organizations', { token: viewer.token })).status, 200);
-
-    // Staff still see full names, or neutral labels with hide_names.
-    const staff = (await api('GET', '/api/leaderboard?limit=500', { token: trainerToken })).json;
-    assert.equal(staff.leaderboard.find(item => item.trainee_id === rival.id).full_name, 'Ana Maria Rival');
-    assert.equal(staff.me, null);
-    const hidden = (await api('GET', '/api/leaderboard?limit=500&hide_names=true', { token: trainerToken })).json;
-    assert.equal(hidden.leaderboard.find(item => item.trainee_id === rival.id).full_name, `Trainee ${rival.id}`);
+test('the leaderboard is removed: no ranking route and no dashboard top 5', async () => {
+    assert.equal((await api('GET', '/api/leaderboard', { token: adminToken })).status, 404);
+    assert.equal((await api('GET', '/api/leaderboard/organizations', { token: adminToken })).status, 404);
+    assert.equal((await api('GET', '/api/stats/dashboard', { token: adminToken })).json.top5, undefined);
 });
 
 test('trainees download their own data (JSON with details, CSV, PDF) and own certificates only', async () => {
@@ -1860,14 +1806,10 @@ test('sections: each trainer sees and messages only his own section; admin sees 
     assert.equal((await api('GET', `/api/sessions/${sB.json.session.session_id}`, { token: t1.token })).status, 404);
     const t1Sessions = (await api('GET', '/api/sessions', { token: t1.token })).json.sessions;
     assert.ok(t1Sessions.length >= 1 && t1Sessions.every(s => s.trainee_id === a1.id));
-    const board = (await api('GET', '/api/leaderboard', { token: t1.token })).json.leaderboard;
-    assert.deepEqual(board.map(e => e.trainee_id), [a1.id]);
     assert.equal((await api('GET', '/api/stats/dashboard', { token: t1.token })).json.stats.trainee_count, 1);
     assert.deepEqual((await api('GET', '/api/stats/competency', { token: t2.token })).json.trainees.map(t => t.full_name), ['Section B Student']);
     const exported = await (await fetch(`${baseUrl}/api/export/trainees`, { headers: { Authorization: `Bearer ${t1.token}` } })).text();
     assert.ok(exported.includes('Section A Student') && !exported.includes('Section B Student'));
-    // A trainee's leaderboard ranks only his own section.
-    assert.deepEqual((await api('GET', '/api/leaderboard', { token: b1.token })).json.leaderboard.map(e => e.trainee_id), [b1.id]);
 
     // A trainer's new trainee goes into his section.
     const added = await api('POST', '/api/trainees', { token: t2.token, body: { full_name: 'Added By Trainer Two', consent_given: true } });
@@ -1954,4 +1896,53 @@ test('sections: a trainer can have at most max_trainees_per_trainer active train
 
     for (const s of listing.sections) await api('DELETE', `/api/sections/${s.section_id}`, { token: adminToken });
     await api('PUT', '/api/settings', { token: adminToken, body: { settings: { max_trainees_per_trainer: 30 } } });
+});
+
+test('History: download the recorded data with graphs (PDF) or as a table (CSV)', async () => {
+    const { id } = await traineeWithAccount('Graph Data Trainee', 'Graph Org');
+    const one = await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, 88) });
+    const two = await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, 70) });
+    const ids = [one.json.session.session_id, two.json.session.session_id];
+
+    const pdf = await fetch(`${baseUrl}/api/export/session-data?ids=${ids.join(',')}&format=pdf`, { headers: { Authorization: `Bearer ${trainerToken}` } });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    assert.ok(bytes.length > 3000);
+
+    const csv = await api('GET', `/api/export/session-data?ids=${ids.join(',')}`, { token: trainerToken });
+    assert.equal(csv.status, 200);
+    const lines = csv.text.trim().split(/\r?\n/);
+    assert.match(lines[0], /Compression #/);
+    assert.equal(lines.length, 1 + 4); // two compressions per session
+    assert.match(csv.text, /Graph Data Trainee/);
+    assert.match(csv.text, /not visible|150/);
+
+    assert.equal((await api('GET', '/api/export/session-data', { token: trainerToken })).status, 400);
+    assert.equal((await api('GET', '/api/export/session-data?ids=999999', { token: trainerToken })).status, 404);
+    assert.equal((await api('GET', `/api/export/session-data?ids=${ids[0]}`, { token: (await traineeWithAccount('Nosy Trainee')).token })).status, 403);
+});
+
+test('History: admins delete several sessions at once; trainers cannot', async () => {
+    const { id } = await traineeWithAccount('Bulk Delete Trainee');
+    const made = [];
+    for (const accuracy of [60, 70, 80]) {
+        made.push((await api('POST', '/api/sessions', { token: trainerToken, body: sessionBody(id, accuracy) })).json.session.session_id);
+    }
+    assert.equal((await api('POST', '/api/sessions/bulk-delete', { token: trainerToken, body: { session_ids: made } })).status, 403);
+    assert.equal((await api('POST', '/api/sessions/bulk-delete', { token: adminToken, body: { session_ids: [] } })).status, 400);
+    assert.equal((await api('POST', '/api/sessions/bulk-delete', { token: adminToken, body: { session_ids: ['x'] } })).status, 400);
+
+    const res = await api('POST', '/api/sessions/bulk-delete', { token: adminToken, body: { session_ids: [made[0], made[1], made[1], 999999] } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.deleted, 2);
+    assert.deepEqual(res.json.not_found, [999999]);
+    const left = (await api('GET', `/api/sessions?trainee_id=${id}`, { token: adminToken })).json.sessions.map(s => s.session_id);
+    assert.deepEqual(left, [made[2]]);
+    // Compression details go with them, and each deletion is in the activity log.
+    assert.equal((await api('GET', `/api/sessions/${made[0]}`, { token: adminToken })).status, 404);
+    const log = (await api('GET', '/api/audit?limit=20', { token: adminToken })).json;
+    const entries = (log.entries ?? log.logs ?? log.audit ?? []).filter(e => e.action === 'session.deleted' && /bulk delete/.test(e.details || ''));
+    assert.equal(entries.length, 2);
 });

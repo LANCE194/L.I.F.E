@@ -1,7 +1,7 @@
 /**
  * L.I.F.E. Camera View
  * Webcam preview + skeleton overlay. Feeds every frame into the vision pipeline and reports
- * throttled snapshots (~10 per second) to the parent.
+ * throttled snapshots (~20 per second, only re-drawing when something shown changed) to the parent.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -32,7 +32,7 @@ interface CameraViewProps {
   onStatusChange?: (status: CameraStatus) => void;
 }
 
-const SNAPSHOT_INTERVAL_MS = 100;
+const SNAPSHOT_INTERVAL_MS = 50;
 
 export function CameraView({ enabled, pipeline, config, angleThreshold, showCue, cueOverride, hideFeedback = false, onSnapshot, onStatusChange }: CameraViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -175,6 +175,11 @@ export function CameraView({ enabled, pipeline, config, angleThreshold, showCue,
               : !snapshot.armVisible
                 ? 'Arm not visible'
                 : `Tracking ${snapshot.side} arm`}
+            {snapshot.ignoredPeople > 0 && (
+              <span className="ignored" title="Only the person doing CPR is tracked; the person lying down (the dummy) is ignored">
+                · 1 person tracked, {snapshot.ignoredPeople === 1 ? 'dummy' : `${snapshot.ignoredPeople} others`} ignored
+              </span>
+            )}
             <span className="fps">{snapshot.fps} FPS · {snapshot.latencyMs} ms</span>
           </div>
 

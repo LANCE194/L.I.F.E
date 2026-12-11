@@ -127,7 +127,10 @@ export function summaryRow(doc, items) {
         doc.roundedRect(x, y, boxWidth, 34, 3).fillColor(COLORS.zebra).fill();
         doc.rect(x, y, 3, 34).fillColor(COLORS.navy).fill();
         doc.fillColor(COLORS.muted).font('Helvetica').fontSize(7).text(safeText(label).toUpperCase(), x + 9, y + 6, { width: boxWidth - 12 });
-        doc.fillColor(COLORS.navy).font('Helvetica-Bold').fontSize(12).text(safeText(value), x + 9, y + 16, { width: boxWidth - 12 });
+        // Long values (e.g. "Needs Improvement") get a smaller size so they stay on one line.
+        doc.font('Helvetica-Bold').fontSize(12);
+        const size = doc.widthOfString(safeText(value)) > boxWidth - 12 ? 9 : 12;
+        doc.fillColor(COLORS.navy).fontSize(size).text(safeText(value), x + 9, y + (size === 12 ? 16 : 18), { width: boxWidth - 12, lineBreak: false, ellipsis: true });
     });
     doc.y = y + 44;
     doc.x = left;
@@ -195,6 +198,90 @@ export function table(doc, columns, rows, { fontSize = 8, emptyText = 'No record
         doc.moveTo(left, y + rowHeight).lineTo(left + width, y + rowHeight).lineWidth(0.5).strokeColor(COLORS.border).stroke();
         doc.y = y + rowHeight;
     });
+    doc.x = left;
+}
+
+/**
+ * Line chart drawn with PDF vector paths (sharp at any zoom, no image libraries).
+ * points: [{ x, y }] (y null = gap). Options: title, height, yMin, yMax, band [lo, hi] (shaded
+ * target range), line (dashed reference value), color, xUnit, yUnit, emptyText.
+ */
+export function lineChart(doc, points, {
+    title, height = 150, yMin, yMax, band, line, color = COLORS.navy, xUnit = 's', yUnit = '', emptyText = 'No readings were recorded.',
+} = {}) {
+    const left = doc.page.margins.left;
+    const width = doc.page.width - left - doc.page.margins.right;
+    const total = height + 40;
+    if (doc.y + total > doc.page.height - doc.page.margins.bottom) {
+        doc.addPage();
+        doc.y = doc.page.margins.top;
+    }
+    const top = doc.y;
+    if (title) doc.fillColor(COLORS.navy).font('Helvetica-Bold').fontSize(9).text(safeText(title), left, top, { width });
+    const plotTop = top + 22;
+    const axisWidth = 34;
+    const plotLeft = left + axisWidth;
+    const plotWidth = width - axisWidth - 6;
+    const plotBottom = plotTop + height;
+    doc.rect(left, plotTop - 8, width, height + 26).lineWidth(0.5).strokeColor(COLORS.border).stroke();
+
+    const valid = points.filter(p => p.y !== null && p.y !== undefined && Number.isFinite(Number(p.y)));
+    if (valid.length === 0) {
+        doc.font('Helvetica-Oblique').fontSize(8).fillColor(COLORS.muted).text(safeText(emptyText), plotLeft, plotTop + height / 2 - 4, { width: plotWidth, align: 'center' });
+        doc.y = top + total;
+        doc.x = left;
+        return;
+    }
+    const xs = points.map(p => p.x);
+    const xMin = Math.min(...xs);
+    const xMax = Math.max(...xs) > xMin ? Math.max(...xs) : xMin + 1;
+    const ys = valid.map(p => Number(p.y));
+    const lo = yMin ?? Math.floor(Math.min(...ys));
+    const hi = yMax ?? Math.ceil(Math.max(...ys));
+    const span = hi > lo ? hi - lo : 1;
+    const clampY = value => Math.max(lo, Math.min(hi, value));
+    const px = x => plotLeft + ((x - xMin) / (xMax - xMin)) * plotWidth;
+    const py = y => plotBottom - ((clampY(y) - lo) / span) * height;
+
+    if (band) {
+        doc.rect(plotLeft, py(band[1]), plotWidth, py(band[0]) - py(band[1])).fillColor(COLORS.green).fillOpacity(0.1).fill();
+        doc.fillOpacity(1);
+    }
+    // Horizontal grid lines and y labels, in whole-number steps where possible.
+    doc.font('Helvetica').fontSize(6.5);
+    const steps = [4, 6, 5, 3].find(n => span % n === 0) ?? 4;
+    for (let i = 0; i <= steps; i += 1) {
+        const value = lo + (span * i) / steps;
+        const y = py(value);
+        doc.moveTo(plotLeft, y).lineTo(plotLeft + plotWidth, y).lineWidth(0.3).strokeColor(COLORS.border).stroke();
+        doc.fillColor(COLORS.muted).text(`${Math.round(value)}${yUnit}`, left + 2, y - 3, { width: axisWidth - 6, align: 'right', lineBreak: false });
+    }
+    // X labels (start, quarter points, end).
+    for (let i = 0; i <= 4; i += 1) {
+        const value = xMin + ((xMax - xMin) * i) / 4;
+        const x = px(value);
+        const align = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+        const boxLeft = align === 'left' ? x : align === 'right' ? x - 40 : x - 20;
+        doc.fillColor(COLORS.muted).text(`${Math.round(value)} ${xUnit}`, boxLeft, plotBottom + 4, { width: 40, align, lineBreak: false });
+    }
+    if (line !== undefined && line !== null) {
+        doc.moveTo(plotLeft, py(line)).lineTo(plotLeft + plotWidth, py(line)).dash(3, { space: 3 }).lineWidth(0.8).strokeColor(COLORS.green).stroke();
+        doc.undash();
+    }
+    // The series: a path broken at gaps.
+    let drawing = false;
+    for (const p of points) {
+        const ok = p.y !== null && p.y !== undefined && Number.isFinite(Number(p.y));
+        if (!ok) { drawing = false; continue; }
+        if (!drawing) doc.moveTo(px(p.x), py(Number(p.y)));
+        else doc.lineTo(px(p.x), py(Number(p.y)));
+        drawing = true;
+    }
+    doc.lineWidth(1.2).strokeColor(color).lineJoin('round').stroke();
+    if (valid.length <= 60) {
+        for (const p of valid) doc.circle(px(p.x), py(Number(p.y)), 1.4).fillColor(color).fill();
+    }
+    doc.y = top + total;
     doc.x = left;
 }
 

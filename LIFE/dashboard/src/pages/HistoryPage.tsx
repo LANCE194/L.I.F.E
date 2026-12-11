@@ -1,15 +1,16 @@
 /**
  * L.I.F.E. Session History
  * Past sessions with filters and pagination, a detail view with charts and the procedure
- * checklist, and admin-only deletion. Refreshes when new sessions are uploaded.
+ * checklist, row selection for downloading the recorded data (PDF with graphs, or CSV) and
+ * admin-only deletion, one session or many at once. Refreshes when new sessions are uploaded.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { api, type Session, type SessionDetailCreateRequest, type SessionWithDetails } from '../api/client';
+import { api, downloadBlob, type Session, type SessionDetailCreateRequest, type SessionWithDetails } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
 import { useOnSessionsSynced } from '../hooks/useOutbox';
-import { Banner, EmptyState, Modal, PageHeader, ResultBadge, Spinner } from '../components/ui';
+import { Banner, DownloadMenu, EmptyState, Modal, PageHeader, ResultBadge, Spinner } from '../components/ui';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, TrashIcon } from '../components/icons';
 import {
   accuracyClass,
@@ -20,6 +21,7 @@ import {
   localDayEndIso,
   localDayStartIso,
   sessionTypeInfo,
+  todayLocal,
 } from '../utils/format';
 import { CHECKLIST } from '../cpr/protocol';
 import { ObservationForm } from '../components/ObservationForm';
@@ -43,6 +45,31 @@ interface TraineeOption {
   is_active: boolean;
 }
 
+/** Most sessions downloaded in one file (the server's limit). */
+const MAX_DOWNLOAD = 200;
+/** Most sessions deleted in one request (the server's limit). */
+const MAX_DELETE = 500;
+
+/** PDF (results, graphs, per-compression table) and CSV downloads of the given sessions. */
+function sessionDataOptions(ids: number[], label: string) {
+  const stamp = todayLocal();
+  const stem = ids.length === 1 ? `life_session_${ids[0]}_data` : `life_sessions_data_${ids.length}`;
+  return [
+    {
+      key: 'pdf',
+      title: 'Results with graphs (PDF)',
+      description: `${label}: results, rate and elbow-angle graphs, and every compression`,
+      run: async () => downloadBlob(await api.exportSessionData(ids, 'pdf'), `${stem}_${stamp}.pdf`),
+    },
+    {
+      key: 'csv',
+      title: 'Data table (CSV)',
+      description: 'One row per compression, for Excel or statistics',
+      run: async () => downloadBlob(await api.exportSessionData(ids, 'csv'), `${stem}_${stamp}.csv`),
+    },
+  ];
+}
+
 interface ChartPoint {
   t: number;
   bpm: number | null;
@@ -61,6 +88,10 @@ export function HistoryPage() {
   const [selected, setSelected] = useState<SessionWithDetails | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null);
   const [settings, setSettings] = useState({ pass_mark_pct: 80, bpm_min: 100, bpm_max: 120, angle_threshold: 160 });
+  // Chosen sessions (kept while paging, so a selection can span pages).
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState<'' | 'select' | 'delete'>('');
+  const pageBox = useRef<HTMLInputElement>(null);
 
   const dateRangeInvalid = Boolean(filters.start_date && filters.end_date && filters.start_date > filters.end_date);
 
@@ -106,6 +137,75 @@ export function HistoryPage() {
     setFilters(previous => ({ ...previous, [key]: value, offset: 0 }));
   };
 
+  const pageIds = sessions.map(session => session.session_id);
+  const pickedOnPage = pageIds.filter(id => picked.has(id)).length;
+  const allOnPage = pageIds.length > 0 && pickedOnPage === pageIds.length;
+
+  useEffect(() => {
+    if (pageBox.current) pageBox.current.indeterminate = pickedOnPage > 0 && !allOnPage;
+  }, [pickedOnPage, allOnPage]);
+
+  const togglePick = (id: number) => setPicked(previous => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  const togglePage = () => setPicked(previous => {
+    const next = new Set(previous);
+    if (allOnPage) pageIds.forEach(id => next.delete(id)); else pageIds.forEach(id => next.add(id));
+    return next;
+  });
+
+  /** Every session matching the filters, on all pages. */
+  const pickAllMatching = async () => {
+    setBulkBusy('select');
+    try {
+      const ids: number[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const res = await api.getSessions({
+          trainee_id: filters.trainee_id ? Number(filters.trainee_id) : undefined,
+          start_date: localDayStartIso(filters.start_date),
+          end_date: localDayEndIso(filters.end_date),
+          limit: 1000,
+          offset,
+        });
+        ids.push(...res.sessions.map(session => session.session_id));
+        if (res.sessions.length < 1000) break;
+      }
+      setPicked(new Set(ids));
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to select sessions'));
+    } finally {
+      setBulkBusy('');
+    }
+  };
+
+  const deletePicked = async () => {
+    const ids = [...picked];
+    if (ids.length === 0) return;
+    if (ids.length > MAX_DELETE) {
+      setError(`Delete at most ${MAX_DELETE} sessions at a time (${ids.length} are selected).`);
+      return;
+    }
+    const plural = ids.length === 1 ? '' : 's';
+    if (!window.confirm(`Permanently delete ${ids.length} selected session${plural}? Their compression data is deleted too. This cannot be undone.`)) return;
+    setBulkBusy('delete');
+    try {
+      const res = await api.bulkDeleteSessions(ids);
+      setPicked(new Set());
+      setSelected(current => (current && ids.includes(current.session_id) ? null : current));
+      setNotice(`Deleted ${res.deleted} session${res.deleted === 1 ? '' : 's'}.`);
+      // Go back to the first page: the current one may now be empty.
+      if (filters.offset > 0) setFilters(previous => ({ ...previous, offset: 0 }));
+      else await loadSessions(true);
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete the selected sessions'));
+    } finally {
+      setBulkBusy('');
+    }
+  };
+
   const openDetails = async (session: Session) => {
     setLoadingDetailId(session.session_id);
     try {
@@ -124,6 +224,12 @@ export function HistoryPage() {
     try {
       await api.deleteSession(session.session_id);
       setSelected(current => (current?.session_id === session.session_id ? null : current));
+      setPicked(previous => {
+        if (!previous.has(session.session_id)) return previous;
+        const next = new Set(previous);
+        next.delete(session.session_id);
+        return next;
+      });
       setNotice(`Deleted the session for ${label}.`);
       // Step back a page if this removed the last row on it.
       if (sessions.length === 1 && filters.offset > 0) {
@@ -146,7 +252,7 @@ export function HistoryPage() {
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
       <Banner kind="success" onDismiss={() => setNotice('')}>{notice}</Banner>
 
-      <PageHeader title="Session History" subtitle="Review past CPR practice sessions" />
+      <PageHeader title="Session History" subtitle="Review past CPR practice sessions, download their data with graphs, or delete several at once" />
 
       <div className="filters-bar">
         <div className="filter-group">
@@ -178,6 +284,37 @@ export function HistoryPage() {
 
       {dateRangeInvalid && <Banner kind="warning">The "From" date is after the "To" date.</Banner>}
 
+      {picked.size > 0 && (
+        <div className="bulk-bar" role="region" aria-label="Selected sessions">
+          <div className="bulk-bar-count">
+            <strong>{picked.size}</strong> session{picked.size === 1 ? '' : 's'} selected
+            {allOnPage && total !== null && total > picked.size && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pickAllMatching()} disabled={bulkBusy !== ''}>
+                {bulkBusy === 'select' ? <Spinner size={14} /> : null} Select all {total} matching
+              </button>
+            )}
+          </div>
+          <div className="bulk-bar-actions">
+            {picked.size <= MAX_DOWNLOAD ? (
+              <DownloadMenu
+                label="Download data"
+                variant="btn-primary"
+                onError={setError}
+                options={sessionDataOptions([...picked], `${picked.size} session${picked.size === 1 ? '' : 's'}`)}
+              />
+            ) : (
+              <span className="form-help">Select up to {MAX_DOWNLOAD} sessions to download their data.</span>
+            )}
+            {isAdmin && (
+              <button type="button" className="btn btn-danger" onClick={() => void deletePicked()} disabled={bulkBusy !== ''}>
+                {bulkBusy === 'delete' ? <Spinner size={14} /> : <TrashIcon />} Delete selected
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost" onClick={() => setPicked(new Set())} disabled={bulkBusy !== ''}>Clear</button>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
@@ -191,6 +328,15 @@ export function HistoryPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th className="select-col" aria-label="Select">
+                      <input
+                        ref={pageBox}
+                        type="checkbox"
+                        checked={allOnPage}
+                        onChange={togglePage}
+                        aria-label={allOnPage ? 'Unselect the sessions on this page' : 'Select the sessions on this page'}
+                      />
+                    </th>
                     <th>Date / time</th>
                     <th>Trainee</th>
                     <th>Organization</th>
@@ -205,7 +351,15 @@ export function HistoryPage() {
                 </thead>
                 <tbody>
                   {sessions.map(session => (
-                    <tr key={session.session_id}>
+                    <tr key={session.session_id} className={picked.has(session.session_id) ? 'row-picked' : undefined}>
+                      <td className="select-col">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(session.session_id)}
+                          onChange={() => togglePick(session.session_id)}
+                          aria-label={`Select the session of ${session.trainee_name}, ${formatDateTime(session.date_time)}`}
+                        />
+                      </td>
                       <td>{formatDateTime(session.date_time)}</td>
                       <td>
                         {session.trainee_name}
@@ -339,6 +493,7 @@ function SessionDetailModal({
       headerExtra={<ResultBadge result={session.result} />}
       actions={
         <>
+          <DownloadMenu label="Download data" options={sessionDataOptions([session.session_id], 'This session')} />
           {isAdmin && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               <TrashIcon /> Delete session
