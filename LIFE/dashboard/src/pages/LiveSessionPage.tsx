@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, type ProcedureSteps, type Session, type Settings, type Trainee } from '../api/client';
+import { api, ApiError, type ProcedureSteps, type Session, type Settings, type Trainee } from '../api/client';
+import { loadOfflineCopy, saveOfflineCopy } from '../offline/offlineData';
 import { useOutbox } from '../hooks/useOutbox';
 import { useAuth } from '../hooks/useAuth';
 import { useChoicePreference, usePreference } from '../hooks/usePreference';
@@ -19,7 +20,7 @@ import { Banner, Modal } from '../components/ui';
 import { CheckCircleIcon, CloseIcon, HistoryIcon, PlayIcon, RefreshIcon, StopIcon, VolumeIcon, VolumeOffIcon } from '../components/icons';
 import { SessionPipeline, snapshotKey, type PipelineSnapshot } from '../vision/pipeline';
 import { Metronome } from '../utils/metronome';
-import { errorMessage, formatDuration } from '../utils/format';
+import { errorMessage, formatDateTime, formatDuration } from '../utils/format';
 import type { SessionMetrics, TraineeSessionType } from '../api/types';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../utils/settingsSchema';
 import { CHECKLIST as PROCEDURE_STEP_ITEMS, EMPTY_PROCEDURE_STEPS } from '../cpr/protocol';
@@ -57,7 +58,10 @@ export function LiveSessionPage() {
   const { saveSession } = useOutbox();
   // Trainee accounts train as themselves: no trainee picker, own profile only. They choose
   // Practice (default) or an Actual session; the server records which one it was.
-  const { isTrainee } = useAuth();
+  const { isTrainee, user } = useAuth();
+  const userId = user?.user_id ?? null;
+  /** Offline mode: when the trainee list and settings were copied to this computer. */
+  const [offlineCopyFrom, setOfflineCopyFrom] = useState<string | null>(null);
   const [traineeSessionType, setTraineeSessionType] = useState<TraineeSessionType>('practice');
   const traineeSessionTypeRef = useRef(traineeSessionType);
   traineeSessionTypeRef.current = traineeSessionType;
@@ -125,9 +129,21 @@ export function LiveSessionPage() {
   const durationSec = settings.session_duration_sec;
 
   // ---- Load trainees and settings ----
+  // Each online load is copied to this computer, so the Live Session can start in an emergency
+  // when the server cannot be reached (results are then kept by the outbox and uploaded later).
   useEffect(() => {
+    type LiveCopy = { trainees: Trainee[]; settings: Settings; previous: Session | null };
+    const apply = (copy: LiveCopy) => {
+      setTrainees(copy.trainees);
+      if (isTrainee && copy.trainees[0]) setSelectedTraineeId(copy.trainees[0].trainee_id);
+      if (isTrainee) previousSessionRef.current = copy.previous;
+      const { settings: safe, corrections } = sanitizeSettings(copy.settings);
+      setSettings(safe);
+      setSettingCorrections(corrections);
+    };
     (async () => {
       try {
+        let loaded: LiveCopy;
         if (isTrainee) {
           const [mine, settingsRes] = await Promise.all([api.getMyProgress(), api.getSettings()]);
           const me: Trainee = {
@@ -139,29 +155,34 @@ export function LiveSessionPage() {
             is_active: mine.trainee.is_active !== false,
             date_registered: mine.trainee.date_registered,
           };
-          setTrainees([me]);
-          setSelectedTraineeId(me.trainee_id);
-          previousSessionRef.current = mine.sessions[0] ?? null;
-          const { settings: safe, corrections } = sanitizeSettings(settingsRes.settings);
-          setSettings(safe);
-          setSettingCorrections(corrections);
-          return;
+          loaded = { trainees: [me], settings: settingsRes.settings, previous: mine.sessions[0] ?? null };
+        } else {
+          const [traineesRes, settingsRes] = await Promise.all([
+            api.getTrainees({ is_active: true }),
+            api.getSettings(),
+          ]);
+          loaded = { trainees: traineesRes.trainees, settings: settingsRes.settings, previous: null };
         }
-        const [traineesRes, settingsRes] = await Promise.all([
-          api.getTrainees({ is_active: true }),
-          api.getSettings(),
-        ]);
-        setTrainees(traineesRes.trainees);
-        const { settings: safe, corrections } = sanitizeSettings(settingsRes.settings);
-        setSettings(safe);
-        setSettingCorrections(corrections);
+        apply(loaded);
+        setOfflineCopyFrom(null);
+        // The offline copy keeps only what a session needs: names, organization and consent (no notes).
+        if (userId !== null) saveOfflineCopy('live', userId, { ...loaded, trainees: loaded.trainees.map(trainee => ({ ...trainee, notes: null })) });
       } catch (err) {
-        setError(errorMessage(err, 'Failed to load trainees and settings'));
+        const unreachable = err instanceof ApiError && (err.status === 0 || err.status >= 502);
+        const stored = unreachable && userId !== null ? loadOfflineCopy<LiveCopy>('live', userId) : null;
+        if (stored) {
+          apply(stored.data);
+          setOfflineCopyFrom(stored.savedAt);
+        } else if (unreachable) {
+          setError('Offline: the server cannot be reached and this computer has no saved trainee list yet. Open the Live Session once while online so it can be used offline.');
+        } else {
+          setError(errorMessage(err, 'Failed to load trainees and settings'));
+        }
       } finally {
         setLoading(false);
       }
     })();
-  }, [isTrainee]);
+  }, [isTrainee, userId]);
 
   useEffect(() => {
     pipeline.setConfig({
@@ -623,6 +644,12 @@ export function LiveSessionPage() {
   return (
     <div className="live-session-page">
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
+      {offlineCopyFrom && (
+        <Banner kind="warning">
+          <strong>Offline mode.</strong> The server cannot be reached, so the {isTrainee ? 'profile' : 'trainee list'} and settings saved on this computer on {formatDateTime(offlineCopyFrom)} are used.
+          Sessions are kept on this computer and upload automatically when the connection returns.
+        </Banner>
+      )}
       {!isTrainee && settingCorrections.length > 0 && (
         <Banner kind="warning" onDismiss={() => setSettingCorrections([])}>
           Some saved settings are invalid, so defaults are used for this session:

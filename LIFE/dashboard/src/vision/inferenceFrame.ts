@@ -4,6 +4,14 @@ const MAX_INFERENCE_WIDTH = 640;
 
 let inferenceCanvas: HTMLCanvasElement | null = null;
 
+/** Size a camera frame is scaled to before it is analysed (at most 640 px wide, same shape). */
+export function inferenceSize(video: HTMLVideoElement): { width: number; height: number } {
+  if (!video.videoWidth || video.videoWidth <= MAX_INFERENCE_WIDTH) {
+    return { width: video.videoWidth || MAX_INFERENCE_WIDTH, height: video.videoHeight || Math.round(MAX_INFERENCE_WIDTH * 0.5625) };
+  }
+  return { width: MAX_INFERENCE_WIDTH, height: Math.round(video.videoHeight * (MAX_INFERENCE_WIDTH / video.videoWidth)) };
+}
+
 export function prepareInferenceFrame(video: HTMLVideoElement): HTMLVideoElement | HTMLCanvasElement {
   if (!video.videoWidth || video.videoWidth <= MAX_INFERENCE_WIDTH) {
     return video;

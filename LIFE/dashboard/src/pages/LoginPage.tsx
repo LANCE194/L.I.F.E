@@ -48,6 +48,9 @@ export function LoginPage() {
         setError(err.message);
       } else if (err instanceof ApiError && err.status === 401) {
         setError('Invalid username or password. After 5 failed attempts, sign-in is locked for 5 minutes.');
+      } else if (err instanceof ApiError && (err.status === 0 || err.status >= 502)) {
+        // Offline mode cannot check a password: it opens only for an account already signed in here.
+        setError('The L.I.F.E. server cannot be reached. Offline mode opens by itself on a computer where you signed in during the last 14 days and did not sign out; otherwise sign in again once the server is back.');
       } else {
         setError(err instanceof Error ? err.message : 'Sign-in failed');
       }

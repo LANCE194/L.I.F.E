@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { OutboxProvider } from './hooks/useOutbox';
+import { OfflineBanner } from './components/OfflineBanner';
 import { LoginPage } from './pages/LoginPage';
 import { Sidebar, NAVIGATION } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -205,6 +206,7 @@ function AppLayout() {
         <div className="main-content" ref={mainRef}>
           <TopBar title={title} menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(open => !open)} />
           <main className="page-content" id="main">
+            <OfflineBanner />
             <Suspense fallback={<div className="page-loading"><Spinner size={24} /> Loading page...</div>}>
               <Outlet />
             </Suspense>

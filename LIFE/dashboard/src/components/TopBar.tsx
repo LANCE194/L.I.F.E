@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useOutbox } from '../hooks/useOutbox';
 import { formatDateTime } from '../utils/format';
+import { useConnection } from '../offline/connection';
+import { isOfflineReady, useOfflineReadiness } from '../offline/serviceWorker';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { ChevronDownIcon, CloudOffIcon, KeyIcon, LogoutIcon, MenuIcon } from './icons';
 import { Banner, Modal } from './ui';
@@ -25,6 +27,8 @@ export function TopBar({ title, onMenuClick, menuOpen = false }: TopBarProps) {
   const { user, logout } = useAuth();
   const { pendingCount, rejected, needsSignIn, syncing, syncNow, discard, retry } = useOutbox();
   const navigate = useNavigate();
+  const online = useConnection();
+  const offlineReady = isOfflineReady(useOfflineReadiness());
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showOutbox, setShowOutbox] = useState(false);
@@ -77,6 +81,15 @@ export function TopBar({ title, onMenuClick, menuOpen = false }: TopBarProps) {
         <span className="status-chip" title="Pose detection runs in this browser; camera video is never uploaded or stored">
           On-device AI
         </span>
+        {!online ? (
+          <span className="status-chip offline" title="The server cannot be reached. Live Session and practice still work; results upload when the connection returns.">
+            Offline mode
+          </span>
+        ) : offlineReady && (
+          <span className="status-chip offline-ready" title="The app and the tracking models are stored on this computer: the Live Session works even without internet or server">
+            Offline ready
+          </span>
+        )}
         {unsynced > 0 && (
           <button
             type="button"

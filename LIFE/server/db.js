@@ -105,7 +105,13 @@ function runMigrations() {
     addColumnIfMissing('messages', 'pinned_at', 'TEXT');
     addColumnIfMissing('messages', 'pinned_by', 'INTEGER');
     addColumnIfMissing('messages', 'forwarded', 'INTEGER DEFAULT 0');
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '10')").run();
+    // Schema v11: the camera is asked for 60 frames per second (was 30). Body and hand tracking
+    // now run at the same time in background workers, so the extra frames give finer compression
+    // timing. Only databases still on the old default are changed; a custom rate is kept.
+    if (version < 11) {
+        db.prepare("UPDATE settings SET value = '60' WHERE key = 'camera_framerate' AND value = '30'").run();
+    }
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '11')").run();
 }
 
 /** Fill the quiz and survey banks with the default questions the first time (never overwrites edits). */

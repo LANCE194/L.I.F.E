@@ -90,7 +90,7 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
     ('pass_mark_pct', '80'),
     ('camera_width', '1280'),
     ('camera_height', '720'),
-    ('camera_framerate', '30'),
+    ('camera_framerate', '60'),
     ('visibility_threshold', '0.5'),
     ('bpm_window_intervals', '4'),
     ('metronome_bpm', '110'),

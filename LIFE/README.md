@@ -75,6 +75,7 @@ The server only accepts connections from this computer (`127.0.0.1`). To let ano
 - Use even lighting and a plain background; avoid a bright window behind the trainee.
 - Use a firm chest prop (high-density foam, stacked cardboard or a rolled towel) with a visible target mark, or a classmate lying on the floor as a **human dummy**. Only one person is tracked: the pose model looks for up to two people, never picks a person lying down, keeps following the same rescuer and uses only the rescuer's hands. The video then shows *1 person tracked, dummy ignored*.
 - With a graphics chip (GPU) the more precise full pose model is used (`public/mediapipe/models/pose_landmarker_full.task`); otherwise the lite model runs on the CPU.
+- **Simultaneous tracking:** the body model and the hand model each run in their own background thread (`src/vision/visionWorker.ts`), at the same time. The page only hands over the newest camera frame, so buttons, timer and coaching never wait for the models; hands are checked about 15 times a second and the camera is asked for **60 FPS** (Settings → Camera; databases on the old 30 FPS default are moved to 60 once, a custom rate is kept). The status on the video shows the frame rate and the time from camera frame to result. Older browsers without module workers fall back to running both models on the page; setting `localStorage.life_tracking_on_page = "1"` forces that mode for troubleshooting.
 - The elbow angle is measured in 2D, so it is most accurate when the arm is roughly side-on to the camera. A frontal view makes bent arms look straighter.
 
 ## How scoring works
@@ -153,6 +154,15 @@ prints the frequencies, weighted mean, SD and interpretation (paper Table 5) per
 The same questionnaire can be answered **in the app**: every trainee and trainer opens **Evaluation Survey** in the menu (one response per account, which they can update). Admins see the results on the *Results* tab, scored exactly like the script, and can download the responses in the template format above to run `evaluate.mjs` on them.
 
 Trainers and admins can edit, add (for example `US5`), reorder, remove and restore statements on the **Edit statements** tab. The six characteristics stay fixed. Removed statements are left out of the results and the CSV (their answers are kept), and **Restore defaults** brings back the original 24. Chapter 3 describes the 24 default statements, so record any change you make for the evaluation.
+
+## Emergency offline mode
+
+If the server stops or the network fails in the middle of training, L.I.F.E. keeps working on the computer that was already in use:
+
+- A service worker (`dashboard/offline/sw-template.js`, written to `dist/sw.js` by the build) stores the whole dashboard and the MediaPipe runtime and models (about 45 MB) in the browser. The top bar shows **Offline ready** once everything is stored; pages are always fetched from the server first, so updates arrive at once.
+- When the server cannot be reached, the site still opens for the account last signed in on that computer (within 14 days, and not signed out). An **Offline mode** banner and top-bar chip appear, and the server is checked every 8 seconds; the app returns to normal by itself when it answers.
+- The Live Session and Practice use the trainee list and settings copied the last time the page loaded online (names, organization and consent only). Finished sessions go to the existing outbox (IndexedDB) and upload automatically. If the sign-in expired meanwhile, the app asks to sign in again instead of leaving the page, and the sessions upload after that.
+- Pages that show stored records (History, Dashboard figures, reports) need the server. Signing out deletes the offline copies. Offline mode only works in the built app (`npm start` / the desktop shortcut), not in `npm run dev`.
 
 ## Data, backups and privacy
 

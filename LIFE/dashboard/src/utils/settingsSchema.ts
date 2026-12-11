@@ -57,7 +57,7 @@ export const SETTING_GROUPS: { title: string; description: string; fields: Field
     fields: [
       { key: 'camera_width', label: 'Width (px)', min: 320, max: 1920, step: 1, integer: true, defaultValue: 1280, help: 'Requested capture width.' },
       { key: 'camera_height', label: 'Height (px)', min: 240, max: 1080, step: 1, integer: true, defaultValue: 720, help: 'Requested capture height.' },
-      { key: 'camera_framerate', label: 'Frame rate (FPS)', min: 15, max: 60, step: 1, integer: true, defaultValue: 30, help: 'Requested frames per second.' },
+      { key: 'camera_framerate', label: 'Frame rate (FPS)', min: 15, max: 60, step: 1, integer: true, defaultValue: 60, help: 'Requested frames per second. 60 gives finer compression timing; cameras that cannot do 60 use their best rate.' },
     ],
   },
 ];

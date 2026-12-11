@@ -139,6 +139,10 @@ a { color: var(--info); }
   margin: 0 auto;
 }
 
+/* Emergency offline mode banner (components/OfflineBanner.tsx). */
+.offline-banner { margin-bottom: 16px; }
+.offline-banner .btn { margin-left: 8px; }
+
 /* Large monitors: use the extra width instead of leaving wide empty bands. */
 @media (min-width: 1800px) { .page-content { max-width: 1760px; padding: 32px 40px 48px; } }
 @media (min-width: 2400px) { .page-content { max-width: 2080px; } }

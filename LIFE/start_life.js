@@ -57,7 +57,7 @@ async function ensureDashboardBuild() {
   const builtIndex = join(dashboard, 'dist', 'index.html');
   const builtAt = existsSync(builtIndex) ? statSync(builtIndex).mtimeMs : 0;
   const sourceAt = Math.max(
-    ...['src', 'public', 'index.html', 'vite.config.ts', 'package.json', 'tsconfig.json'].map(name => newestMtime(join(dashboard, name))),
+    ...['src', 'public', 'offline', 'index.html', 'vite.config.ts', 'package.json', 'tsconfig.json'].map(name => newestMtime(join(dashboard, name))),
     // Shared with the server: the procedure checklist and the analytics demo use these files.
     newestMtime(join(ROOT, 'server', 'lib', 'procedure.js')),
     newestMtime(join(ROOT, 'server', 'lib', 'analytics.js')),

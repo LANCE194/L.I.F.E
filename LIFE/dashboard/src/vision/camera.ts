@@ -48,7 +48,7 @@ class CameraManager {
   private config: CameraConfig = {
     width: 1280,
     height: 720,
-    frameRate: 30,
+    frameRate: 60,
   };
 
   /**

@@ -70,7 +70,28 @@ test('v4: databases on the old peak-prominence default move to the calibrated va
         db.close();
         // Run the upgrade in a separate process (db.js keeps one open database per process).
         const out = execFileSync(process.execPath, [helper, dbPath], { encoding: 'utf-8' }).trim();
-        assert.deepEqual(JSON.parse(out), { peak_prominence: expected, schema_version: '10' });
+        assert.deepEqual(JSON.parse(out), { peak_prominence: expected, camera_framerate: '60', schema_version: '11' });
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('v11: databases on the old 30 FPS camera default move to 60 FPS; a custom frame rate stays', async () => {
+    const { createRequire } = await import('module');
+    const Db = createRequire(import.meta.url)('better-sqlite3');
+    const { fileURLToPath } = await import('url');
+    const helper = fileURLToPath(new URL('./migration-v4-helper.mjs', import.meta.url));
+    const { execFileSync } = await import('child_process');
+    for (const [stored, expected] of [['30', '60'], ['24', '24']]) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-v11-'));
+        const dbPath = path.join(dir, 'v10.db');
+        const db = new Db(dbPath);
+        db.exec(fs.readFileSync(new URL('../../database/schema.sql', import.meta.url), 'utf-8'));
+        db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_version', '10')").run();
+        db.prepare("UPDATE settings SET value = ? WHERE key = 'camera_framerate'").run(stored);
+        db.close();
+        const out = JSON.parse(execFileSync(process.execPath, [helper, dbPath], { encoding: 'utf-8' }).trim());
+        assert.equal(out.camera_framerate, expected);
+        assert.equal(out.schema_version, '11');
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });

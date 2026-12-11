@@ -3,6 +3,7 @@
  * Centralized API communication with authentication
  */
 
+import { connection } from '../offline/connection';
 import type {
   AuthResponse,
   ChangePasswordResponse,
@@ -154,6 +155,15 @@ interface RequestOptions extends RequestInit {
 /** Fired on window when the server says the user must change their password. */
 export const PASSWORD_CHANGE_EVENT = 'life:password-change-required';
 
+/**
+ * Fired on window when the server is back after an offline sign-in but no longer accepts it:
+ * the app shows "sign in again" instead of leaving the page (a session may be running).
+ */
+export const SIGN_IN_NEEDED_EVENT = 'life:sign-in-needed';
+
+/** Answers from a proxy in front of a stopped or waking server: treated like no connection. */
+const GATEWAY_ERRORS = new Set([502, 503, 504]);
+
 const FALLBACK_TOKEN_LIFETIME_MS = 8 * 60 * 60 * 1000;
 
 /**
@@ -174,6 +184,8 @@ export function tokenExpiryMs(token: string): number | null {
 class ApiClient {
   private token: string | null = null;
   private tokenExpiry: number | null = null;
+  /** Opened offline with the last account used on this computer (not checked by the server yet). */
+  private offlineSession = false;
 
   constructor() {
     // Load token from localStorage on init
@@ -208,6 +220,19 @@ class ApiClient {
     return !!this.token && (!this.tokenExpiry || Date.now() < this.tokenExpiry);
   }
 
+  /** A sign-in token is saved on this computer, even if it has expired (used by offline mode). */
+  hasStoredToken(): boolean {
+    return !!this.token;
+  }
+
+  setOfflineSession(offline: boolean): void {
+    this.offlineSession = offline;
+  }
+
+  get isOfflineSession(): boolean {
+    return this.offlineSession;
+  }
+
   private authHeaders(): Record<string, string> {
     return this.token ? { Authorization: `Bearer ${this.token}` } : {};
   }
@@ -224,11 +249,16 @@ class ApiClient {
     try {
       response = await fetch(`${API_BASE}${endpoint}`, { ...init, headers });
     } catch {
+      connection.reportUnreachable();
       throw new ApiError('Cannot reach the L.I.F.E. server. Is it running?', 0);
     }
+    if (GATEWAY_ERRORS.has(response.status)) connection.reportUnreachable();
+    else connection.reportReachable();
 
     if (response.status === 401 && !endpoint.startsWith('/auth/login')) {
-      if (redirectOn401) {
+      if (this.offlineSession) {
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event(SIGN_IN_NEEDED_EVENT));
+      } else if (redirectOn401) {
         this.clearToken();
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login';
@@ -279,7 +309,8 @@ class ApiClient {
   }
 
   async getMe(): Promise<{ user: User }> {
-    return this.request('/auth/me');
+    // The caller (useAuth) decides what a rejected sign-in means, e.g. during offline mode.
+    return this.request('/auth/me', { redirectOn401: false });
   }
 
   async changePassword(data: ChangePasswordRequest): Promise<ChangePasswordResponse> {

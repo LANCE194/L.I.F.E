@@ -206,7 +206,7 @@
   <dl class="facts">
     <dt>What it is</dt><dd>The summary when the session ends (also opened later from Session History): <strong>Pass</strong> or <strong>Needs Improvement</strong>, accuracy, correct and incorrect compressions, average speed, elbow lock, compression fraction, CPR steps and a chart of every compression.</dd>
     <dt>What it is for</dt><dd>Showing exactly how the trainee did and what to work on. A session passes at 80% accuracy (changeable in Settings).</dd>
-    <dt>Accuracy safeguards</dt><dd>The more precise body model is used when the computer has a graphics chip; a single video frame where a body point jumps is left out of the elbow angle and of the compression count; and only the rescuer&rsquo;s hands are used to check hand position.</dd>
+    <dt>Accuracy safeguards</dt><dd>The more precise body model is used when the computer has a graphics chip; a single video frame where a body point jumps is left out of the elbow angle and of the compression count; and only the rescuer&rsquo;s hands are used to check hand position. Body and hands are tracked <strong>at the same time</strong> in the background, up to 60 frames a second, so the page never stalls.</dd>
   </dl>
   <figure class="grow"><img src="img/32-session-details.png" alt="Session details"><figcaption>Session details for Carlo: 130 correct of 210, 62% accuracy (Needs Improvement), 95% of the time compressing, and the trainer-confirmed CPR steps.</figcaption></figure>
   <div class="fh"><span class="num">7</span><h3>Compression fraction (CCF)</h3><span class="who">Trainer &middot; Trainee</span></div>
@@ -235,6 +235,7 @@
   <dl class="facts">
     <dt>What it is</dt><dd>Each session is stored in the browser first, then sent to the server. If the server is off or the sign-in expired, it waits and uploads later; a badge in the top bar shows anything waiting.</dd>
     <dt>What it is for</dt><dd>No session is lost and none is saved twice. Sessions where the camera failed or nobody was in view are not saved, so bad data does not spoil results.</dd>
+    <dt>Emergency offline mode</dt><dd>The app and the AI models are stored on the computer (top bar: <b>Offline ready</b>). If the server or network goes down, the site still opens for the last account used there, and a Live Session or practice runs with the saved trainee list; results upload when the connection returns.</dd>
   </dl>
 </section>
 
