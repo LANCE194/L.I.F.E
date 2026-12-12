@@ -3,8 +3,9 @@
  *
  * What the Live Session needs to start without the server is copied to this browser each time it
  * loads online: the signed-in account, the trainee list (names and consent only) and the
- * detection settings. Each copy belongs to one account, and signing out deletes them all, so a
- * shared computer does not keep someone else's list. Session results recorded offline are kept
+ * detection settings. Each copy belongs to one account and is only opened by that account (after
+ * its password is checked when signing in offline); "Remove offline data" on the sign-in page
+ * deletes every copy on the computer. Session results recorded offline are kept
  * by the session outbox (IndexedDB) and uploaded when the server is back.
  */
 
@@ -61,7 +62,19 @@ export function loadOfflineCopy<T>(name: string, userId: number): Stored<T> | nu
   return read<T>(`${PREFIX}${userId}_${name}`);
 }
 
-/** Sign-out (or a rejected sign-in): delete every offline copy on this computer. */
+/**
+ * Sign-out: this computer no longer opens the app by itself. The account's copy of the records
+ * stays, so the same person can still sign in offline later with their password.
+ */
+export function forgetLastUser(): void {
+  try {
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    // storage blocked
+  }
+}
+
+/** A rejected sign-in or "Remove offline data": delete every offline copy on this computer. */
 export function clearOfflineData(): void {
   try {
     const keys: string[] = [];

@@ -4,6 +4,9 @@
  */
 
 import { useState } from 'react';
+import { removeAllOfflineData } from '../hooks/useAuth';
+import { rememberedAccounts } from '../offline/offlineLogin';
+import { useConnection } from '../offline/connection';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -23,6 +26,16 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const online = useConnection();
+  const [offlineAccounts, setOfflineAccounts] = useState(() => rememberedAccounts().length);
+  const [removed, setRemoved] = useState(false);
+
+  const removeOfflineData = async () => {
+    if (!window.confirm('Remove the offline sign-ins and every copy of the records saved in this browser? Sessions and changes not sent yet are kept and still upload.')) return;
+    await removeAllOfflineData();
+    setOfflineAccounts(0);
+    setRemoved(true);
+  };
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/dashboard';
 
@@ -47,10 +60,9 @@ export function LoginPage() {
       if (err instanceof ApiError && err.status === 429) {
         setError(err.message);
       } else if (err instanceof ApiError && err.status === 401) {
-        setError('Invalid username or password. After 5 failed attempts, sign-in is locked for 5 minutes.');
-      } else if (err instanceof ApiError && (err.status === 0 || err.status >= 502)) {
-        // Offline mode cannot check a password: it opens only for an account already signed in here.
-        setError('The L.I.F.E. server cannot be reached. Offline mode opens by itself on a computer where you signed in during the last 14 days and did not sign out; otherwise sign in again once the server is back.');
+        setError(err.code === 'OFFLINE_SIGN_IN'
+          ? 'Invalid username or password.'
+          : 'Invalid username or password. After 5 failed attempts, sign-in is locked for 5 minutes.');
       } else {
         setError(err instanceof Error ? err.message : 'Sign-in failed');
       }
@@ -116,6 +128,13 @@ export function LoginPage() {
             </div>
 
             <Banner kind="error">{error}</Banner>
+            {!online && !error && (
+              <Banner kind="info">
+                Working offline. Sign in with your usual username and password: accounts that signed in on this computer
+                during the last 30 days work offline, and everything is sent to the server when the connection returns.
+              </Banner>
+            )}
+            {removed && <Banner kind="success">Offline data removed from this browser.</Banner>}
 
             <button
               type="submit"
@@ -131,6 +150,14 @@ export function LoginPage() {
             <strong>Trainees:</strong> sign in with the username and temporary password from your trainer; you will
             choose your own password. <strong>Staff:</strong> the first admin account is described in the README.
           </p>
+          {offlineAccounts > 0 && (
+            <p className="login-help">
+              This browser can sign in offline for {offlineAccounts} account{offlineAccounts === 1 ? '' : 's'}.{' '}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removeOfflineData()}>
+                Remove offline data
+              </button>
+            </p>
+          )}
         </div>
 
         <div className="login-footer">

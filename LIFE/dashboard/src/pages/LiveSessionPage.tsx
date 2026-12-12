@@ -174,7 +174,7 @@ export function LiveSessionPage() {
           apply(stored.data);
           setOfflineCopyFrom(stored.savedAt);
         } else if (unreachable) {
-          setError('Offline: the server cannot be reached and this computer has no saved trainee list yet. Open the Live Session once while online so it can be used offline.');
+          setError('Working offline, and this computer has no saved trainee list yet: sign in once while online on this computer so the list is saved here. It loads by itself when the connection returns.');
         } else {
           setError(errorMessage(err, 'Failed to load trainees and settings'));
         }
@@ -489,7 +489,7 @@ export function LiveSessionPage() {
       setSavedSessionId(outcome.session.session_id);
       setSaveState({ kind: 'saved' });
     } else if (outcome.status === 'queued') {
-      setSaveState({ kind: 'queued', message: `${outcome.reason} The session is stored on this computer and will upload automatically.` });
+      setSaveState({ kind: 'queued', message: `${outcome.reason} The session is saved on this computer and uploads automatically when the connection returns.` });
     } else if (outcome.status === 'failed') {
       setSaveState({ kind: 'rejected', message: `This session could not be saved: ${outcome.reason} This browser also blocked local storage (for example a private window), so it could not be kept for a later upload. Use a normal browser window for sessions.` });
     } else {
@@ -645,8 +645,8 @@ export function LiveSessionPage() {
     <div className="live-session-page">
       <Banner kind="error" onDismiss={() => setError('')}>{error}</Banner>
       {offlineCopyFrom && (
-        <Banner kind="warning">
-          <strong>Offline mode.</strong> The server cannot be reached, so the {isTrainee ? 'profile' : 'trainee list'} and settings saved on this computer on {formatDateTime(offlineCopyFrom)} are used.
+        <Banner kind="info">
+          <strong>Working offline.</strong> The {isTrainee ? 'profile' : 'trainee list'} and settings saved on this computer on {formatDateTime(offlineCopyFrom)} are used.
           Sessions are kept on this computer and upload automatically when the connection returns.
         </Banner>
       )}
@@ -934,7 +934,7 @@ export function LiveSessionPage() {
                 : 'Session saved to History.'}
             </Banner>
           )}
-          {saveState?.kind === 'queued' && <Banner kind="warning">{saveState.message}</Banner>}
+          {saveState?.kind === 'queued' && <Banner kind="success">{saveState.message}</Banner>}
           {saveState?.kind === 'rejected' && <Banner kind="error">{saveState.message}</Banner>}
           {saveState?.kind === 'invalid' && <Banner kind="warning">{saveState.message}</Banner>}
           <SessionSummary data={summaryData} bpmMin={settings.bpm_min} bpmMax={settings.bpm_max} />

@@ -637,6 +637,8 @@ export interface QuizResult {
   review: QuizReviewItem[];
   topics: { topic: string; correct: number; total: number }[];
   attempts: QuizAttempt[];
+  /** Offline: the attempt is saved on this computer and scored when it reaches the server. */
+  queued?: boolean;
 }
 export interface QuizResults {
   pass_pct: number;

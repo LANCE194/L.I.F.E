@@ -95,6 +95,20 @@ function TakeQuiz({ staff }: { staff: boolean }) {
     window.scrollTo({ top: 0 });
   };
 
+  if (result?.queued) {
+    return (
+      <section className="card">
+        <div className="card-body">
+          <Banner kind="success">
+            <strong>Your answers are saved on this computer.</strong> You are working offline; the quiz is scored and your result is
+            recorded as soon as the connection to the server returns. It then shows under your attempts.
+          </Banner>
+          <button type="button" className="btn btn-primary" onClick={retake}>Take it again</button>
+        </div>
+      </section>
+    );
+  }
+
   if (result) {
     const reviewById = new Map(result.review.map(item => [item.id, item]));
     return (

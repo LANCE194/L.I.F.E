@@ -4,6 +4,9 @@
  */
 
 import { connection } from '../offline/connection';
+import { deriveResponse, loadResponse, saveResponse, updateResponses } from '../offline/responseCache';
+import { queueChange, isChangeQueueAvailable, type QueuedChange, type SendOutcome } from '../offline/changeQueue';
+import { pendingSessionDetail, withPendingSessions } from '../offline/pendingSessions';
 import type {
   AuthResponse,
   ChangePasswordResponse,
@@ -152,6 +155,25 @@ interface RequestOptions extends RequestInit {
   redirectOn401?: boolean;
 }
 
+/**
+ * How a change is kept when the server cannot be reached: it is saved on this computer, sent
+ * later, and the page gets `answer()` at once (what the server would most likely have said).
+ * `apply` updates the local copy of the records so other pages show the change too.
+ */
+interface OfflineChange<T> {
+  label: string;
+  answer: () => T | Promise<T>;
+  apply?: (userId: number) => Promise<void>;
+}
+
+/** Shown when the server cannot be reached and nothing saved on this computer can answer. */
+export const NO_LOCAL_COPY_MESSAGE =
+  'Working offline. This page has not been opened on this computer yet, so there is no saved copy; it fills in by itself when the connection returns.';
+const NOT_OFFLINE_MESSAGE =
+  'Working offline. This action is done by the server, so it becomes available again when the connection returns. Sessions, practice, quiz, survey, messages and edits are saved on this computer meanwhile.';
+const DOWNLOAD_OFFLINE_MESSAGE =
+  'Working offline. Reports and downloads are made by the server; they become available again when the connection returns.';
+
 /** Fired on window when the server says the user must change their password. */
 export const PASSWORD_CHANGE_EVENT = 'life:password-change-required';
 
@@ -250,7 +272,7 @@ class ApiClient {
       response = await fetch(`${API_BASE}${endpoint}`, { ...init, headers });
     } catch {
       connection.reportUnreachable();
-      throw new ApiError('Cannot reach the L.I.F.E. server. Is it running?', 0);
+      throw new ApiError('Working offline: no connection to the L.I.F.E. server right now.', 0);
     }
     if (GATEWAY_ERRORS.has(response.status)) connection.reportUnreachable();
     else connection.reportReachable();
@@ -278,14 +300,109 @@ class ApiClient {
     return response;
   }
 
-  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const response = await this.send(endpoint, options);
-    return (await response.json().catch(() => ({}))) as T;
+  /** Account whose records are copied to this computer (null = not signed in). */
+  private cacheOwner: number | null = null;
+
+  setCacheOwner(userId: number | null): void {
+    this.cacheOwner = userId;
+  }
+
+  get cacheUserId(): number | null {
+    return this.cacheOwner;
+  }
+
+  /** The server could not answer: no connection, a stopped server, or an offline sign-in it no longer accepts. */
+  private isOfflineFailure(error: unknown): boolean {
+    if (!(error instanceof ApiError)) return false;
+    if (error.status === 0 || GATEWAY_ERRORS.has(error.status)) return true;
+    return error.status === 401 && this.offlineSession;
+  }
+
+  /** The saved copy of a read, or one worked out from the saved lists. */
+  private async localAnswer<T>(endpoint: string): Promise<T | null> {
+    const owner = this.cacheOwner;
+    if (owner === null) return null;
+    const path = endpoint.split('?')[0];
+    const pending = /^\/sessions\/-\d+$/.test(path) ? await pendingSessionDetail(owner, Number(path.split('/')[2])) : null;
+    if (pending) return pending as T;
+    const saved = (await loadResponse<T>(owner, endpoint)) ?? (await deriveResponse(owner, endpoint));
+    if (!saved) return null;
+    // Sessions recorded offline show in History and the trainee lists before they upload.
+    if (path === '/sessions' || /^\/trainees\/\d+\/sessions$/.test(path)) {
+      return (await withPendingSessions(owner, endpoint, saved.body as SessionListResponse)) as T;
+    }
+    return saved.body as T;
+  }
+
+  private async request<T>(endpoint: string, options: RequestOptions & { offline?: OfflineChange<T> } = {}): Promise<T> {
+    const { offline, ...init } = options;
+    const method = (init.method ?? 'GET').toUpperCase();
+    const owner = this.cacheOwner;
+
+    if (method === 'GET') {
+      // Offline: answer from this computer at once instead of waiting for the network.
+      if (!connection.isOnline && owner !== null) {
+        const local = await this.localAnswer<T>(endpoint);
+        if (local !== null) {
+          void connection.check();
+          return local;
+        }
+      }
+      try {
+        const response = await this.send(endpoint, init);
+        const body = (await response.json().catch(() => ({}))) as T;
+        if (owner !== null && owner === this.cacheOwner) void saveResponse(owner, endpoint, body);
+        return body;
+      } catch (error) {
+        if (!this.isOfflineFailure(error)) throw error;
+        const local = await this.localAnswer<T>(endpoint);
+        if (local !== null) return local;
+        throw new ApiError(NO_LOCAL_COPY_MESSAGE, 0, 'OFFLINE_NO_COPY');
+      }
+    }
+
+    try {
+      const response = await this.send(endpoint, init);
+      return (await response.json().catch(() => ({}))) as T;
+    } catch (error) {
+      if (!this.isOfflineFailure(error)) throw error;
+      if (!offline || owner === null || !isChangeQueueAvailable()) {
+        throw new ApiError(NOT_OFFLINE_MESSAGE, 0, 'OFFLINE_NOT_AVAILABLE');
+      }
+      // Saved on this computer and sent when the server answers again.
+      await queueChange({
+        userId: owner,
+        method,
+        endpoint,
+        body: typeof init.body === 'string' ? init.body : undefined,
+        label: offline.label,
+      });
+      await offline.apply?.(owner).catch(() => undefined);
+      return offline.answer();
+    }
+  }
+
+  /** Send one change saved offline (see offline/changeQueue.ts). */
+  async sendQueuedChange(change: QueuedChange): Promise<SendOutcome> {
+    try {
+      await this.send(change.endpoint, { method: change.method, body: change.body, redirectOn401: false });
+      return 'sent';
+    } catch (error) {
+      if (!(error instanceof ApiError)) return 'stop';
+      if (error.status === 0 || error.status === 401 || error.status === 429 || error.status >= 500) return 'stop';
+      if (error.status === 403 && error.code === 'PASSWORD_CHANGE_REQUIRED') return 'stop';
+      return { rejected: error.message };
+    }
   }
 
   private async download(endpoint: string): Promise<Blob> {
-    const response = await this.send(endpoint);
-    return response.blob();
+    try {
+      const response = await this.send(endpoint);
+      return await response.blob();
+    } catch (error) {
+      if (this.isOfflineFailure(error)) throw new ApiError(DOWNLOAD_OFFLINE_MESSAGE, 0, 'OFFLINE_DOWNLOAD');
+      throw error;
+    }
   }
 
   // Auth
@@ -352,9 +469,22 @@ class ApiClient {
   }
 
   async updateTrainee(id: number, data: TraineeUpdateRequest): Promise<{ trainee: Trainee }> {
+    const merge = (trainee: Trainee): Trainee => ({ ...trainee, ...data } as Trainee);
     return this.request(`/trainees/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
+      offline: {
+        label: `Changes to trainee #${id}`,
+        answer: async () => {
+          const saved = this.cacheOwner === null ? null : await this.localAnswer<{ trainee: Trainee }>(`/trainees/${id}`);
+          return { trainee: merge(saved?.trainee ?? ({ trainee_id: id } as Trainee)) };
+        },
+        apply: owner => updateResponses<Record<string, unknown>>(owner, '/trainees', body => {
+          if (Array.isArray(body.trainees)) return { ...body, trainees: (body.trainees as Trainee[]).map(t => (t.trainee_id === id ? merge(t) : t)) };
+          const one = body.trainee as Trainee | undefined;
+          return one?.trainee_id === id ? { ...body, trainee: merge(one) } : undefined;
+        }),
+      },
     });
   }
 
@@ -377,12 +507,43 @@ class ApiClient {
   }
 
   async setWeeklyGoal(weeklyGoal: number): Promise<{ weekly_goal: number }> {
-    return this.request('/me/goal', { method: 'PUT', body: JSON.stringify({ weekly_goal: weeklyGoal }) });
+    return this.request('/me/goal', {
+      method: 'PUT',
+      body: JSON.stringify({ weekly_goal: weeklyGoal }),
+      offline: {
+        label: 'Weekly goal',
+        answer: () => ({ weekly_goal: weeklyGoal }),
+        apply: owner => updateResponses<MyProgressResponse>(owner, '/me/progress', body => {
+          const achievements = (body as unknown as { achievements?: { weekly_goal?: { goal: number; this_week: number; met: boolean } } }).achievements;
+          if (!achievements?.weekly_goal) return undefined;
+          const goal = { ...achievements.weekly_goal, goal: weeklyGoal, met: achievements.weekly_goal.this_week >= weeklyGoal };
+          return { ...body, achievements: { ...achievements, weekly_goal: goal } } as MyProgressResponse;
+        }),
+      },
+    });
   }
 
   // Trainer observation of a session (depth, recoil, hand position, note)
   async saveObservation(sessionId: number, observation: Omit<SessionObservation, 'observer' | 'observed_at'>): Promise<{ observation: SessionObservation | Record<string, never> }> {
-    return this.request(`/sessions/${sessionId}/observation`, { method: 'PUT', body: JSON.stringify(observation) });
+    const saved: SessionObservation = { ...observation, observed_at: new Date().toISOString() };
+    const patch = (session: Session) => (session.session_id === sessionId ? { ...session, observation: saved } : session);
+    return this.request(`/sessions/${sessionId}/observation`, {
+      method: 'PUT',
+      body: JSON.stringify(observation),
+      offline: {
+        label: `Observation for session #${sessionId}`,
+        answer: () => ({ observation: saved }),
+        apply: async owner => {
+          for (const prefix of ['/sessions', '/trainees']) {
+            await updateResponses<Record<string, unknown>>(owner, prefix, body => {
+              if (Array.isArray(body.sessions)) return { ...body, sessions: (body.sessions as Session[]).map(patch) };
+              const one = body.session as Session | undefined;
+              return one?.session_id === sessionId ? { ...body, session: patch(one) } : undefined;
+            });
+          }
+        },
+      },
+    });
   }
 
   // Bulk import (admin)
@@ -417,15 +578,50 @@ class ApiClient {
   }
 
   async createAnnouncement(data: Partial<Announcement>): Promise<{ announcement: Announcement }> {
-    return this.request('/announcements', { method: 'POST', body: JSON.stringify(data) });
+    const now = new Date().toISOString();
+    const announcement = { ...data, announcement_id: -Date.now(), created_at: now, updated_at: now } as unknown as Announcement;
+    return this.request('/announcements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      offline: {
+        label: 'New announcement',
+        answer: () => ({ announcement }),
+        apply: owner => updateResponses<{ announcements?: Announcement[] }>(owner, '/announcements', body =>
+          Array.isArray(body.announcements) ? { ...body, announcements: [announcement, ...body.announcements] } : undefined),
+      },
+    });
   }
 
   async updateAnnouncement(id: number, data: Partial<Announcement>): Promise<{ announcement: Announcement }> {
-    return this.request(`/announcements/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    const idOf = (item: Announcement) => (item as unknown as { announcement_id: number }).announcement_id;
+    return this.request(`/announcements/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      offline: {
+        label: 'Edited announcement',
+        answer: async () => {
+          const owner = this.cacheOwner;
+          const lists = owner === null ? null : await loadResponse<{ announcements: Announcement[] }>(owner, '/announcements?all=1');
+          const current = lists?.body.announcements.find(item => idOf(item) === id);
+          return { announcement: { ...(current ?? {}), ...data } as Announcement };
+        },
+        apply: owner => updateResponses<{ announcements?: Announcement[] }>(owner, '/announcements', body =>
+          Array.isArray(body.announcements) ? { ...body, announcements: body.announcements.map(item => (idOf(item) === id ? { ...item, ...data } : item)) } : undefined),
+      },
+    });
   }
 
   async deleteAnnouncement(id: number): Promise<{ message: string }> {
-    return this.request(`/announcements/${id}`, { method: 'DELETE' });
+    const idOf = (item: Announcement) => (item as unknown as { announcement_id: number }).announcement_id;
+    return this.request(`/announcements/${id}`, {
+      method: 'DELETE',
+      offline: {
+        label: 'Deleted announcement',
+        answer: () => ({ message: 'Deleted on this computer; the server is updated when the connection returns.' }),
+        apply: owner => updateResponses<{ announcements?: Announcement[] }>(owner, '/announcements', body =>
+          Array.isArray(body.announcements) ? { ...body, announcements: body.announcements.filter(item => idOf(item) !== id) } : undefined),
+      },
+    });
   }
 
   // Activity log (admin)
@@ -447,7 +643,19 @@ class ApiClient {
   }
 
   async submitSurvey(answers: Record<string, number>, comment: string): Promise<{ message: string }> {
-    return this.request('/survey', { method: 'PUT', body: JSON.stringify({ answers, comment }) });
+    return this.request('/survey', {
+      method: 'PUT',
+      body: JSON.stringify({ answers, comment }),
+      offline: {
+        label: 'Evaluation survey answers',
+        answer: () => ({ message: 'Your answers are saved on this computer and will be sent to the server automatically when the connection returns.' }),
+        apply: owner => updateResponses<SurveyForm>(owner, '/survey', (body, key) => {
+          if (key !== '/survey' || !body) return undefined;
+          const now = new Date().toISOString();
+          return { ...body, response: { answers, comment, created_at: body.response?.created_at ?? now, updated_at: now } };
+        }),
+      },
+    });
   }
 
   async getSurveyResults(): Promise<SurveyResults> {
@@ -464,7 +672,27 @@ class ApiClient {
   }
 
   async submitQuiz(answers: Record<string, number>): Promise<QuizResult> {
-    return this.request('/quiz/attempts', { method: 'POST', body: JSON.stringify({ answers }) });
+    return this.request('/quiz/attempts', {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+      offline: {
+        label: 'CPR quiz attempt',
+        // The answer key stays on the server, so the score is shown once the attempt is sent.
+        answer: async () => {
+          const owner = this.cacheOwner;
+          const form = owner === null ? null : await loadResponse<QuizForm>(owner, '/quiz');
+          const total = Object.keys(answers).length;
+          return {
+            attempt: { attempt_id: -Date.now(), score_pct: 0, correct: 0, total, created_at: new Date().toISOString() },
+            correct: 0, total, score_pct: 0, passed: false,
+            pass_pct: form?.body.pass_pct ?? 80,
+            review: [], topics: [],
+            attempts: form?.body.attempts ?? [],
+            queued: true,
+          };
+        },
+      },
+    });
   }
 
   // Quiz question bank (trainer or admin)
@@ -539,7 +767,25 @@ class ApiClient {
   }
 
   async sendMessage(userId: number, body: string): Promise<{ message: ChatMessage }> {
-    return this.request(`/messages/with/${userId}`, { method: 'POST', body: JSON.stringify({ body }) });
+    const message: ChatMessage = {
+      message_id: -Date.now(),
+      sender_id: this.cacheOwner ?? 0,
+      recipient_id: userId,
+      body,
+      created_at: new Date().toISOString(),
+      read_at: null,
+      from_me: true,
+    };
+    return this.request(`/messages/with/${userId}`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+      offline: {
+        label: 'Message',
+        answer: () => ({ message }),
+        apply: owner => updateResponses<{ messages?: ChatMessage[] }>(owner, `/messages/with/${userId}`, body =>
+          Array.isArray(body.messages) ? { ...body, messages: [...body.messages, message] } : undefined),
+      },
+    });
   }
 
   /** Asks the server whether this file may be sent (permission and free disk space) before uploading it. */
@@ -576,16 +822,41 @@ class ApiClient {
 
   /** Unsend your own message for everyone. */
   async unsendMessage(messageId: number): Promise<{ unsent: boolean }> {
-    return this.request(`/messages/${messageId}/unsend`, { method: 'POST' });
+    return this.request(`/messages/${messageId}/unsend`, {
+      method: 'POST',
+      offline: {
+        label: 'Unsent message',
+        answer: () => ({ unsent: true }),
+        apply: owner => updateResponses<{ messages?: ChatMessage[]; pinned?: ChatMessage[] }>(owner, '/messages/with/', body =>
+          Array.isArray(body.messages) ? { ...body, messages: body.messages.map(m => (m.message_id === messageId ? { ...m, unsent: true, body: '', attachment: null } : m)) } : undefined),
+      },
+    });
   }
 
   /** Remove a message for yourself only. */
   async removeMessage(messageId: number): Promise<{ removed: boolean }> {
-    return this.request(`/messages/${messageId}/remove`, { method: 'POST' });
+    return this.request(`/messages/${messageId}/remove`, {
+      method: 'POST',
+      offline: {
+        label: 'Removed message',
+        answer: () => ({ removed: true }),
+        apply: owner => updateResponses<{ messages?: ChatMessage[]; pinned?: ChatMessage[] }>(owner, '/messages/with/', body =>
+          Array.isArray(body.messages) ? { ...body, messages: body.messages.filter(m => m.message_id !== messageId) } : undefined),
+      },
+    });
   }
 
   async pinMessage(messageId: number, pinned: boolean): Promise<{ pinned: boolean }> {
-    return this.request(`/messages/${messageId}/pin`, { method: pinned ? 'POST' : 'DELETE' });
+    const pin = pinned ? { at: new Date().toISOString(), by_me: true } : null;
+    return this.request(`/messages/${messageId}/pin`, {
+      method: pinned ? 'POST' : 'DELETE',
+      offline: {
+        label: 'Pinned message',
+        answer: () => ({ pinned }),
+        apply: owner => updateResponses<{ messages?: ChatMessage[]; pinned?: ChatMessage[] }>(owner, '/messages/with/', body =>
+          Array.isArray(body.messages) ? { ...body, messages: body.messages.map(m => (m.message_id === messageId ? { ...m, pinned: pin } : m)) } : undefined),
+      },
+    });
   }
 
   async forwardMessage(messageId: number, to: number[]): Promise<{ forwarded: number }> {
@@ -693,12 +964,39 @@ class ApiClient {
   }
 
   async deleteSession(id: number): Promise<{ message: string }> {
-    return this.request(`/sessions/${id}`, { method: 'DELETE' });
+    return this.request(`/sessions/${id}`, {
+      method: 'DELETE',
+      offline: {
+        label: `Delete session #${id}`,
+        answer: () => ({ message: 'Deleted on this computer; the server is updated when the connection returns.' }),
+        apply: owner => this.removeSessionsLocally(owner, [id]),
+      },
+    });
   }
 
   /** Admin: delete several sessions at once (their compression data too). */
   async bulkDeleteSessions(ids: number[]): Promise<{ deleted: number; not_found: number[] }> {
-    return this.request('/sessions/bulk-delete', { method: 'POST', body: JSON.stringify({ session_ids: ids }) });
+    return this.request('/sessions/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify({ session_ids: ids }),
+      offline: {
+        label: `Delete ${ids.length} session${ids.length === 1 ? '' : 's'}`,
+        answer: () => ({ deleted: ids.length, not_found: [] }),
+        apply: owner => this.removeSessionsLocally(owner, ids),
+      },
+    });
+  }
+
+  private async removeSessionsLocally(owner: number, ids: number[]): Promise<void> {
+    const gone = new Set(ids);
+    for (const prefix of ['/sessions', '/trainees']) {
+      await updateResponses<Record<string, unknown>>(owner, prefix, body => {
+        if (!Array.isArray(body.sessions)) return undefined;
+        const sessions = (body.sessions as Session[]).filter(session => !gone.has(session.session_id));
+        const removed = (body.sessions as Session[]).length - sessions.length;
+        return { ...body, sessions, ...(typeof body.total === 'number' ? { total: Math.max(0, body.total - removed) } : {}) };
+      });
+    }
   }
 
   /** The recorded data of one or more sessions: PDF with graphs, or CSV (one row per compression). */
@@ -786,8 +1084,18 @@ class ApiClient {
 
   async getCertificate(sessionId: number): Promise<string> {
     // The viewer's time-zone offset, so the certificate shows the local date of the session.
-    const response = await this.send(`/export/certificate/${sessionId}?tz_offset_min=${new Date().getTimezoneOffset()}`);
-    return response.text();
+    const endpoint = `/export/certificate/${sessionId}?tz_offset_min=${new Date().getTimezoneOffset()}`;
+    const owner = this.cacheOwner;
+    try {
+      const html = await (await this.send(endpoint)).text();
+      if (owner !== null) void saveResponse(owner, endpoint, html);
+      return html;
+    } catch (error) {
+      if (!this.isOfflineFailure(error)) throw error;
+      const saved = owner === null ? null : await loadResponse<string>(owner, endpoint);
+      if (saved) return saved.body;
+      throw new ApiError(DOWNLOAD_OFFLINE_MESSAGE, 0, 'OFFLINE_DOWNLOAD');
+    }
   }
 
   // Settings
@@ -799,6 +1107,16 @@ class ApiClient {
     return this.request('/settings', {
       method: 'PUT',
       body: JSON.stringify({ settings: data }),
+      offline: {
+        label: 'Settings',
+        answer: async () => {
+          const owner = this.cacheOwner;
+          const saved = owner === null ? null : await loadResponse<{ settings: Settings }>(owner, '/settings');
+          return { settings: { ...(saved?.body.settings ?? {}), ...data } as Settings };
+        },
+        apply: owner => updateResponses<{ settings?: Settings }>(owner, '/settings', (body, key) =>
+          key === '/settings' && body.settings ? { ...body, settings: { ...body.settings, ...data } as Settings } : undefined),
+      },
     });
   }
 

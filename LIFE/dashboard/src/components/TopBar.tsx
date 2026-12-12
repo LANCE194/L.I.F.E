@@ -84,8 +84,8 @@ export function TopBar({ title, onMenuClick, menuOpen = false }: TopBarProps) {
           On-device AI
         </span>
         {!online ? (
-          <span className="status-chip offline" title="The server cannot be reached. Live Session and practice still work; results upload when the connection returns.">
-            Offline mode
+          <span className="status-chip offline" title="Working from this computer: every page uses the copy saved here, and sessions and changes are sent automatically when the connection returns.">
+            Working offline
           </span>
         ) : emergency ? (
           <span className="status-chip emergency" title="L.I.F.E. is running on the training laptop with a copy of the online data; changes are sent to the online site automatically">

@@ -19,6 +19,7 @@ import {
   type QueuedSession,
 } from '../api/sessionOutbox';
 import { useAuth } from './useAuth';
+import { connection } from '../offline/connection';
 
 export const SESSIONS_SYNCED_EVENT = 'life:sessions-synced';
 const RETRY_INTERVAL_MS = 30_000;
@@ -56,7 +57,7 @@ async function send(session: QueuedSession): Promise<SendResult> {
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 0) {
-        return { kind: 'retry', reason: 'The server is not reachable.', stop: true };
+        return { kind: 'retry', reason: 'Working offline.', stop: true };
       }
       if (error.status === 401) {
         return { kind: 'retry', reason: 'Sign in again to upload saved sessions.', stop: true, auth: true };
@@ -74,7 +75,7 @@ async function send(session: QueuedSession): Promise<SendResult> {
 }
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isOfflineSession } = useAuth();
   const userRef = useRef(user);
   userRef.current = user;
   const [allEntries, setAllEntries] = useState<OutboxEntry[]>([]);
@@ -202,12 +203,15 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     void syncNow();
     const onOnline = () => void syncNow();
     window.addEventListener('online', onOnline);
+    // The server answers again (offline mode ends): upload at once instead of waiting.
+    const stopWatching = connection.subscribe(online => { if (online) void syncNow(); });
     const interval = window.setInterval(() => void syncNow(), RETRY_INTERVAL_MS);
     return () => {
+      stopWatching();
       window.removeEventListener('online', onOnline);
       window.clearInterval(interval);
     };
-  }, [isAuthenticated, userId, syncNow]);
+  }, [isAuthenticated, userId, isOfflineSession, syncNow]);
 
   // Only the signed-in account's sessions are shown (and counted in the "unsynced" badge).
   const entries = allEntries.filter(entry => belongsTo(entry, user));
